@@ -436,12 +436,20 @@ namespace Window.BattleForm
         private const float EnemySpacing = 36f;
 
         /// <summary>
-        /// 敌人卡尺寸：48×64 网格 ×4（见 <c>Docs/21-敌人卡面.md</c>）。
-        /// 预制体已经按这个尺寸出图，代码里不再缩放。
+        /// 敌人卡尺寸：读自预制体 EnemyCard，代码不再写死。
+        /// 48×64 网格 ×4 = 192×256 这个规格见 <c>Docs/21-敌人卡面.md</c>，
+        /// 但真值在预制体里，改预制体即生效。
         /// </summary>
-        private const float EnemyCardWidth = 192f;
+        private static float EnemyCardWidth => EnemyCardView.DefaultSize.x;
 
-        private const float EnemyCardHeight = 256f;
+        private static float EnemyCardHeight => EnemyCardView.DefaultSize.y;
+
+        /// <summary>
+        /// 手牌里卡牌的显示倍率。只影响手牌，不影响牌堆/列表/预览。
+        /// 注意：放大后卡片的实际占用尺寸是 CardView.CardWidth × 该值，
+        /// 所以手牌间距、手牌区位置都要按放大后的尺寸算，不能再用 CardWidth。
+        /// </summary>
+        private const float HandCardScale = 1.5f;
 
         /// <summary>
         /// 敌人区：优先使用预制体里的 EnemyArea 节点（位置与站位都可以手动编辑）。
@@ -1139,7 +1147,7 @@ namespace Window.BattleForm
                 CardView view = FindView(hand[i]);
                 if (view == null)
                 {
-                    view = CardView.Create(m_HandRoot, hand[i], 1f);
+                    view = CardView.Create(m_HandRoot, hand[i], HandCardScale);
                     view.Clicked += OnCardClicked;
                     view.DragMoved += OnCardDragMoved;
                     view.DragFinished += OnCardDragFinished;
@@ -1167,16 +1175,17 @@ namespace Window.BattleForm
                 return;
             }
 
-            // 间距自适应：手牌多了就压缩间隙，避免压到两侧牌堆或互相遮挡
+            // 间距自适应：手牌多了就压缩间隙，避免压到两侧牌堆或互相遮挡。
+            // 一律按「放大后的实际宽度」算，用 CardWidth 会让间距比卡片窄，越排越挤。
             HandLayoutSettings cfg = HandLayoutSettings.Current;
-            float maxWidth = Mathf.Max(CardView.CardWidth * 2f,
-                m_HandRoot.rect.width - HandSidePadding * 2f);
+            float cardW = CardView.CardWidth * HandCardScale;
+            float maxWidth = Mathf.Max(cardW * 2f, m_HandRoot.rect.width - HandSidePadding * 2f);
 
-            float spacing = CardView.CardWidth + HandGap;
+            float spacing = cardW + HandGap;
             if (count > 1)
             {
-                float fit = (maxWidth - CardView.CardWidth) / (count - 1);
-                spacing = Mathf.Min(spacing, Mathf.Max(CardView.CardWidth * cfg.MinSpacingRatio, fit));
+                float fit = (maxWidth - cardW) / (count - 1);
+                spacing = Mathf.Min(spacing, Mathf.Max(cardW * cfg.MinSpacingRatio, fit));
             }
 
             float startX = -(count - 1) * spacing * 0.5f;
@@ -2636,11 +2645,9 @@ namespace Window.BattleForm
         {
             ClosePileList();
 
-            var definitions = new List<CardDefinition>();
-            foreach (CardInstance card in pile)
-            {
-                definitions.Add(card.Definition);
-            }
+            // 传真实实例：牌堆里必须能看到牌的正反面与标记。
+            // 之前这里降级成 CardDefinition，界面再重建实例，于是全是"重置态"。
+            var cards = new List<CardInstance>(pile);
 
             CardListViewScreen screen = UIHost.Shared.Open<CardListViewScreen>(
                 CardListViewScreen.ResourcePath);
@@ -2650,8 +2657,8 @@ namespace Window.BattleForm
             }
 
             m_ListView = screen;
-            screen.SetHeader(title, $"共 {definitions.Count} 张");
-            screen.ShowCards(definitions, null);
+            screen.SetHeader(title, $"共 {cards.Count} 张");
+            screen.ShowCards(cards, null);
             screen.OnCloseRequested = ClosePileList;
         }
 

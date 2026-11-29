@@ -27,6 +27,35 @@ namespace TurnCard.Game.UI
     {
         private const string PrefabResourcePath = "UI/Enemy/EnemyCard";
 
+        /// <summary>
+        /// 敌人卡尺寸，读自预制体 EnemyCard（唯一事实来源）。
+        /// 代码里不再写 192×256：想改大小就改预制体根节点，会让站位/间距一起跟着变。
+        /// </summary>
+        public static Vector2 DefaultSize
+        {
+            get
+            {
+                if (!s_DefaultSize.HasValue)
+                {
+                    EnemyCardView prefab = LoadPrefab();
+                    if (prefab == null)
+                    {
+                        Debug.LogError("[EnemyCardView] 缺少预制体 Resources/" + PrefabResourcePath +
+                                       "，敌人卡尺寸无从得知。");
+                        s_DefaultSize = Vector2.zero;
+                    }
+                    else
+                    {
+                        s_DefaultSize = ((RectTransform)prefab.transform).sizeDelta;
+                    }
+                }
+
+                return s_DefaultSize.Value;
+            }
+        }
+
+        private static Vector2? s_DefaultSize;
+
         // ---- 预制体绑定 ----
         [Header("旋转体（立绘 + 卡框）")]
         [SerializeField] private RectTransform m_Body;

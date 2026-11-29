@@ -72,35 +72,37 @@ namespace TurnCard.Game.UI
         /// </summary>
         public void ShowCards(IList<CardInstance> cards, Action<CardInstance> onPick)
         {
-            List<CardDefinition> definitions = new List<CardDefinition>();
-            foreach (CardInstance card in cards)
-            {
-                definitions.Add(card != null ? card.Definition : null);
-            }
-
-            ShowCards(definitions, null);
-
-            if (onPick == null || m_Cards == null)
-            {
-                return;
-            }
-
-            for (int i = 0; i < m_Cards.Count && i < cards.Count; i++)
-            {
-                CardInstance instance = cards[i];
-                CardView view = m_Cards[i];
-                if (view == null || instance == null)
-                {
-                    continue;
-                }
-
-                view.ChoiceMode = true;
-                view.Interactable = true;
-                view.Clicked += _ => onPick(instance);
-            }
+            // 直接用真实实例铺网格。
+            // 之前这里把实例降级成 Definition 再重建，导致牌堆界面永远是"重置态"——
+            // 翻到背面的牌会显示成正面，FreePlayed 这类标记也看不到。
+            BuildCards(cards, onPick);
         }
 
         public void ShowCards(IList<CardDefinition> cards, Action<CardDefinition> onPick)
+        {
+            // 没有运行时实例的场合（牌库、删牌）：按定义临时造实例来展示
+            var instances = new List<CardInstance>();
+            if (cards != null)
+            {
+                foreach (CardDefinition definition in cards)
+                {
+                    if (definition != null)
+                    {
+                        instances.Add(new CardInstance(definition));
+                    }
+                }
+            }
+
+            BuildCards(instances, onPick == null
+                ? null
+                : new Action<CardInstance>(instance => onPick(instance.Definition)));
+        }
+
+        /// <summary>
+        /// 按给定的卡牌实例铺网格。**渲染的必须是传进来的那个实例**，不能重建，
+        /// 否则正反面、保留/免费标记在牌堆界面里都会显示成"重置态"。
+        /// </summary>
+        private void BuildCards(IList<CardInstance> cards, Action<CardInstance> onPick)
         {
             ClearCards();
             if (cards == null || goContent == null)
@@ -127,7 +129,12 @@ namespace TurnCard.Game.UI
                 float rowWidth = inRow * cardWidth + (inRow - 1) * CellGap;
                 float left = -rowWidth * 0.5f + cardWidth * 0.5f;
 
-                var instance = new CardInstance(cards[i]);
+                CardInstance instance = cards[i];
+                if (instance == null)
+                {
+                    continue;
+                }
+
                 CardView view = CardView.Create(goContent, instance, scale);
 
                 // 卡牌自己会处理拖拽（战斗里拖出牌），会吃掉列表的拖拽事件；
@@ -154,7 +161,7 @@ namespace TurnCard.Game.UI
 
                 if (onPick != null)
                 {
-                    CardDefinition picked = cards[i];
+                    CardInstance picked = instance;
                     view.Clicked += _ => onPick(picked);
                 }
 

@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f774d2072572ae4caa3ddfae8ab25f7, type: 3}
+  m_Name: CardTypeGemSet
+  m_EditorClassIdentifier: 
+  m_Attack: {fileID: 21300000, guid: 356fb696a6b01734587fcaf11b26d439, type: 3}
+  m_Skill: {fileID: 21300000, guid: 3a1b01660b8b3f0657e683f4d3472046, type: 3}
+  m_Power: {fileID: 21300000, guid: ebee0cf1faee904123b3563c74f28cd5, type: 3}
+  m_Status: {fileID: 21300000, guid: 1516a3a324652feba0d88e31d727ca2e, type: 3}

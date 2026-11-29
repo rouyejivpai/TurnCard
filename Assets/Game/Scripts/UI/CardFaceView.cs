@@ -30,14 +30,22 @@ namespace TurnCard.Game.UI
 
         [SerializeField] private Image m_Background;
         [SerializeField] private Image m_Art;
+
+        [Tooltip("类型宝石叠加层（和 Background 同尺寸，画在卡框之上）。图由 CardTypeGemSet 配")]
+        [SerializeField] private Image m_Gem;
+
         [SerializeField] private TextMeshProUGUI m_CostText;
         [SerializeField] private TextMeshProUGUI m_NameText;
         [SerializeField] private TextMeshProUGUI m_TypeText;
         [SerializeField] private TextMeshProUGUI m_DescriptionText;
 
+        /// <summary>宝石节点的名字，预制体没绑字段时按名字兜底找。</summary>
+        private const string GemNodeName = "baoshi";
+
         public bool UsePartSprites => m_UsePartSprites;
         public Image Background => m_Background;
         public Image Art => m_Art;
+        public Image Gem => m_Gem;
         public TextMeshProUGUI CostText => m_CostText;
         public TextMeshProUGUI NameText => m_NameText;
         public TextMeshProUGUI TypeText => m_TypeText;
@@ -82,6 +90,7 @@ namespace TurnCard.Game.UI
                 Root = (RectTransform)transform,
                 Background = m_Background,
                 Art = m_Art,
+                Gem = m_Gem,
                 CostText = m_CostText,
                 NameText = m_NameText,
                 TypeText = m_TypeText,
@@ -92,6 +101,11 @@ namespace TurnCard.Game.UI
             if (widgets.Art == null)
             {
                 widgets.Art = FindImage("Art");
+            }
+
+            if (widgets.Gem == null)
+            {
+                widgets.Gem = FindImage(GemNodeName);
             }
 
             if (widgets.CostText == null)
@@ -148,8 +162,12 @@ namespace TurnCard.Game.UI
             return null;
         }
 
+#if UNITY_EDITOR
         /// <summary>
-        /// 用代码搭一份标准卡面。编辑器生成预制体、以及没有预制体时的运行时兜底都用它。
+        /// 【仅编辑器】用代码搭一份标准卡面，供预制体生成器首次生成用。
+        ///
+        /// 运行时不再走这条路：卡面的结构与内部布局只允许来自 CardFace.prefab，
+        /// 否则代码会成为第二份布局真相，预制体怎么改都会被它盖掉。
         /// <paramref name="backgroundSprite"/> 为空时尝试从 Resources 读整图卡框。
         /// </summary>
         public void BuildDefault(Sprite backgroundSprite = null)
@@ -413,5 +431,6 @@ namespace TurnCard.Game.UI
             rect.pivot = pivot;
             rect.anchoredPosition = position;
         }
+#endif
     }
 }

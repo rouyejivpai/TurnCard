@@ -125,7 +125,9 @@ namespace TurnCard.EditorTools
             // 根节点不挂 Image：正反两面各自带背景
             var go = new GameObject("CardView", typeof(RectTransform));
             var rect = (RectTransform)go.transform;
-            rect.sizeDelta = new Vector2(CardView.CardWidth, CardView.CardHeight);
+            // 首次生成时的初始尺寸；生成完之后预制体就是唯一事实来源，手改即可
+            rect.sizeDelta = new Vector2(CardView.CardArtWidth * CardView.CardScale,
+                CardView.CardArtHeight * CardView.CardScale);
 
             var view = go.AddComponent<CardView>();
 

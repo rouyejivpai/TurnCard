@@ -19,9 +19,11 @@ namespace TurnCard.Game.UI
         private const float PanelHeight = 1080f;
         private const int Columns = 5;
         private const float DisplayWidth = 250f;
-        private const float DisplayScale = DisplayWidth / CardView.CardWidth;
+        // 卡牌尺寸读自预制体，必须是延迟求值的属性：
+        // 放进 static readonly 字段初始化器会在 MonoBehaviour 构造期触发 Resources.Load，Unity 会抛异常。
+        private static float DisplayScale => DisplayWidth / CardView.CardWidth;
         private const float ColumnStep = DisplayWidth + 36f;
-        private const float RowStep = CardView.CardHeight * DisplayScale + 36f;
+        private static float RowStep => CardView.CardHeight * DisplayScale + 36f;
 
         [Header("面板框节点（由预制体绑定）")]
         [SerializeField] private RectTransform m_Panel;
@@ -45,10 +47,10 @@ namespace TurnCard.Game.UI
             }
             else
             {
-                var go = new GameObject("PilePanel", typeof(RectTransform), typeof(Image));
-                go.transform.SetParent(parent, false);
-                panel = go.AddComponent<PilePanel>();
-                panel.BuildDefaultHierarchy();
+                // 不再用代码兜底搭面板：结构与布局只允许来自预制体
+                Debug.LogError("[PilePanel] 缺少预制体 Resources/" + PrefabResourcePath +
+                               "，牌堆面板无法创建。");
+                return null;
             }
 
             var rect = (RectTransform)panel.transform;
@@ -87,6 +89,8 @@ namespace TurnCard.Game.UI
         }
 
         /// <summary>按规范结构搭建面板框。编辑器预制体生成器与运行时兜底共用。</summary>
+#if UNITY_EDITOR
+        // 仅编辑器：给预制体生成器做首次搭建。运行时布局只来自 Resources/UI/PilePanel。
         public void BuildDefaultHierarchy()
         {
             var root = (RectTransform)transform;
@@ -120,6 +124,7 @@ namespace TurnCard.Game.UI
                 Vector2.zero);
             m_Empty.gameObject.SetActive(false);
         }
+#endif
 
         private void WireButtons()
         {

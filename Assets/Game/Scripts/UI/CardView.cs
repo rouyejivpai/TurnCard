@@ -22,22 +22,66 @@ namespace TurnCard.Game.UI
     public sealed class CardView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler,
         IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler, ICardFlipView
     {
-        // ---- 卡牌尺寸：只改 CardScale，其它全部派生 ----
-        // 美术原生像素（cardframeWood.png 的实际尺寸，不要改）
-        public const float CardArtWidth = 160f;
-        public const float CardArtHeight = 196f;
+        // ---- 卡牌尺寸 ----
+        // 唯一事实来源是 CardView.prefab 根节点的 RectTransform 尺寸。
+        // 代码不推导、不硬编码布局尺寸：想改卡牌多大，直接改预制体；想让卡面内部怎么摆，也在预制体里摆。
+        //
+        // 下面两个只是「只读派生值」，给手牌扇形、网格、牌堆、预览面板这些需要知道卡牌多大的系统用。
+
+        /// <summary>卡牌在预制体里定义的显示尺寸。</summary>
+        public static Vector2 DefaultSize
+        {
+            get
+            {
+                if (!s_DefaultSize.HasValue)
+                {
+                    CardView prefab = LoadPrefab();
+                    if (prefab == null)
+                    {
+                        Debug.LogError("[CardView] 缺少预制体 Resources/" + PrefabResourcePath +
+                                       "，卡牌尺寸无从得知。卡牌结构只允许来自预制体。");
+                        s_DefaultSize = Vector2.zero;
+                    }
+                    else
+                    {
+                        // 根节点是中心锚点，sizeDelta 就是实际尺寸
+                        s_DefaultSize = ((RectTransform)prefab.transform).sizeDelta;
+                    }
+                }
+
+                return s_DefaultSize.Value;
+            }
+        }
+
+        private static Vector2? s_DefaultSize;
+
+        /// <summary>卡牌宽度（读自预制体）。</summary>
+        public static float CardWidth => DefaultSize.x;
+
+        /// <summary>卡牌高度（读自预制体）。</summary>
+        public static float CardHeight => DefaultSize.y;
 
         /// <summary>
-        /// 卡牌显示缩放（唯一开关）。
-        /// 像素风建议用整数倍（1 / 2）保持锐利；1.5 也能用，但像素会略微不均匀。
+        /// 本实例实际占用的显示宽度 = 预制体尺寸 × 自身 localScale。
+        /// 排版、间距、碰撞一律用这个，不能用 <see cref="CardWidth"/>——
+        /// 后者只是预制体里的原始尺寸，卡片被 Create(scale) 放大后会不一致。
         /// </summary>
+        public float RenderedWidth => CardWidth * m_BaseScale;
+
+        /// <summary>本实例实际占用的显示高度。</summary>
+        public float RenderedHeight => CardHeight * m_BaseScale;
+
+        // 下面两个只给编辑器里的预制体生成器用（Code → Prefab 的首次搭建），运行时布局不读它们。
+        /// <summary>【仅编辑器】美术原生像素，用于生成预制体时的坐标基准。</summary>
+        public const float CardArtWidth = 160f;
+
+        /// <summary>【仅编辑器】美术原生像素，用于生成预制体时的坐标基准。</summary>
+        public const float CardArtHeight = 196f;
+
+        /// <summary>【仅编辑器】生成预制体时的缩放基准。</summary>
         public const float CardScale = 1.5f;
 
-        // 派生尺寸：布局、预制体、字号都由它推导
-        public const float CardWidth = CardArtWidth * CardScale;
-        public const float CardHeight = CardArtHeight * CardScale;
-
-        /// <summary>把「美术像素」换算成「显示像素」。</summary>
+        /// <summary>【仅编辑器】把「美术像素」换算成「显示像素」。</summary>
         public static float ArtPixels(float artPixels) => artPixels * CardScale;
         public const float LiftOffset = 46f;
         public const float InspectHoverSeconds = 0.8f;
@@ -59,6 +103,10 @@ namespace TurnCard.Game.UI
             public RectTransform Root;
             public Image Background;
             public Image Art;
+
+            /// <summary>类型宝石叠加层：由 CardTypeGemSet 按 CardType 配图。</summary>
+            public Image Gem;
+
             public Image CostBadge;
             public TextMeshProUGUI CostText;
             public TextMeshProUGUI NameText;
@@ -173,10 +221,11 @@ namespace TurnCard.Game.UI
             }
             else
             {
-                var go = new GameObject("CardView", typeof(RectTransform));
-                go.transform.SetParent(parent, false);
-                view = go.AddComponent<CardView>();
-                view.BuildDefaultHierarchy();
+                // 不再用代码兜底搭一套卡片结构：那等于让代码成为第二份布局真相，
+                // 之后预制体怎么改都会被它盖掉。缺预制体就是配置错误，直接报出来。
+                Debug.LogError("[CardView] 缺少预制体 Resources/" + PrefabResourcePath +
+                               "，卡牌无法创建。卡片结构与布局只允许来自预制体。");
+                return null;
             }
 
             // 必须在 Initialize 之前设置：Initialize 里可能会去创建预览面板
@@ -218,9 +267,70 @@ namespace TurnCard.Game.UI
                 m_BackFace = m_BackView.ToWidgets();
             }
 
+            NormalizeFaceRoot(m_FrontFace, false);
+            NormalizeFaceRoot(m_BackFace, true);
+
             EnsureFont();
             ApplySkin(m_FrontFace);
             ApplySkin(m_BackFace);
+        }
+
+        /// <summary>
+        /// 把卡面根统一成「0×0 + 居中锚点 + 不缩放」。
+        ///
+        /// CardFace.prefab 里的子节点是按**相对卡牌中心**摆的：锚点虽然各不相同
+        /// （Background 用 (0,0)、Cost 用 (0,1)、Name 用 (0.5,1)…），但在 0×0 的父级下
+        /// 所有锚点都会塌缩到同一个点，实际位置只由 anchoredPosition 决定。
+        /// 这就是为什么在预制体里编辑时位置是对的。
+        ///
+        /// 而 CardView.prefab 里这两个面是 stretch (0,0)-(1,1)，运行时被撑成
+        /// CardWidth×CardHeight —— 父级一旦有真实尺寸，那些各不相同的锚点就各飞各的，
+        /// 于是整张卡面偏移。这里把根拉回 0×0，让运行时和编辑时表现一致。
+        /// </summary>
+        private static void NormalizeFaceRoot(FaceWidgets face, bool isBack)
+        {
+            if (face == null || face.Root == null)
+            {
+                return;
+            }
+
+            RectTransform root = face.Root;
+            root.anchorMin = new Vector2(0.5f, 0.5f);
+            root.anchorMax = new Vector2(0.5f, 0.5f);
+            root.pivot = new Vector2(0.5f, 0.5f);
+            root.anchoredPosition = Vector2.zero;
+            root.sizeDelta = Vector2.zero;
+            root.localScale = Vector3.one;
+            root.localEulerAngles = isBack ? new Vector3(0f, 180f, 0f) : Vector3.zero;
+        }
+
+        /// <summary>
+        /// 像素完美缩放：把期望倍率吸附到最接近的整数倍。
+        ///
+        /// 像素素材只有在「1 个美术像素 = 整数个设备像素」时才不会出现宽窄不一的像素。
+        /// 对一张卡来说，这个比值是：
+        ///     CardScale × 画布缩放（CanvasScaler 的 scaleFactor）× 任何祖先 localScale
+        /// 三者乘积必须是整数。所以真正「自由缩放」时，只有整数倍能保持像素完美。
+        /// </summary>
+        public static float SnapToIntegerScale(float desired)
+        {
+            return Mathf.Max(1f, Mathf.Round(desired));
+        }
+
+        /// <summary>
+        /// 当前这张卡「1 个美术像素」实际占了多少设备像素。
+        /// 返回非整数（且不是 1/n）说明像素正在被不均匀拉伸，画面上会出现宽窄不一的像素。
+        ///
+        /// 算法：卡宽 = CardArtWidth × CardScale（画布单位），
+        /// 画布单位 → 设备像素要乘 canvas.scaleFactor，
+        /// 再乘上 CardView 自身被 Create(scale) / 悬停 改过的 localScale。
+        /// </summary>
+        public float DevicePixelsPerArtPixel()
+        {
+            Canvas canvas = GetComponentInParent<Canvas>();
+            float canvasScale = canvas != null ? canvas.scaleFactor : 1f;
+            float own = m_Rect != null ? m_Rect.localScale.x : 1f;
+            return CardScale * own * canvasScale;
         }
 
 
@@ -300,12 +410,17 @@ namespace TurnCard.Game.UI
         /// 按规范尺寸搭建两面卡牌。编辑器预制体生成器与运行时兜底共用，
         /// 保证两边结构一致。
         /// </summary>
+#if UNITY_EDITOR
+        /// <summary>
+        /// 【仅编辑器】给预制体生成器做首次搭建用；运行时不存在这条路径。
+        /// 卡片结构与内部布局的唯一事实来源是 Resources/UI/CardView.prefab。
+        /// </summary>
         public void BuildDefaultHierarchy()
         {
             var rect = (RectTransform)transform;
             m_Rect = rect;
             m_BaseScale = rect.localScale.x;
-            rect.sizeDelta = new Vector2(CardWidth, CardHeight);
+            rect.sizeDelta = new Vector2(CardArtWidth * CardScale, CardArtHeight * CardScale);
             rect.anchorMin = new Vector2(0.5f, 0.5f);
             rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.pivot = new Vector2(0.5f, 0.5f);
@@ -319,6 +434,7 @@ namespace TurnCard.Game.UI
             ApplySkin(m_BackFace);
             ApplySide(CardFaceSide.Front, false, 0f, null, null);
         }
+#endif
 
         /// <summary>
         /// 「当前可打出」的描边。直接画在 Background 这张图上——
@@ -388,6 +504,7 @@ namespace TurnCard.Game.UI
             face.Background.material = material;
         }
 
+#if UNITY_EDITOR
         private FaceWidgets BuildFace(string name, bool isBack)
         {
             RectTransform root = UiFactory.CreateRect(transform, name);
@@ -414,6 +531,7 @@ namespace TurnCard.Game.UI
             view.BuildDefault();
             return view.ToWidgets();
         }
+#endif
 
         /// <summary>文字统一摆位：CreateLabel 会把 pivot 固定成中心，这里显式改回来。</summary>
         private static void Place(RectTransform rect, Vector2 anchor, Vector2 pivot, Vector2 position)
@@ -607,6 +725,32 @@ namespace TurnCard.Game.UI
                 face.TypeText.gameObject.SetActive(type.HasValue);
                 face.TypeText.text = type.HasValue ? TypeName(type.Value) : string.Empty;
             }
+
+            ApplyGem(face, type);
+        }
+
+        /// <summary>
+        /// 按卡牌类型换宝石图（红攻击 / 绿技能 / 蓝能力 / 灰状态）。
+        /// 配色全在 Resources/Config/CardTypeGemSet.asset 里配，代码不认颜色、不认文件名。
+        /// 没有类型（或配置缺图）就把宝石整个隐藏，避免留一张上一种类型的残留图。
+        /// </summary>
+        private static void ApplyGem(FaceWidgets face, CardType? type)
+        {
+            if (face == null || face.Gem == null)
+            {
+                return;
+            }
+
+            Sprite gem = type.HasValue ? CardTypeGemSet.Current.Get(type.Value) : null;
+
+            if (gem == null)
+            {
+                face.Gem.gameObject.SetActive(false);
+                return;
+            }
+
+            face.Gem.gameObject.SetActive(true);
+            face.Gem.sprite = gem;
         }
 
         /// <summary>

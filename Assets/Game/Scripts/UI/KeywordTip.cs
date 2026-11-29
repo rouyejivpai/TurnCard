@@ -14,7 +14,36 @@ namespace TurnCard.Game.UI
     /// </summary>
     public sealed class KeywordTip : MonoBehaviour
     {
-        public const float Width = 340f;
+        private const string PrefabResourcePath = "UI/KeywordTip";
+
+        /// <summary>说明框宽度，读自预制体（唯一事实来源）。</summary>
+        public static float Width => DefaultSize.x;
+
+        /// <summary>说明框尺寸，读自预制体。代码不再写死 340×120。</summary>
+        public static Vector2 DefaultSize
+        {
+            get
+            {
+                if (!s_DefaultSize.HasValue)
+                {
+                    KeywordTip prefab = LoadPrefab();
+                    if (prefab == null)
+                    {
+                        Debug.LogError("[KeywordTip] 缺少预制体 Resources/" + PrefabResourcePath +
+                                       "，说明框尺寸无从得知。");
+                        s_DefaultSize = Vector2.zero;
+                    }
+                    else
+                    {
+                        s_DefaultSize = ((RectTransform)prefab.transform).sizeDelta;
+                    }
+                }
+
+                return s_DefaultSize.Value;
+            }
+        }
+
+        private static Vector2? s_DefaultSize;
 
         [SerializeField] private RectTransform m_Rect;
         [SerializeField] private Image m_Background;
@@ -23,26 +52,28 @@ namespace TurnCard.Game.UI
 
         private static KeywordTip s_Prefab;
 
-        public static KeywordTip Create(Transform parent)
+        private static KeywordTip LoadPrefab()
         {
             if (s_Prefab == null)
             {
-                s_Prefab = Resources.Load<KeywordTip>("UI/KeywordTip");
+                s_Prefab = Resources.Load<KeywordTip>(PrefabResourcePath);
             }
 
-            KeywordTip tip;
-            if (s_Prefab != null)
+            return s_Prefab;
+        }
+
+        public static KeywordTip Create(Transform parent)
+        {
+            KeywordTip prefab = LoadPrefab();
+            if (prefab == null)
             {
-                tip = Instantiate(s_Prefab, parent, false);
-            }
-            else
-            {
-                var go = new GameObject("KeywordTip", typeof(RectTransform));
-                go.transform.SetParent(parent, false);
-                tip = go.AddComponent<KeywordTip>();
-                tip.BuildDefault();
+                // 不再用代码兜底搭一套说明框：结构与布局只允许来自预制体
+                Debug.LogError("[KeywordTip] 缺少预制体 Resources/" + PrefabResourcePath +
+                               "，说明框无法创建。");
+                return null;
             }
 
+            KeywordTip tip = Instantiate(prefab, parent, false);
             tip.Initialize();
             return tip;
         }
@@ -60,10 +91,17 @@ namespace TurnCard.Game.UI
                 m_DescriptionText.font = font;
         }
 
+#if UNITY_EDITOR
+        /// <summary>
+        /// 【仅编辑器】预制体生成器首次生成用。340×120 只是书写基准，
+        /// 生成之后以预制体为准；运行时布局不读这里的任何数字。
+        /// </summary>
         public void BuildDefault()
         {
+            const float w = 340f;
+            const float h = 120f;
             m_Rect = (RectTransform)transform;
-            m_Rect.sizeDelta = new Vector2(Width, 120f);
+            m_Rect.sizeDelta = new Vector2(w, h);
             m_Rect.anchorMin = new Vector2(0.5f, 0.5f);
             m_Rect.anchorMax = new Vector2(0.5f, 0.5f);
             m_Rect.pivot = new Vector2(1f, 0.5f);
@@ -86,17 +124,18 @@ namespace TurnCard.Game.UI
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             m_NameText = UiFactory.CreateLabel(m_Rect, "Name", string.Empty, 21,
-                new Color(1f, 0.85f, 0.45f), new Vector2(Width - 28f, 28f),
+                new Color(1f, 0.85f, 0.45f), new Vector2(w - 28f, 28f),
                 new Vector2(0f, 1f), Vector2.zero, TextAlignmentOptions.Left);
             m_NameText.fontStyle = FontStyles.Bold;
             m_NameText.enableWordWrapping = true;
 
             m_DescriptionText = UiFactory.CreateLabel(m_Rect, "Description", string.Empty, 18,
-                new Color(0.88f, 0.89f, 0.93f), new Vector2(Width - 28f, 60f),
+                new Color(0.88f, 0.89f, 0.93f), new Vector2(w - 28f, 60f),
                 new Vector2(0f, 1f), Vector2.zero, TextAlignmentOptions.TopLeft);
             m_DescriptionText.enableWordWrapping = true;
             m_DescriptionText.overflowMode = TextOverflowModes.Overflow;
         }
+#endif
 
         /// <summary>填入内容并返回本框高度（供面板竖向排列）。</summary>
         public float Apply(string keywordName, string description)

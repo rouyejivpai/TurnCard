@@ -1506,10 +1506,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 1170521474714160856}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 8.4836, y: -386.27686}
-  m_SizeDelta: {x: 1319.5342, y: 307.4563}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 13.038025, y: -389.91}
+  m_SizeDelta: {x: -597.3572, y: -779.82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &5540736021581684563
 GameObject:
