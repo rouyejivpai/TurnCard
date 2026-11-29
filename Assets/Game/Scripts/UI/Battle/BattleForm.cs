@@ -38,6 +38,12 @@ namespace Window.BattleForm
         /// <summary>打开界面后先进选关（「开始新游戏」用）。</summary>
         public static bool PendingRouteSelect;
 
+        /// <summary>
+        /// 商店 / 火堆这类「不改战斗、只在舞台区摆内容」的流程用这个挂入口。
+        /// 设置后在 OnShow 里被调用一次（参数是窗口本身），不会进入战斗。
+        /// </summary>
+        public static System.Action<BattleForm> PendingStageFlow;
+
         /// <summary>这一场要用哪个池子（普通 / 精英 / 首领），null 表示普通。</summary>
         private TurnCard.Game.Data.EnemyPool? m_PendingPool;
         private RectTransform m_FxLayer;
@@ -306,6 +312,15 @@ namespace Window.BattleForm
         protected override void OnShow()
         {
             UnityEngine.Debug.Log("[战斗] G OnShow 开始");
+
+            // 商店 / 火堆：同一个窗口、只换舞台内容，不进入战斗
+            if (PendingStageFlow != null)
+            {
+                System.Action<BattleForm> flow = PendingStageFlow;
+                PendingStageFlow = null;
+                flow(this);
+                return;
+            }
 
             // 「开始新游戏」走选关：先只显示路线选项，选中战斗节点才开打
             if (PendingRouteSelect)
@@ -1002,6 +1017,35 @@ namespace Window.BattleForm
             // 手牌数据已清空 → 帧末把手牌视图也拆掉，
             // 否则残留在界面上的牌还带着战斗中的 buff 数值
             m_HandDirty = true;
+        }
+
+        /// <summary>
+        /// 在舞台区摆一个可点的「摄位」（商店摊位 / 火堆），点下去由调用方弹列表。
+        /// 复用现有的路线选项预制体，不新拼布局。
+        /// </summary>
+        public void ShowStagePlaque(string label, TurnCard.Game.Run.MapNodeType type,
+            string hint, System.Action onPick)
+        {
+            if (btnEndTurn != null)
+            {
+                btnEndTurn.gameObject.SetActive(false);
+            }
+
+            ShowHint(hint);
+
+            if (m_Stage == null)
+            {
+                // 兜底：没有舞台就去掉提示，避免卡死流程
+                UnityEngine.Debug.LogWarning("[舞台] 缺少舞台区，摄位无法显示：" + label);
+                return;
+            }
+
+            var nodes = new[]
+            {
+                new TurnCard.Game.Run.MapNode(type, label),
+            };
+
+            m_Stage.ShowRoutes(nodes, _ => onPick?.Invoke());
         }
 
         /// <summary>

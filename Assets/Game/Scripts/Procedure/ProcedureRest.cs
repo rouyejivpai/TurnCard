@@ -5,80 +5,120 @@ using TurnCard.Game.Data;
 using TurnCard.Game.Run;
 using TurnCard.Game.UI;
 using UnityEngine;
+using Window.BattleForm;
 
 namespace TurnCard.Game.Procedure
 {
-    /// <summary>营地：休息回血，或删掉牌组里的一张牌。</summary>
+    /// <summary>
+    /// 火堆（占位版）：在战斗界面的舞台区摆一个可点的「火堆」，
+    /// 点开后只能选一项 —— 回复 30% 最大生命，或免费删一张牌。
+    /// </summary>
     public sealed class ProcedureRest : FlowProcedureBase
     {
-        private const int HealAmount = 20;
+        /// <summary>回血按最大生命的百分比。</summary>
+        private const float HealRatio = 0.3f;
 
         private IFsm<IProcedureManager> m_Owner;
+        private BattleForm m_StageForm;
+        private bool m_Resolved;
 
         protected override void OnEnter(IFsm<IProcedureManager> procedureOwner)
         {
             base.OnEnter(procedureOwner);
             m_Owner = procedureOwner;
+            m_Resolved = false;
 
-            ShowMain();
+            BattleForm.PendingStageFlow = BeginStage;
+            m_StageForm = Open<BattleForm>("UI/Battle/" + nameof(BattleForm) + "Window");
         }
 
-        private void ShowMain()
+        private int HealAmount => Mathf.Max(1, Mathf.RoundToInt(Run.MaxHp * HealRatio));
+
+        private void BeginStage(BattleForm form)
         {
-            MenuScreen screen = Open<MenuScreen>(MenuScreen.ResourcePath);
-            screen.SetTitle("营地");
-            screen.SetSubtitle($"生命 {Run.Hp}/{Run.MaxHp}    牌组 {Run.Deck.Count} 张");
+            m_StageForm = form;
+            ShowPlaque();
+        }
+
+        private void ShowPlaque()
+        {
+            if (m_StageForm == null)
+            {
+                return;
+            }
+
+            m_StageForm.ShowStagePlaque(
+                "火堆",
+                MapNodeType.Rest,
+                $"生命 {Run.Hp}/{Run.MaxHp}　点击火堆选择：休息 +{HealAmount} 或免费删一张牌（只能选一项）",
+                OpenChoices);
+        }
+
+        /// <summary>火堆选项：只能选一项，选完就离开。</summary>
+        private void OpenChoices()
+        {
+            if (m_Resolved)
+            {
+                Finish();
+                return;
+            }
+
+            MenuScreen screen = OpenOverlay<MenuScreen>(MenuScreen.ResourcePath);
+            if (screen == null)
+            {
+                return;
+            }
+
+            screen.SetTitle("火堆");
+            screen.SetSubtitle($"生命 {Run.Hp}/{Run.MaxHp}　只能选一项");
 
             screen.AddButton($"休息，回复 {HealAmount} 点生命", () =>
             {
+                if (m_Resolved)
+                {
+                    return;
+                }
+
+                m_Resolved = true;
                 Run.Heal(HealAmount);
                 Finish();
             });
 
-            screen.AddButton("删掉一张牌", ShowRemovePicker, Run.Deck.Count > 1);
-            screen.AddButton("直接离开", Finish);
+            screen.AddButton("免费删掉一张牌", () =>
+            {
+                if (m_Resolved)
+                {
+                    return;
+                }
+
+                ShowRemovePicker();
+            }, Run.Deck.Count > 1);
+
+            screen.AddButton("什么都不做，离开", Finish);
         }
 
-        /// <summary>用卡牌网格让玩家挑一张要删的牌。</summary>
         private void ShowRemovePicker()
         {
-            CardListViewScreen list = Open<CardListViewScreen>(CardListViewScreen.ResourcePath);
-            list.SetHeader("选择要删掉的牌", "点哪张就删哪张");
-
-            List<CardDefinition> deck = BuildDeckCards();
-            list.ShowCards(deck, card =>
+            CardListViewScreen list = OpenOverlay<CardListViewScreen>(CardListViewScreen.ResourcePath);
+            if (list == null)
             {
+                return;
+            }
+
+            list.SetHeader("选择要删掉的牌", "火堆：免费删一张");
+            list.ShowCards(BuildDeckCards(), card =>
+            {
+                if (m_Resolved)
+                {
+                    return;
+                }
+
+                m_Resolved = true;
                 Run.RemoveCard(card.Id);
                 Finish();
             });
 
-            list.OnCloseRequested = ShowMain;
-        }
-
-        private List<CardDefinition> BuildDeckCards()
-        {
-            var result = new List<CardDefinition>();
-            var content = Resources.Load<BattleContent>("BattleContent");
-            if (content == null)
-            {
-                return result;
-            }
-
-            var lookup = new Dictionary<int, CardDefinition>();
-            foreach (CardDefinition card in content.Cards)
-            {
-                lookup[card.Id] = card;
-            }
-
-            foreach (int id in Run.Deck)
-            {
-                if (lookup.TryGetValue(id, out CardDefinition definition))
-                {
-                    result.Add(definition);
-                }
-            }
-
-            return result;
+            list.OnCloseRequested = ShowPlaque;
         }
 
         private void Finish()
