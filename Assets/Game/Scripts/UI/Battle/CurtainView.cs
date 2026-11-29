@@ -26,8 +26,8 @@ namespace TurnCard.Game.UI
         [Tooltip("关幕动画时长（秒）；用于「等幕布拉上再初始化」")]
         [SerializeField] private float m_CloseSeconds = 0.83f;
 
-        [Tooltip("播完把幕布压到最底层（不再盖住手牌/按钮）")]
-        [SerializeField] private bool m_SendToBackWhenDone = true;
+        [Tooltip("保留字段：幕布层级现在完全按预制体里的顺序，不再自动改")]
+        [SerializeField] private bool m_SendToBackWhenDone = false;
 
         private static readonly List<CurtainView> s_Instances = new List<CurtainView>();
 
@@ -63,7 +63,7 @@ namespace TurnCard.Game.UI
             CloseImmediate();
         }
 
-        /// <summary>立刻摆成关幕（第 0 帧、盖在最上层、暂停）。</summary>
+        /// <summary>立刻摆成关幕（第 0 帧、暂停）。层级不动，保持预制体里的顺序。</summary>
         public void CloseImmediate()
         {
             m_Playing = false;
@@ -74,8 +74,6 @@ namespace TurnCard.Game.UI
             {
                 m_Image.enabled = true;
             }
-
-            transform.SetAsLastSibling();
 
             if (m_Animator == null)
             {
@@ -123,21 +121,21 @@ namespace TurnCard.Game.UI
             m_Playing = false;
             m_Reverse = false;
             m_Closed = wasClosing;      // 关幕播完 → 关着；开幕播完 → 开着
+
+            // 停在最后一帧：把 Animator 停住而不是让它继续跑/循环，
+            // 也**不改层级**（层级完全按预制体顺序，播动画时不动它）。
             if (m_Animator != null)
             {
-                m_Animator.speed = 1f;
+                m_Animator.speed = 0f;
             }
 
-            // 只有「开幕播完」才退到最底层（剩下的边角不该挡手牌/按钮）。
-            // 关幕播完必须留在最上层：它就是战斗开始时那层遮挡，退下去会被背景盖住，
-            // 看起来就像幕布消失了一下。
-            if (m_SendToBackWhenDone && !wasClosing)
+            if (m_Image != null)
             {
-                transform.SetAsFirstSibling();
+                m_Image.enabled = true;
             }
         }
 
-        /// <summary>从头播一遍开幕。</summary>
+        /// <summary>从头播一遍开幕。层级保持预制体顺序，不置顶。</summary>
         public void Play()
         {
             m_Playing = false;
@@ -148,9 +146,6 @@ namespace TurnCard.Game.UI
             {
                 m_Image.enabled = true;
             }
-
-            // 播放期间幕布要在最上层，盖住正在登场的手牌
-            transform.SetAsLastSibling();
 
             if (m_Animator == null || string.IsNullOrEmpty(m_StateName))
             {
@@ -173,8 +168,6 @@ namespace TurnCard.Game.UI
             {
                 m_Image.enabled = true;
             }
-
-            transform.SetAsLastSibling();
 
             if (m_Animator == null || string.IsNullOrEmpty(m_CloseStateName))
             {
