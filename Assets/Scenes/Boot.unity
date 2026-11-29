@@ -133,6 +133,7 @@ GameObject:
   - component: {fileID: 549288109}
   - component: {fileID: 549288108}
   - component: {fileID: 549288107}
+  - component: {fileID: 549288110}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -214,6 +215,40 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &549288110
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 549288106}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0d250fdc8de2c4d43b14c0e604fd874d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_PostEnabled: 0
+  m_Preset: 0
+  m_Hotkeys: 1
+  m_ShowHud: 1
+  m_ScanlineDensity: 0.5
+  m_ScanlineStrength: 0.3
+  m_GrilleStrength: 0.08
+  m_CellStrength: 0
+  m_CellCount: 270
+  m_Barrel: 0.015
+  m_Feather: 0.02
+  m_Chroma: 0.6
+  m_Bloom: 0.18
+  m_BloomThreshold: 0.6
+  m_Grain: 0.018
+  m_Contrast: 1.02
+  m_Saturation: 1
+  m_Brightness: 0
+  m_Vignette: 0.12
+  m_PixelateStrength: 0
+  m_PixelateRes: 540
+  m_Shader: {fileID: 4800000, guid: 6690aaede3699c34faea22d029e5f411, type: 3}
 --- !u!1001 &1551587436
 PrefabInstance:
   m_ObjectHideFlags: 0

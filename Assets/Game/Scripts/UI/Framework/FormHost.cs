@@ -32,6 +32,9 @@ namespace TurnCard.Game.UI
             canvas.overrideSorting = true;
             canvas.sortingOrder = 1000;
 
+            // 开了复古后处理时，根画布必须走相机渲染，否则后处理抓不到 UI
+            RetroPixelPost.Configure(canvas);
+
             // 像素风：对齐整像素，避免半像素采样导致的抖动
             canvas.pixelPerfect = true;
 

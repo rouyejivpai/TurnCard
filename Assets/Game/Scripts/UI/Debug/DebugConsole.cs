@@ -65,6 +65,9 @@ namespace TurnCard.Game.UI.DebugTools
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 32000;
 
+            // 开了复古后处理时，根画布必须走相机渲染，否则后处理抓不到 UI
+            TurnCard.Game.UI.RetroPixelPost.Configure(canvas);
+
             var scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
