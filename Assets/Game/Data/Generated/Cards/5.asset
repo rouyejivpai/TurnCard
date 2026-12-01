@@ -24,6 +24,7 @@ MonoBehaviour:
   m_FrontEffects: flip_all_others
   m_FrontParams: 
   m_FrontKeywords: 
+  m_FrontArt: {fileID: 21300000, guid: 38560e9379141bc4fbc0dcebb95e8fbc, type: 3}
   m_BackName: "\u767D"
   m_BackCost: 1
   m_BackType: 1
@@ -33,3 +34,4 @@ MonoBehaviour:
   m_BackEffects: discard_all
   m_BackParams: 
   m_BackKeywords: 
+  m_BackArt: {fileID: 21300000, guid: 1d2584ae2cdb5764885aaccc3a2e3be0, type: 3}

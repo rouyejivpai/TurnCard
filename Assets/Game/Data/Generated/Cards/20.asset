@@ -24,6 +24,7 @@ MonoBehaviour:
   m_FrontEffects: armor:10
   m_FrontParams: 
   m_FrontKeywords: 
+  m_FrontArt: {fileID: 0}
   m_BackName: "\u75B2\u60EB"
   m_BackCost: 1
   m_BackType: 3
@@ -33,3 +34,4 @@ MonoBehaviour:
   m_BackEffects: 
   m_BackParams: 
   m_BackKeywords: 
+  m_BackArt: {fileID: 0}

@@ -25,6 +25,7 @@ MonoBehaviour:
   m_FrontEffects: buff:35,1,-1,player
   m_FrontParams: 
   m_FrontKeywords: 
+  m_FrontArt: {fileID: 0}
   m_BackName: "\u4F11\u606F"
   m_BackCost: 1
   m_BackType: 1
@@ -34,3 +35,4 @@ MonoBehaviour:
   m_BackEffects: armor:6
   m_BackParams: 
   m_BackKeywords: "\u4FDD\u7559"
+  m_BackArt: {fileID: 0}

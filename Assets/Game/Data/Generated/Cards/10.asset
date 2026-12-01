@@ -25,6 +25,7 @@ MonoBehaviour:
   m_FrontEffects: damage_per_attack:4
   m_FrontParams: demage=4
   m_FrontKeywords: 
+  m_FrontArt: {fileID: 21300000, guid: 790135a378f089943ab9686c3ea43abc, type: 3}
   m_BackName: "\u534F\u540C\u9632\u5FA1"
   m_BackCost: 1
   m_BackType: 1
@@ -35,3 +36,4 @@ MonoBehaviour:
   m_BackEffects: armor_per_skill:3
   m_BackParams: armor=3
   m_BackKeywords: 
+  m_BackArt: {fileID: 21300000, guid: 0cbabef1775726f4099be24d11d57751, type: 3}

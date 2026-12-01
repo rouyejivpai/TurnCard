@@ -24,6 +24,7 @@ MonoBehaviour:
   m_FrontEffects: choose_flip
   m_FrontParams: 
   m_FrontKeywords: 
+  m_FrontArt: {fileID: 21300000, guid: a98f33f65165fa74b82d6050381b45dd, type: 3}
   m_BackName: "\u6761\u4EF6\u53CD\u5C04"
   m_BackCost: 2
   m_BackType: 1
@@ -33,3 +34,4 @@ MonoBehaviour:
   m_BackEffects: flip_adjacent
   m_BackParams: 
   m_BackKeywords: "\u77AC\u53D1"
+  m_BackArt: {fileID: 21300000, guid: d33f5bc5deb83d549942afac367b463f, type: 3}

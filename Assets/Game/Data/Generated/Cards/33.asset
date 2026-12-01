@@ -25,6 +25,7 @@ MonoBehaviour:
   m_FrontEffects: armor_times:5,{X}
   m_FrontParams: x=status
   m_FrontKeywords: 
+  m_FrontArt: {fileID: 0}
   m_BackName: "\u91CD\u6574\u65D7\u9F13"
   m_BackCost: 1
   m_BackType: 1
@@ -34,3 +35,4 @@ MonoBehaviour:
   m_BackEffects: play_discard_all_status
   m_BackParams: 
   m_BackKeywords: 
+  m_BackArt: {fileID: 0}

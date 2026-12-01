@@ -24,6 +24,7 @@ MonoBehaviour:
   m_FrontEffects: armor:2
   m_FrontParams: 
   m_FrontKeywords: "\u77AC\u53D1"
+  m_FrontArt: {fileID: 21300000, guid: 21865c0a5ea12d846a13066dc2a8d883, type: 3}
   m_BackName: "\u8F7B\u7532\u6025\u88AD"
   m_BackCost: 1
   m_BackType: 0
@@ -33,3 +34,4 @@ MonoBehaviour:
   m_BackEffects: lose_armor:2;damage:2,random
   m_BackParams: 
   m_BackKeywords: 
+  m_BackArt: {fileID: 21300000, guid: fe7dca3533680004b8e3d72eff119416, type: 3}

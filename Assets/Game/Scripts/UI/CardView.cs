@@ -708,6 +708,8 @@ namespace TurnCard.Game.UI
                 face.Background.color = CardBase;
             }
 
+            ApplyArt(face, data);
+
 
 
             if (face.CostBadge != null)
@@ -727,6 +729,27 @@ namespace TurnCard.Game.UI
             }
 
             ApplyGem(face, type);
+        }
+
+        /// <summary>
+        /// 把这一面的原画填进插画窗；没配图就退回占位色块。
+        ///
+        /// 原画（96×128 之类）和插画窗（139×110 左右）比例通常不一致，
+        /// 所以打开 preserveAspect，宁可留边也不要拉变形。
+        /// </summary>
+        private static void ApplyArt(FaceWidgets face, CardFace? data)
+        {
+            if (face == null || face.Art == null)
+            {
+                return;
+            }
+
+            Sprite art = data.HasValue ? data.Value.Art : null;
+
+            face.Art.sprite = art;
+            face.Art.enabled = true;
+            face.Art.preserveAspect = true;
+            face.Art.color = art != null ? Color.white : ArtPlaceholderColor;
         }
 
         /// <summary>

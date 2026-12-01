@@ -24,6 +24,7 @@ MonoBehaviour:
   m_FrontEffects: buff:1,1,-1,all
   m_FrontParams: 
   m_FrontKeywords: "\u62BD\u5230\u91CA\u653E"
+  m_FrontArt: {fileID: 0}
   m_BackName: "\u653E\u9010"
   m_BackCost: 2
   m_BackType: 1
@@ -33,3 +34,4 @@ MonoBehaviour:
   m_BackEffects: play_all_status_front
   m_BackParams: 
   m_BackKeywords: 
+  m_BackArt: {fileID: 0}

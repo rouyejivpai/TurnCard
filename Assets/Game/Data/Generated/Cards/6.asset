@@ -24,6 +24,7 @@ MonoBehaviour:
   m_FrontEffects: armor:4;flip_adjacent
   m_FrontParams: armor=4
   m_FrontKeywords: 
+  m_FrontArt: {fileID: 21300000, guid: e112729be4f49a7499c0e84493f86261, type: 3}
   m_BackName: "\u53CD\u8EAB"
   m_BackCost: 1
   m_BackType: 0
@@ -33,3 +34,4 @@ MonoBehaviour:
   m_BackEffects: damage:4;flip_adjacent
   m_BackParams: 
   m_BackKeywords: 
+  m_BackArt: {fileID: 21300000, guid: e029d08d389670744b741fa5f2adfd08, type: 3}

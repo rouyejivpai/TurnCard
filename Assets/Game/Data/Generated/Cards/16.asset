@@ -24,6 +24,7 @@ MonoBehaviour:
   m_FrontEffects: damage:3
   m_FrontParams: demage=3
   m_FrontKeywords: "\u77AC\u53D1"
+  m_FrontArt: {fileID: 21300000, guid: ede48ce929bb0ab4a80797fa8b7c5294, type: 3}
   m_BackName: "\u53CC\u9762\u706B\u70AE"
   m_BackCost: 1
   m_BackType: 0
@@ -33,3 +34,4 @@ MonoBehaviour:
   m_BackEffects: damage:3
   m_BackParams: demage=3
   m_BackKeywords: "\u77AC\u53D1"
+  m_BackArt: {fileID: 21300000, guid: adbfd18448bc6714cba04369c0672e14, type: 3}

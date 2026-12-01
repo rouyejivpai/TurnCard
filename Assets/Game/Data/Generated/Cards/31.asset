@@ -25,6 +25,7 @@ MonoBehaviour:
   m_FrontEffects: 
   m_FrontParams: require=status>3
   m_FrontKeywords: "\u4FDD\u7559"
+  m_FrontArt: {fileID: 0}
   m_BackName: "\u6B7B\u6597"
   m_BackCost: 0
   m_BackType: 2
@@ -35,3 +36,4 @@ MonoBehaviour:
   m_BackEffects: temp_strength:{X}
   m_BackParams: x=status
   m_BackKeywords: 
+  m_BackArt: {fileID: 0}

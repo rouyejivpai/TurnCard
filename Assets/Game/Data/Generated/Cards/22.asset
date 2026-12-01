@@ -24,6 +24,7 @@ MonoBehaviour:
   m_FrontEffects: discard_status
   m_FrontParams: 
   m_FrontKeywords: 
+  m_FrontArt: {fileID: 0}
   m_BackName: "\u635F\u4F24"
   m_BackCost: 1
   m_BackType: 2
@@ -33,3 +34,4 @@ MonoBehaviour:
   m_BackEffects: buff:36,1,-1,player
   m_BackParams: 
   m_BackKeywords: "\u4FDD\u7559"
+  m_BackArt: {fileID: 0}

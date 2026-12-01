@@ -33,7 +33,7 @@ namespace TurnCard.Game.Data
     {
         public CardFace(string displayName, int cost, CardType type, int damage, int armor,
             string description, string effects, IReadOnlyDictionary<string, string> parameters,
-            string[] keywords)
+            string[] keywords, Sprite art = null)
         {
             DisplayName = displayName;
             Cost = cost;
@@ -44,6 +44,7 @@ namespace TurnCard.Game.Data
             Effects = effects;
             Params = parameters;
             Keywords = keywords ?? EmptyKeywords;
+            Art = art;
         }
 
         private static readonly string[] EmptyKeywords = new string[0];
@@ -54,6 +55,13 @@ namespace TurnCard.Game.Data
         public int Damage { get; }
         public int Armor { get; }
         public string Description { get; }
+
+        /// <summary>
+        /// 这一面的原画（插画窗里的图）。为空时卡面显示占位色块。
+        /// 数据来源是 <see cref="CardDefinition"/> 上的 m_FrontArt / m_BackArt，
+        /// 属于「资源绑定类字段」：表格里留空即保留 Inspector 里配的值。
+        /// </summary>
+        public Sprite Art { get; }
 
         /// <summary>
         /// 效果串，形如 "damage:6;armor:3;draw:2"。
@@ -170,6 +178,9 @@ namespace TurnCard.Game.Data
         [Tooltip("机制关键词，分号分隔，如「瞬发;保留」。描述里的 [[...]] 只负责显示")]
         [SerializeField] private string m_FrontKeywords = string.Empty;
 
+        [Tooltip("正面原画（填进卡面的插画窗）。表里留空即保留这里配的图，写 - 可清空")]
+        [SerializeField] private Sprite m_FrontArt;
+
         [SerializeField] private string m_BackName = string.Empty;
         [SerializeField] private int m_BackCost;
         [SerializeField] private CardType m_BackType;
@@ -183,6 +194,9 @@ namespace TurnCard.Game.Data
         [Tooltip("机制关键词，分号分隔，如「瞬发;保留」。描述里的 [[...]] 只负责显示")]
         [SerializeField] private string m_BackKeywords = string.Empty;
 
+        [Tooltip("背面原画（填进卡面的插画窗）。表里留空即保留这里配的图，写 - 可清空")]
+        [SerializeField] private Sprite m_BackArt;
+
         public int Id => m_Id;
 
         /// <summary>起始牌组里这张牌放几张（已废弃，改用 StarterDeck 表）。</summary>
@@ -193,11 +207,11 @@ namespace TurnCard.Game.Data
 
         public CardFace Front => new CardFace(m_FrontName, m_FrontCost, m_FrontType,
             m_FrontDamage, m_FrontArmor, m_FrontDescription, m_FrontEffects,
-            ParseParams(m_FrontParams), ParseKeywords(m_FrontKeywords));
+            ParseParams(m_FrontParams), ParseKeywords(m_FrontKeywords), m_FrontArt);
 
         public CardFace Back => new CardFace(m_BackName, m_BackCost, m_BackType,
             m_BackDamage, m_BackArmor, m_BackDescription, m_BackEffects,
-            ParseParams(m_BackParams), ParseKeywords(m_BackKeywords));
+            ParseParams(m_BackParams), ParseKeywords(m_BackKeywords), m_BackArt);
 
         private static string[] ParseKeywords(string raw)
         {

@@ -25,6 +25,7 @@ MonoBehaviour:
   m_FrontEffects: buff:33,1,-1,player
   m_FrontParams: 
   m_FrontKeywords: "\u4FDD\u7559"
+  m_FrontArt: {fileID: 0}
   m_BackName: "\u8BA1\u8C0B\uFF1A\u653B"
   m_BackCost: 1
   m_BackType: 2
@@ -35,3 +36,4 @@ MonoBehaviour:
   m_BackEffects: buff:34,1,-1,player
   m_BackParams: 
   m_BackKeywords: "\u4FDD\u7559"
+  m_BackArt: {fileID: 0}

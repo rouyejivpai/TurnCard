@@ -24,6 +24,7 @@ MonoBehaviour:
   m_FrontEffects: draw:1
   m_FrontParams: 
   m_FrontKeywords: 
+  m_FrontArt: {fileID: 21300000, guid: 1b0494f569d36bd4981df41eb8a0bc8b, type: 3}
   m_BackName: "\u6218\u672F\u7D20\u517B"
   m_BackCost: 1
   m_BackType: 2
@@ -34,3 +35,4 @@ MonoBehaviour:
   m_BackEffects: buff:2,2,-1,player
   m_BackParams: 
   m_BackKeywords: 
+  m_BackArt: {fileID: 21300000, guid: 45e6647db1bbcb849be72de42d1b5976, type: 3}

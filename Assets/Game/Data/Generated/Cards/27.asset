@@ -24,6 +24,7 @@ MonoBehaviour:
   m_FrontEffects: pick_draw_pile
   m_FrontParams: 
   m_FrontKeywords: 
+  m_FrontArt: {fileID: 0}
   m_BackName: "\uFF01\u4E0D\u516C\uFF01"
   m_BackCost: 0
   m_BackType: 3
@@ -34,3 +35,4 @@ MonoBehaviour:
   m_BackEffects: 
   m_BackParams: x=status;xcost=status
   m_BackKeywords: "\u4FDD\u7559"
+  m_BackArt: {fileID: 0}

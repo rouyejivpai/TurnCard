@@ -24,6 +24,7 @@ MonoBehaviour:
   m_FrontEffects: damage:1;buff:3,1,-1,enemy
   m_FrontParams: 
   m_FrontKeywords: 
+  m_FrontArt: {fileID: 0}
   m_BackName: "\u8FC2\u56DE\u653B\u52BF"
   m_BackCost: 1
   m_BackType: 1
@@ -33,3 +34,4 @@ MonoBehaviour:
   m_BackEffects: armor:4
   m_BackParams: 
   m_BackKeywords: 
+  m_BackArt: {fileID: 0}
