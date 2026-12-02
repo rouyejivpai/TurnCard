@@ -1164,15 +1164,25 @@ namespace TurnCard.Game.Battle
                     context.State.ExitCardContext(previousCard);
                 }
 
-                if (m_DiscardAfter)
+                if (m_DiscardAfter ||
+                    context.State.CardHasKeyword(neighbour, KeywordMechanics.SelfDiscard))
                 {
-                    // 暗藏杀意：用完直接把邻牌丢进弃牌堆（不翻面）
+                    // 暗藏杀意：用完直接把邻牌丢进弃牌堆（不翻面）；
+                    // 带「自弃」的牌（含倾泻光环授予的）被其他牌使用后同样直接进弃牌堆。
                     context.State.DiscardCard(neighbour);
-                    return;
+                }
+                else
+                {
+                    // 图穷匕现：用完让它翻面
+                    context.State.RequestFlip(neighbour, BattleState.FlipSource.Effect);
                 }
 
-                // 图穷匕现：用完让它翻面
-                context.State.RequestFlip(neighbour, BattleState.FlipSource.Effect);
+                // 倾泻「手牌回能」光环：被其他牌使用也算一次使用
+                int bonusEnergy = context.State.EnergyOnPlayBonus(neighbour);
+                if (bonusEnergy > 0)
+                {
+                    context.State.GainEnergy(bonusEnergy);
+                }
             }
         }
 

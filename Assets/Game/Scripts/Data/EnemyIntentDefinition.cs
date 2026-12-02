@@ -42,6 +42,12 @@ namespace TurnCard.Game.Data
 
         /// <summary>给所有存活敌人施加 buff（用 buffId / value / turns 指定）。</summary>
         BuffAllies,
+
+        /// <summary>
+        /// 特殊意图：按「敌人 id + value（步骤号）」分派到 BattleState 里的专属实现。
+        /// 用于表里表达不了的招式（护甲等于上次受伤、按手牌计数加 buff、回满羁绊同伴等）。
+        /// </summary>
+        Special,
     }
 
     /// <summary>buff 施加给谁。</summary>

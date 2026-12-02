@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Bulwark
   m_EditorClassIdentifier: 
   m_Id: 5
-  m_Name: 
+  m_BuffName: Bulwark
   m_DisplayName: "\u58C1\u5792"
   m_Description: "\u62A4\u7532\u4E0D\u4F1A\u5728\u56DE\u5408\u5F00\u59CB\u65F6\u6E05\u7A7A"
   m_Icon: buff_bulwark

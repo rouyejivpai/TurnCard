@@ -18,7 +18,7 @@ namespace TurnCard.EditorTools
             s_Failed = 0;
 
             BattleContent content = Resources.Load<BattleContent>("BattleContent");
-            Check("怪物表 7 只", content != null && content.Enemies.Length == 7,
+            Check("怪物表至少 24 只", content != null && content.Enemies.Length >= 24,
                 content == null ? "null" : content.Enemies.Length.ToString());
             if (content == null)
             {
@@ -101,6 +101,105 @@ namespace TurnCard.EditorTools
             plain.Armor = 8;
             state5.StartPlayerTurn();
             Check("没有壁垒的敌人照常清零", plain.Armor == 0, "护甲=" + plain.Armor);
+
+            // 4) 新版怪物：傀儡正面是护甲意图、反面带特殊意图
+            EnemyDefinition puppet = Find(content, 11);
+            Check("傀儡已启用并载入", puppet != null, puppet == null ? "null" : puppet.Front.DisplayName);
+            if (puppet != null)
+            {
+                var st = NewState(content, puppet);
+                EnemyInstance p = st.Enemies[0];
+                Check("傀儡首条意图是获得护甲",
+                    p.CurrentIntent != null && p.CurrentIntent.Intent == EnemyIntentType.Defend,
+                    p.CurrentIntent == null ? "null" : p.CurrentIntent.Intent.ToString());
+
+                var backIntents = st.IntentsForForm(p, CardFaceSide.Back);
+                bool hasSpecial = false;
+                for (int i = 0; i < backIntents.Count; i++)
+                {
+                    if (backIntents[i] != null && backIntents[i].Intent == EnemyIntentType.Special)
+                    {
+                        hasSpecial = true;
+                    }
+                }
+
+                Check("剧作之手反面含特殊意图", hasSpecial, "");
+            }
+
+            // 5) 夏洛克：正面 4 条、反面 3 条意图
+            EnemyDefinition merchant = Find(content, 19);
+            if (merchant != null)
+            {
+                var st2 = NewState(content, merchant);
+                EnemyInstance m = st2.Enemies[0];
+                var frontIntents = st2.IntentsForForm(m, CardFaceSide.Front);
+                var backList = st2.IntentsForForm(m, CardFaceSide.Back);
+                Check("夏洛克正面 4 条意图", frontIntents.Count == 4, frontIntents.Count.ToString());
+                Check("夏洛克反面 3 条意图", backList.Count == 3, backList.Count.ToString());
+            }
+
+            // 6) 事件流：开局抽牌和战斗中抽牌走同一条路径
+            var st6 = new BattleState();
+            st6.Setup(content.Cards, new[] { goblin });
+            st6.StartPlayerTurn();
+            int drawEvents = 0;
+            for (int i = 0; i < st6.Events.Count; i++)
+            {
+                if (st6.Events[i].Kind == BattleState.PresentKind.CardDrawn)
+                {
+                    drawEvents++;
+                }
+            }
+
+            Check("开局抽牌也走事件流", drawEvents == st6.Hand.Count,
+                "events=" + drawEvents + " hand=" + st6.Hand.Count);
+
+            // 7) 打出「以守代攻」（armor:4;draw:1）：牌不离开手牌，抽牌产生事件
+            TurnCard.Game.Data.CardDefinition c35 = null;
+            foreach (var def in content.Cards)
+            {
+                if (def != null && def.Id == 35)
+                {
+                    c35 = def;
+                }
+            }
+
+            if (c35 != null)
+            {
+                var st7 = new BattleState();
+                st7.Setup(content.Cards, new[] { goblin });
+                st7.StartPlayerTurn();
+                st7.DebugSetEnergy(9);
+                st7.DebugAddToHand(c35);
+
+                CardInstance played = null;
+                for (int i = 0; i < st7.Hand.Count; i++)
+                {
+                    if (st7.Hand[i].Definition.Id == 35)
+                    {
+                        played = st7.Hand[i];
+                    }
+                }
+
+                int handBefore = st7.Hand.Count;
+                st7.ClearEvents();
+                EnemyInstance fe2;
+                bool be2;
+                st7.PlayCard(played, null, out fe2, out be2);
+
+                int drawnAfter = 0;
+                for (int i = 0; i < st7.Events.Count; i++)
+                {
+                    if (st7.Events[i].Kind == BattleState.PresentKind.CardDrawn)
+                    {
+                        drawnAfter++;
+                    }
+                }
+
+                Check("出牌抽牌产生 CardDrawn 事件", drawnAfter == 1, "drawn=" + drawnAfter);
+                Check("打出的牌仍留在手牌（翻面机制）", st7.IsInHand(played),
+                    "hand=" + st7.Hand.Count + " before=" + handBefore);
+            }
 
             Flush();
         }

@@ -1,0 +1,101 @@
+[
+  {
+    "id": 8,
+    "quality": "Uncommon",
+    "starter": 0,
+    "frontName": "左瞬身",
+    "frontCost": 0,
+    "frontType": "Skill",
+    "frontDamage": 0,
+    "frontArmor": null,
+    "frontEffects": "flip_left_discard_right",
+    "frontParams": null,
+    "frontKeywords": null,
+    "frontDescription": "翻面左侧一张手牌，丢弃右侧一张手牌",
+    "backName": "右瞬身",
+    "backCost": 0,
+    "backType": "Skill",
+    "backDamage": 0,
+    "backArmor": null,
+    "backEffects": "flip_right_discard_left",
+    "backParams": null,
+    "backKeywords": null,
+    "backDescription": "翻面右侧一张手牌，丢弃左侧一张手牌"
+  },
+  {
+    "__starterdeck__": [
+      [
+        "id",
+        "count"
+      ],
+      [
+        18,
+        1
+      ],
+      [
+        19,
+        1
+      ],
+      [
+        20,
+        1
+      ],
+      [
+        21,
+        1
+      ],
+      [
+        22,
+        1
+      ],
+      [
+        23,
+        1
+      ],
+      [
+        24,
+        1
+      ],
+      [
+        25,
+        1
+      ],
+      [
+        26,
+        1
+      ],
+      [
+        27,
+        1
+      ],
+      [
+        28,
+        1
+      ],
+      [
+        29,
+        1
+      ],
+      [
+        30,
+        1
+      ],
+      [
+        31,
+        1
+      ],
+      [
+        32,
+        1
+      ],
+      [
+        33,
+        1
+      ],
+      [
+        34,
+        1
+      ]
+    ]
+  }
+]

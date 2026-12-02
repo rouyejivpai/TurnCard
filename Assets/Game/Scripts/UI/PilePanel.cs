@@ -18,12 +18,12 @@ namespace TurnCard.Game.UI
         private const float PanelWidth = 1920f;
         private const float PanelHeight = 1080f;
         private const int Columns = 5;
-        private const float DisplayWidth = 250f;
         // 卡牌尺寸读自预制体，必须是延迟求值的属性：
         // 放进 static readonly 字段初始化器会在 MonoBehaviour 构造期触发 Resources.Load，Unity 会抛异常。
-        private static float DisplayScale => DisplayWidth / CardView.CardWidth;
-        private const float ColumnStep = DisplayWidth + 36f;
-        private static float RowStep => CardView.CardHeight * DisplayScale + 36f;
+        // 卡牌不再按面板宽度缩放：和手牌/牌组一样，直接用 CardView.prefab 里的尺寸。
+        private static float DisplayScale => 1f;
+        private static float ColumnStep => CardView.CardWidth + 36f;
+        private static float RowStep => CardView.CardHeight + 36f;
 
         [Header("面板框节点（由预制体绑定）")]
         [SerializeField] private RectTransform m_Panel;

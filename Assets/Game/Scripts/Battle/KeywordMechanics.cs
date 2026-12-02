@@ -21,11 +21,43 @@ namespace TurnCard.Game.Battle
         /// <summary>抽到这张牌时立刻执行它当前面的效果，牌仍留在手上（以吾之名）。</summary>
         public const string DrawRelease = "抽到释放";
 
+        /// <summary>这张牌使用后直接进入弃牌堆，不翻面、不留在手上。</summary>
+        public const string SelfDiscard = "自弃";
+
+        /// <summary>光环：这一面朝上时，手牌中其他牌获得「自弃」。</summary>
+        public const string HandSelfDiscard = "手牌自弃";
+
+        /// <summary>光环：这一面朝上时，手牌中其他牌使用后获得 1 点能量。</summary>
+        public const string HandEnergyOnUse = "手牌回能";
+
+        /// <summary>只要这一面朝上，左右相邻的手牌在回合结束时获得「保留」。</summary>
+        public const string AdjacentKeep = "相邻保留";
+
+        /// <summary>只要这一面朝上，左右相邻的手牌翻面后随机对一个敌人造成伤害。</summary>
+        public const string AdjacentFlipDamage = "相邻翻面伤害";
+
+        /// <summary>你造成伤害后翻面（自动装填）。</summary>
+        public const string FlipOnDamageDealt = "伤害后翻面";
+
+        /// <summary>你使用防御牌（技能牌）后翻面（顺势攻击）。</summary>
+        public const string FlipOnDefensePlayed = "防御后翻面";
+
+        /// <summary>你使用攻击牌后翻面（顺势躲闪）。</summary>
+        public const string FlipOnAttackPlayed = "攻击后翻面";
+
         private static readonly HashSet<string> Known = new HashSet<string>(StringComparer.Ordinal)
         {
             Instant,
             Keep,
             DrawRelease,
+            SelfDiscard,
+            HandSelfDiscard,
+            HandEnergyOnUse,
+            AdjacentKeep,
+            AdjacentFlipDamage,
+            FlipOnDamageDealt,
+            FlipOnDefensePlayed,
+            FlipOnAttackPlayed,
         };
 
         public static bool IsKnown(string keyword)

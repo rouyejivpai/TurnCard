@@ -112,6 +112,7 @@
 | 玩家 `turnStart` | 玩家 buff | `StartPlayerTurn` |
 | 玩家 `turnEnd` | 玩家 buff | `EndPlayerTurn`（弃牌之后） |
 | 敌人 `turnStart` | 每个敌人的 buff | `BeginEnemyTurn`（`EndPlayerTurn` 内 = 敌人阶段开始），并在这里清敌人护甲 |
+| 敌人「行动开始」特性 | 双月计数 / 悲鸣 / 连本带利 | 双月在 `BeginEndTurn` **弃牌前**冻结；其余在 `BeginEnemyTurn` **出手前** |
 | 敌人 `turnEnd` / `noDamageDealt` | 每个敌人的 buff | `ResolveEnemyTurn` 末尾 |
 
 修掉的具体问题：

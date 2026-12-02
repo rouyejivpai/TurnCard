@@ -25,7 +25,7 @@ MonoBehaviour:
   m_FrontEffects: flip_status:{X};armor_times:5,{X}
   m_FrontParams: x=energy;xcost=energy
   m_FrontKeywords: 
-  m_FrontArt: {fileID: 0}
+  m_FrontArt: {fileID: 21300000, guid: 5ca9038811255974183156ce60e3a0b6, type: 3}
   m_BackName: "\u5410\u7EB3"
   m_BackCost: 1
   m_BackType: 1
@@ -35,4 +35,4 @@ MonoBehaviour:
   m_BackEffects: energy:1
   m_BackParams: 
   m_BackKeywords: 
-  m_BackArt: {fileID: 0}
+  m_BackArt: {fileID: 21300000, guid: 74b67f050e8843d4093fafd71966b387, type: 3}

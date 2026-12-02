@@ -3,7 +3,10 @@ using UnityEngine;
 
 namespace TurnCard.Game.Data
 {
-    /// <summary>卡牌品质，影响掉落权重与边框配色（当前仅记录）。</summary>
+    /// <summary>
+    /// 卡牌品质：影响商店价格，以及卡面用哪张卡框图
+    /// （品质 → 卡框的对应关系配在 Resources/Config/CardFrameSet.asset，改配色不用改代码）。
+    /// </summary>
     public enum CardQuality
     {
         Common,     // 普通

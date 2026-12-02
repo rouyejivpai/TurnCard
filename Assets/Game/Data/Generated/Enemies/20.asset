@@ -22,17 +22,17 @@ MonoBehaviour:
   m_FrontArmor: 0
   m_BackArmor: 0
   m_FrontName: "\u58EB\u5175"
-  m_FrontHp: 1
+  m_FrontHp: 40
   m_FrontAttack: 0
   m_FrontDescription: "\u58EB\u5175\u4E0E\u738B\u540E"
   m_FrontArt: {fileID: 21300000, guid: 3363e5b16249d6640a5bb1c8a9c95729, type: 3}
   m_Twin: 0
   m_PairId: 0
   m_Note: "\u5360\u4F4D\uFF1A\u6570\u503C/\u7279\u6027/\u610F\u56FE\u5F85\u8865\uFF08\u539F\u8868\u4E3A
-    \u2014\uFF09"
-  m_Disabled: 1
+    \u2014\uFF09 \uFF5C \u58EB\u5175 40 / \u738B\u540E 50\u3010\u62DF\u5B9A\u3011"
+  m_Disabled: 0
   m_BackName: "\u738B\u540E"
-  m_BackHp: 1
+  m_BackHp: 50
   m_BackAttack: 0
   m_BackDescription: "\u58EB\u5175\u4E0E\u738B\u540E"
   m_BackArt: {fileID: 21300000, guid: 769535f4c463b434a900c0078be11f62, type: 3}

@@ -22,17 +22,18 @@ MonoBehaviour:
   m_FrontArmor: 0
   m_BackArmor: 0
   m_FrontName: "\u5ACC\u6076\u7684\u53CD\u6D3E"
-  m_FrontHp: 1
+  m_FrontHp: 26
   m_FrontAttack: 0
   m_FrontDescription: "\u53CD\u6D3E\u7684\u6982\u5FF5"
   m_FrontArt: {fileID: 21300000, guid: e17b0f8915653164ca97f36743dc3daa, type: 3}
   m_Twin: 0
   m_PairId: 0
   m_Note: "\u5360\u4F4D\uFF1A\u6B7B\u4EA1\u65F6\u7FFB\u9762\uFF1B\u5355\u6B21\u9AD8\u4F24
-    / \u6655\u7729 / \u573A\u4E0A\u6709\u5176\u4ED6\u89D2\u8272\u65F6\u56DE\u8840\u5426\u5219\u9003\u8DD1\uFF1B\u6570\u503C\u5F85\u8865"
-  m_Disabled: 1
+    / \u6655\u7729 / \u573A\u4E0A\u6709\u5176\u4ED6\u89D2\u8272\u65F6\u56DE\u8840\u5426\u5219\u9003\u8DD1\uFF1B\u6570\u503C\u5F85\u8865
+    \uFF5C \u5ACC\u6076\u53CD\u6D3E 26 / \u8BA8\u559C\u53CD\u6D3E 18\u3010\u62DF\u5B9A\u3011"
+  m_Disabled: 0
   m_BackName: "\u8BA8\u559C\u7684\u53CD\u6D3E"
-  m_BackHp: 1
+  m_BackHp: 18
   m_BackAttack: 0
   m_BackDescription: "\u53CD\u6D3E\u7684\u6982\u5FF5"
   m_BackArt: {fileID: 21300000, guid: 0771901174a910f41ad8c85402434afc, type: 3}

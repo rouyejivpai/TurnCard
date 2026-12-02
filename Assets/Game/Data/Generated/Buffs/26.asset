@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: BloodThirstRegen
   m_EditorClassIdentifier: 
   m_Id: 26
-  m_Name: 
+  m_BuffName: BloodThirstRegen
   m_DisplayName: "\u55DC\u8840\xB7\u518D\u751F"
   m_Description: "\u53D7\u5230\u4F24\u5BB3\u540E\u83B7\u5F97 2 \u5C42\u81EA\u6108"
   m_Icon: buff_thorns

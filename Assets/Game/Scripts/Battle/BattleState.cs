@@ -20,6 +20,12 @@ namespace TurnCard.Game.Battle
         /// <summary>「保留」直到这张牌再次被打出（深吸 / 剑盾 给状态牌的保留）。</summary>
         public bool RetainUntilPlayed { get; set; }
 
+        /// <summary>当前这一面是否带某个机制关键词（不含手牌光环提供的临时关键词）。</summary>
+        public bool HasKeyword(string keyword)
+        {
+            return Face.HasKeyword(keyword);
+        }
+
         /// <summary>
         /// 「免费打出过」标记：贪婪让你 0 费打出这张牌时打上，
         /// 之后再打出它（以及翻面结算时）由「代价」读取。
@@ -126,6 +132,12 @@ namespace TurnCard.Game.Battle
 
         /// <summary>本回合「吸收」吃掉的伤害总量（贤者的吸收反噬据此换算力量损失）。</summary>
         public int AbsorbedThisTurn { get; set; }
+
+        /// <summary>
+        /// 最近一次实际吃到的伤害（扣完护甲后的净伤害）。
+        /// 「护甲等于上次受到的伤害」这类特殊意图用它。
+        /// </summary>
+        public int LastDamageTaken { get; set; }
 
         public int ConsumeBonusHits()
         {
@@ -392,13 +404,20 @@ namespace TurnCard.Game.Battle
         public readonly struct PendingFlip
         {
             public PendingFlip(CardInstance card, FlipSource source, EnemyInstance target,
-                CardFaceSide? targetSide = null)
+                CardFaceSide? targetSide = null, bool alreadyApplied = false)
             {
                 Card = card;
                 Source = source;
                 Target = target;
                 TargetSide = targetSide;
+                AlreadyApplied = alreadyApplied;
             }
+
+            /// <summary>
+            /// 逻辑层已经改过这张牌的面了，表现层只需要补播动画，不要再改一次。
+            /// 「出牌即翻面」走的就是这条：状态先翻，视图后播。
+            /// </summary>
+            public bool AlreadyApplied { get; }
 
             /// <summary>指定的目标面（null = 直接翻到另一面）。</summary>
             public CardFaceSide? TargetSide { get; }
@@ -453,7 +472,44 @@ namespace TurnCard.Game.Battle
                 return;
             }
 
-            m_PendingFlips.Add(new PendingFlip(card, source, target));
+            // 先发事件再翻：卡牌翻转会触发派生翻面（如「使用防御牌后翻面」），
+            // 那些派生事件要排在本条之后，顺序才是「本体 → 派生」。
+            CardFaceSide to = card.Side == CardFaceSide.Front
+                ? CardFaceSide.Back
+                : CardFaceSide.Front;
+            Emit(PresentKind.CardFlipped, card, 1, to);
+
+            m_FlipSource = source;
+            m_PlayTarget = target;
+            try
+            {
+                card.Flip();
+            }
+            finally
+            {
+                m_PlayTarget = null;
+                m_FlipSource = FlipSource.Effect;
+            }
+
+            // 翻面派生的效果（自动火炮等）在翻面之后结算
+            TriggerAdjacentFlipDamage(card);
+        }
+
+        /// <summary>
+        /// 逻辑层已经把面翻好了，这里只登记一条「纯表现」的翻面请求，
+        /// 让视图补播 from → to 的动画。提交时不会再改牌的面。
+        /// </summary>
+        public void RequestVisualFlip(CardInstance card, CardFaceSide from, FlipSource source,
+            EnemyInstance target = null)
+        {
+            if (card == null || IsBattleOver)
+            {
+                return;
+            }
+
+            // TargetSide 传 null：面已经翻好了，提交时不需要「翻到哪一面」，
+            // 视图只要按当前 side 播动画即可。
+            m_PendingFlips.Add(new PendingFlip(card, source, target, null, true));
         }
 
         /// <summary>
@@ -473,7 +529,59 @@ namespace TurnCard.Game.Battle
                 return;
             }
 
-            m_PendingFlips.Add(new PendingFlip(card, source, target, side));
+            // 同样走事件流：先发事件，再翻，再结算翻面派生。
+            Emit(PresentKind.CardFlipped, card, 1, side);
+
+            m_FlipSource = source;
+            m_PlayTarget = target;
+            try
+            {
+                card.SetSide(side);
+            }
+            finally
+            {
+                m_PlayTarget = null;
+                m_FlipSource = FlipSource.Effect;
+            }
+
+            TriggerAdjacentFlipDamage(card);
+        }
+
+        /// <summary>
+        /// 请求翻到指定面，但同一张牌已经排了同方向的翻面就不再重复排队。
+        /// 用来处理「一次出牌打出多段伤害」：每一段都触发「伤害后翻面」，
+        /// 但自动装填只应该翻一次。
+        /// </summary>
+        private void RequestFlipOnceTo(CardInstance card, CardFaceSide side)
+        {
+            if (card == null || IsBattleOver || card.Side == side)
+            {
+                return;
+            }
+
+            foreach (PendingFlip pending in m_PendingFlips)
+            {
+                if (!ReferenceEquals(pending.Card, card))
+                {
+                    continue;
+                }
+
+                CardFaceSide queued = pending.TargetSide ??
+                                      (card.Side == CardFaceSide.Front
+                                          ? CardFaceSide.Back
+                                          : CardFaceSide.Front);
+                if (queued == side)
+                {
+                    return;
+                }
+            }
+
+            RequestFlipTo(card, side, FlipSource.Keyword);
+        }
+
+        private static CardFaceSide Opposite(CardFaceSide side)
+        {
+            return side == CardFaceSide.Front ? CardFaceSide.Back : CardFaceSide.Front;
         }
 
         /// <summary>
@@ -505,7 +613,7 @@ namespace TurnCard.Game.Battle
                     continue;
                 }
 
-                m_Hand.RemoveAt(i);
+                HandRemoveAt(i);
                 m_DiscardPile.Add(card);
                 CardDiscarded?.Invoke(card);
                 RaiseChanged();
@@ -546,7 +654,7 @@ namespace TurnCard.Game.Battle
             while (m_Hand.Count > 0)
             {
                 CardInstance card = m_Hand[0];
-                m_Hand.RemoveAt(0);
+                HandRemoveAt(0);
                 m_DiscardPile.Add(card);
                 CardDiscarded?.Invoke(card);
             }
@@ -582,6 +690,25 @@ namespace TurnCard.Game.Battle
             m_FlipSource = flip.Source;
             m_PlayTarget = flip.Target;
             m_LastInstantFlip = null;
+
+            // 逻辑层已经翻好了：只回报给表现层播动画，不再改面。
+            if (flip.AlreadyApplied)
+            {
+                try
+                {
+                    TriggerAdjacentFlipDamage(flip.Card);
+                }
+                finally
+                {
+                    m_PlayTarget = null;
+                    m_FlipSource = FlipSource.Effect;
+                }
+
+                CardFaceSide now = flip.Card.Side;
+                CardFaceSide was = now == CardFaceSide.Back ? CardFaceSide.Front : CardFaceSide.Back;
+                return new FlipStep(flip.Card, was, now);
+            }
+
             try
             {
                 if (flip.TargetSide.HasValue)
@@ -598,6 +725,10 @@ namespace TurnCard.Game.Battle
                 m_PlayTarget = null;
                 m_FlipSource = FlipSource.Effect;
             }
+
+            // 相邻的「自动火炮」：相邻卡牌翻面后，随机对一个敌人造成伤害。
+            // 放在 finally 之后：这时 m_PlayTarget 已清空，伤害来源改用火炮自己。
+            TriggerAdjacentFlipDamage(flip.Card);
 
             return new FlipStep(flip.Card, from, flip.Card.Side);
         }
@@ -751,7 +882,7 @@ namespace TurnCard.Game.Battle
             var active = new List<CardInstance>();
             foreach (CardInstance card in m_Hand)
             {
-                // 当前面是能力牌就生效（能力面可能长在背面，比如「战斗怒火」）
+                // 当前面是能力牌（Power）就生效；能力面可能长在背面
                 if (card != null && card.Face.Type == CardType.Power)
                 {
                     active.Add(card);
@@ -812,6 +943,91 @@ namespace TurnCard.Game.Battle
             }
         }
 
+        /// <summary>这张牌是不是某种手牌光环的提供者（当前面是 Power 且带该 tag）。</summary>
+        private static bool IsHandAuraProvider(CardInstance card, string keyword)
+        {
+            return card != null && card.Face.Type == CardType.Power &&
+                   card.Face.HasKeyword(keyword);
+        }
+
+        /// <summary>手牌里除 <paramref name="target"/> 外，是否有其他牌提供该光环。</summary>
+        private bool HasOtherHandAura(CardInstance target, string keyword)
+        {
+            foreach (CardInstance card in m_Hand)
+            {
+                if (ReferenceEquals(card, target))
+                {
+                    continue;
+                }
+
+                if (IsHandAuraProvider(card, keyword))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>手牌里除 <paramref name="target"/> 外，有几张牌提供该光环。</summary>
+        private int CountOtherHandAura(CardInstance target, string keyword)
+        {
+            int count = 0;
+            foreach (CardInstance card in m_Hand)
+            {
+                if (ReferenceEquals(card, target))
+                {
+                    continue;
+                }
+
+                if (IsHandAuraProvider(card, keyword))
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// 这张牌实际生效的机制关键词：卡面自带 + 手牌光环授予。
+        /// 例如倾泻面朝上时，其他手牌都视为带「自弃」。
+        /// </summary>
+        public bool CardHasKeyword(CardInstance card, string keyword)
+        {
+            if (card == null || string.IsNullOrEmpty(keyword))
+            {
+                return false;
+            }
+
+            if (card.HasKeyword(keyword))
+            {
+                return true;
+            }
+
+            if (keyword == KeywordMechanics.SelfDiscard &&
+                HasOtherHandAura(card, KeywordMechanics.HandSelfDiscard))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 这张牌使用后额外获得的能量：每张其他「手牌回能」光环提供 1 点。
+        /// 光环提供者自己不享受自己这一份。
+        /// </summary>
+        public int EnergyOnPlayBonus(CardInstance card)
+        {
+            if (card == null)
+            {
+                return 0;
+            }
+
+            return CountOtherHandAura(card, KeywordMechanics.HandEnergyOnUse);
+        }
+
         /// <summary>
         /// 相邻牌效果（use_adjacent_*）的嵌套深度。
         /// 两张「暗藏杀意」相邻时会互相使用对方的背面/正面，形成无限递归，
@@ -836,6 +1052,42 @@ namespace TurnCard.Game.Battle
         public bool IsInHand(CardInstance card)
         {
             return card != null && m_Hand.Contains(card);
+        }
+
+        /// <summary>这张牌在手牌里的位置（不在手牌返回 -1）。相邻效果按这个顺序判定。</summary>
+        public int HandIndexOf(CardInstance card)
+        {
+            if (card == null)
+            {
+                return -1;
+            }
+
+            for (int i = 0; i < m_Hand.Count; i++)
+            {
+                if (ReferenceEquals(m_Hand[i], card))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>手牌第 <paramref name="index"/> 张的左右邻里，是否有一张当前面带着关键词。</summary>
+        private bool HasAdjacentHandKeyword(int index, string keyword)
+        {
+            if (index < 0 || index >= m_Hand.Count || string.IsNullOrEmpty(keyword))
+            {
+                return false;
+            }
+
+            if (index > 0 && m_Hand[index - 1] != null && m_Hand[index - 1].HasKeyword(keyword))
+            {
+                return true;
+            }
+
+            return index + 1 < m_Hand.Count && m_Hand[index + 1] != null &&
+                   m_Hand[index + 1].HasKeyword(keyword);
         }
 
         /// <summary>
@@ -882,12 +1134,13 @@ namespace TurnCard.Game.Battle
         /// </summary>
         public void Clear()
         {
-            m_Hand.Clear();
+            HandClear();
             m_DrawPile.Clear();
             m_DiscardPile.Clear();
             m_ExhaustPile.Clear();
             ClearExileQueue();
             m_Enemies.Clear();
+            m_MoonsFrozen.Clear();
             m_Pending.Clear();
             m_PendingFlips.Clear();
             m_PendingInstants.Clear();
@@ -971,7 +1224,7 @@ namespace TurnCard.Game.Battle
             m_PowerBuffs.Clear();
             m_PowerRecording = null;
 
-            m_Hand.Clear();
+            HandClear();
             m_DrawPile.Clear();
             m_DiscardPile.Clear();
 
@@ -1005,7 +1258,7 @@ namespace TurnCard.Game.Battle
                 return;
             }
 
-            m_Hand.Remove(card);
+            HandRemove(card);
             m_DrawPile.Remove(card);
             m_DiscardPile.Remove(card);
 
@@ -1022,12 +1275,161 @@ namespace TurnCard.Game.Battle
         private readonly List<CardInstance> m_Hand = new List<CardInstance>();
         private readonly List<CardInstance> m_DiscardPile = new List<CardInstance>();
         private readonly List<EnemyInstance> m_Enemies = new List<EnemyInstance>();
+
+        /// <summary>
+        /// 本回合已经冻结过「双月」手牌特性的敌人。
+        /// 冻结前预览按当前手牌实时投影；冻结后只认已经加到 buff 上的数值，避免重复计算。
+        /// </summary>
+        private readonly HashSet<EnemyInstance> m_MoonsFrozen = new HashSet<EnemyInstance>();
+
+        /// <summary>敌人回合开始特性的日志缓冲（目前只用于内部记录，不直接上界面）。</summary>
+        private readonly List<string> m_EnemyTurnTraitsLog = new List<string>();
         private readonly System.Random m_Random = new System.Random();
 
         public IReadOnlyList<CardInstance> DrawPile => m_DrawPile;
         public IReadOnlyList<CardInstance> Hand => m_Hand;
         public IReadOnlyList<CardInstance> DiscardPile => m_DiscardPile;
         public IReadOnlyList<EnemyInstance> Enemies => m_Enemies;
+
+        // ---------------------------------------------------------------
+        // 表现事件流
+        //
+        // 手牌的所有增删都走下面的 HandAdd / HandRemove / HandRemoveAt / HandClear，
+        // 由它们往 m_Events 压事件；表现层按顺序消费。
+        //
+        // 这里只是「手牌」这一段的骨架：其它演出（翻面、伤害、瞬发）仍走原有的
+        // PendingFlips / PendingHits / PendingInstants 队列，后续再逐步并进来。
+        //
+        // 不变量：除了这四个方法，任何地方都不许直接改 m_Hand。
+        // 违反它 = 事件流缺口 = 表现层会与状态不一致。
+        // ---------------------------------------------------------------
+
+        /// <summary>手牌相关的事件类型。</summary>
+        public enum PresentKind
+        {
+            /// <summary>一张牌进入手牌（发牌 / 抽牌）。</summary>
+            CardDrawn,
+
+            /// <summary>一张牌离开手牌（打出翻面后仍留在手上，不算离开；弃牌 / 消耗才算）。</summary>
+            CardLeftHand,
+
+            /// <summary>整手清空（回合结束弃牌等批量操作）。</summary>
+            HandCleared,
+
+            /// <summary>一张牌翻面（逻辑已翻好，表现层补播 from → to 的动画）。</summary>
+            CardFlipped,
+        }
+
+        /// <summary>一条表现事件。顺序即逻辑发生的顺序。</summary>
+        public readonly struct PresentEvent
+        {
+            public PresentEvent(PresentKind kind, CardInstance card, int count,
+                CardFaceSide side = CardFaceSide.Front)
+            {
+                Kind = kind;
+                Card = card;
+                Count = count;
+                Side = side;
+            }
+
+            public PresentKind Kind { get; }
+
+            /// <summary>涉及的牌；<see cref="PresentKind.HandCleared"/> 时为 null。</summary>
+            public CardInstance Card { get; }
+
+            /// <summary>数量（批量事件用）。</summary>
+            public int Count { get; }
+
+            /// <summary>翻面事件的目标面。</summary>
+            public CardFaceSide Side { get; }
+        }
+
+        private readonly List<PresentEvent> m_Events = new List<PresentEvent>();
+
+        /// <summary>待表现的事件（按发生顺序）。表现层消费后调用 <see cref="ClearEvents"/>。</summary>
+        public IReadOnlyList<PresentEvent> Events => m_Events;
+
+        /// <summary>手牌版本号：每次增删自增。开发期用它断言「视图与状态一致」。</summary>
+        public int HandVersion { get; private set; }
+
+        public void ClearEvents()
+        {
+            m_Events.Clear();
+        }
+
+        private void Emit(PresentKind kind, CardInstance card, int count = 1,
+            CardFaceSide side = CardFaceSide.Front)
+        {
+            m_Events.Add(new PresentEvent(kind, card, count, side));
+            m_EventSeq++;
+            if (TraceEvents)
+            {
+                UnityEngine.Debug.Log($"[事件流] 发出 #{m_EventSeq} {kind}"
+                    + $" card={(card != null ? card.Definition.Id.ToString() : "-")}"
+                    + $" side={side} count={count}");
+            }
+        }
+
+        /// <summary>事件流调试日志开关。</summary>
+        public const bool TraceEvents = true;
+
+        private int m_EventSeq;
+
+        /// <summary>把手牌加进手里并发出事件。**唯一**的加牌入口。</summary>
+        private void HandAdd(CardInstance card)
+        {
+            if (card == null)
+            {
+                return;
+            }
+
+            m_Hand.Add(card);
+            HandVersion++;
+            Emit(PresentKind.CardDrawn, card);
+        }
+
+        /// <summary>把指定牌移出手牌并发出事件。牌不在手里时什么也不做。</summary>
+        private void HandRemove(CardInstance card)
+        {
+            int index = m_Hand.IndexOf(card);
+            if (index < 0)
+            {
+                return;
+            }
+
+            m_Hand.RemoveAt(index);
+            HandVersion++;
+            Emit(PresentKind.CardLeftHand, card);
+        }
+
+        /// <summary>按下标移出手牌并发出事件。</summary>
+        private void HandRemoveAt(int index)
+        {
+            if (index < 0 || index >= m_Hand.Count)
+            {
+                return;
+            }
+
+            CardInstance card = m_Hand[index];
+            m_Hand.RemoveAt(index);
+            HandVersion++;
+            Emit(PresentKind.CardLeftHand, card);
+        }
+
+        /// <summary>清空手牌并发出事件（批量）。</summary>
+        private void HandClear()
+        {
+            int count = m_Hand.Count;
+            m_Hand.Clear();
+            HandVersion++;
+            if (count > 0)
+            {
+                Emit(PresentKind.HandCleared, null, count);
+            }
+        }
+
+        // ==== 事件流骨架结束（以下代码不得直接改 m_Hand）====
+
 
         /// <summary>调试台用：往抽牌堆塞一张牌（放最上面，下一次抽牌就能摸到）。</summary>
         public void DebugAddToDrawPile(Data.CardDefinition definition)
@@ -1040,6 +1442,42 @@ namespace TurnCard.Game.Battle
             var instance = new CardInstance(definition);
             instance.Flipped += OnCardFlipped;
             m_DrawPile.Insert(0, instance);
+        }
+
+        /// <summary>调试台用：直接往手牌里塞一张（不经过抽牌堆）。</summary>
+        public void DebugAddToHand(Data.CardDefinition definition)
+        {
+            if (definition == null)
+            {
+                return;
+            }
+
+            var instance = new CardInstance(definition);
+            instance.Flipped += OnCardFlipped;
+            HandAdd(instance);
+            CardDrawn?.Invoke(instance);
+            RefreshPowerCards();
+            RaiseChanged();
+        }
+
+        /// <summary>
+        /// 调试台用：把当前手牌换成指定的一组牌（原来的手牌进弃牌堆）。
+        /// 用来快速测试新卡，不影响抽牌堆和牌组。
+        /// </summary>
+        public void DebugReplaceHand(IEnumerable<Data.CardDefinition> definitions)
+        {
+            DiscardHand();
+
+            if (definitions == null)
+            {
+                RaiseChanged();
+                return;
+            }
+
+            foreach (Data.CardDefinition definition in definitions)
+            {
+                DebugAddToHand(definition);
+            }
         }
 
         /// <summary>调试台用：直接改当前能量。</summary>
@@ -1151,7 +1589,7 @@ namespace TurnCard.Game.Battle
                 case ChoiceKind.PickFromDrawPile:
                     if (m_DrawPile.Remove(card))
                     {
-                        m_Hand.Add(card);
+                        HandAdd(card);
                         // 和普通抽牌同一条链路：界面据此重建手牌并播抽牌动画
                         CardDrawn?.Invoke(card);
                     }
@@ -1161,7 +1599,7 @@ namespace TurnCard.Game.Battle
                 case ChoiceKind.PickFromDiscardPile:
                     if (m_DiscardPile.Remove(card))
                     {
-                        m_Hand.Add(card);
+                        HandAdd(card);
                         CardRecovered?.Invoke(card);
                     }
 
@@ -1426,13 +1864,15 @@ namespace TurnCard.Game.Battle
             }
 
             int baseValue = enemy.CurrentIntent.Value;
-            int value = ApplyBuffModifiers(baseValue + enemy.AttackBonus,
-                "damage_dealt", enemy.Buffs);
+
+            // 冻结前，双月的「背面手牌 → 力量」还没有加到 buff 上，预览要实时投影出来
+            int value = baseValue + enemy.AttackBonus + PendingMoonsStrength(enemy);
+            value = ApplyBuffModifiers(value, "damage_dealt", enemy.Buffs);
             value = ApplyBuffModifiers(value, "damage_taken", PlayerBuffs);
             return new ValuePreview(value, baseValue);
         }
 
-        /// <summary>敌人这一招会获得多少护甲。</summary>
+        /// <summary>敌人这一招会获得多少护甲（含敏捷 / armor_gain 修饰）。</summary>
         public ValuePreview PreviewEnemyArmor(EnemyInstance enemy)
         {
             if (enemy == null || enemy.CurrentIntent == null)
@@ -1441,7 +1881,11 @@ namespace TurnCard.Game.Battle
             }
 
             int baseValue = enemy.CurrentIntent.Value;
-            return new ValuePreview(baseValue, baseValue);
+
+            // 冻结前，双月的「正面手牌 → 敏捷」同样要实时投影
+            int value = baseValue + (int)enemy.Buffs.Flat("armor_gain") +
+                        PendingMoonsDexterity(enemy);
+            return new ValuePreview(value, baseValue);
         }
 
         /// <summary>
@@ -1722,9 +2166,10 @@ namespace TurnCard.Game.Battle
         public void Setup(IEnumerable<CardDefinition> cards, IEnumerable<EnemyDefinition> enemies)
         {
             m_DrawPile.Clear();
-            m_Hand.Clear();
+            HandClear();
             m_DiscardPile.Clear();
             m_Enemies.Clear();
+            m_MoonsFrozen.Clear();
 
             // 新一场：贪婪计数器归零（卡牌标记跟着 CardInstance 一起重建，天然清空）
             m_PlaysThisTurn = 0;
@@ -1786,6 +2231,7 @@ namespace TurnCard.Game.Battle
             PendingChoice = ChoiceKind.None;
             SelectedForChoice = null;
             m_PlaysThisTurn = 0;
+            m_MoonsFrozen.Clear();
             TurnNumber++;
             TurnStarted?.Invoke(TurnNumber);
             Energy = MaxEnergy;
@@ -2021,6 +2467,10 @@ namespace TurnCard.Game.Battle
 
             // 玩家回合结束的被动要按「弃牌之前的手牌」结算（佯攻、损伤都数手牌里的状态牌）
             RunTriggers(PlayerBuffs, Data.BuffTrigger.TurnEnd, PickRandomAliveEnemy());
+
+            // 双月这类「数手牌」的特性必须在弃牌前冻结：弃牌后手牌就没了，
+            // 等到敌人回合再数只能数到保留牌，意图/实际伤害都会少算。
+            FreezeMoonsTraits();
         }
 
         /// <summary>结束回合第二段：弃手牌 → 进敌人回合。</summary>
@@ -2031,17 +2481,35 @@ namespace TurnCard.Game.Battle
                 return;
             }
 
-            // 「保留」的牌回合结束时不进弃牌堆，留在手上（关键词机制，见 keywords 列）
-            for (int i = m_Hand.Count - 1; i >= 0; i--)
+            // 「保留」的牌回合结束时不进弃牌堆，留在手上（关键词机制，见 keywords 列）。
+            // 先按「完整手牌」算出保留名单，再统一弃牌：
+            // 相邻保留（以逸待劳）依赖左右邻，边弃边算会看不到已经被弃掉的邻牌。
+            var keep = new HashSet<CardInstance>();
+            for (int i = 0; i < m_Hand.Count; i++)
             {
                 CardInstance card = m_Hand[i];
-                if (card.RetainedThisTurn || card.RetainUntilPlayed ||
-                    card.Face.HasKeyword(KeywordMechanics.Keep))
+                if (card == null)
                 {
                     continue;
                 }
 
-                m_Hand.RemoveAt(i);
+                if (card.RetainedThisTurn || card.RetainUntilPlayed ||
+                    card.HasKeyword(KeywordMechanics.Keep) ||
+                    HasAdjacentHandKeyword(i, KeywordMechanics.AdjacentKeep))
+                {
+                    keep.Add(card);
+                }
+            }
+
+            for (int i = m_Hand.Count - 1; i >= 0; i--)
+            {
+                CardInstance card = m_Hand[i];
+                if (card == null || keep.Contains(card))
+                {
+                    continue;
+                }
+
+                HandRemoveAt(i);
                 m_DiscardPile.Add(card);
                 CardDiscarded?.Invoke(card);
             }
@@ -2062,6 +2530,8 @@ namespace TurnCard.Game.Battle
         /// </summary>
         private void BeginEnemyTurn()
         {
+            m_EnemyTurnTraitsLog.Clear();
+
             foreach (EnemyInstance enemy in m_Enemies)
             {
                 if (enemy == null || enemy.IsDead)
@@ -2071,6 +2541,10 @@ namespace TurnCard.Game.Battle
 
                 enemy.DealtDamageThisTurn = false;
                 RunTriggers(enemy.Buffs, Data.BuffTrigger.TurnStart, null, enemy);
+
+                // 「行动开始」类特性必须在敌人出手之前结算：
+                // 双月的手牌特性已在弃牌前冻结，这里处理悲鸣 / 连本带利等。
+                ApplyEnemyTurnStartTraits(enemy, m_EnemyTurnTraitsLog);
 
                 if (!enemy.Buffs.BlocksRule("armor_clear"))
                 {
@@ -2255,9 +2729,13 @@ namespace TurnCard.Game.Battle
                         break;
 
                     case Data.EnemyIntentType.Defend:
-                        enemy.Armor += intent.Value;
-                        log.Add($"{enemy.Form.DisplayName} 获得 {intent.Value} 点护甲");
+                    {
+                        int gain = intent.Value + (int)enemy.Buffs.Flat("armor_gain");
+                        gain = Math.Max(0, gain);
+                        enemy.Armor += gain;
+                        log.Add($"{enemy.Form.DisplayName} 获得 {gain} 点护甲");
                         break;
+                    }
 
                     case Data.EnemyIntentType.ApplyBuff:
                     {
@@ -2363,6 +2841,10 @@ namespace TurnCard.Game.Battle
                         log.Add($"{enemy.Form.DisplayName} 使你易伤 +{intent.Value}");
                         break;
                     }
+
+                    case Data.EnemyIntentType.Special:
+                        ExecuteSpecialIntent(enemy, intent.Value, log);
+                        break;
                 }
 
                 // 招式用掉，轮到队列里的下一个
@@ -2398,6 +2880,292 @@ namespace TurnCard.Game.Battle
         }
 
         /// <summary>
+        /// 夏洛克的「放贷」：玩家每花费 1 点费用，给存活的夏洛克挂一层，上限 12。
+        /// 满 12 层后他会在下一次行动时转入特殊意图（由 ApplyEnemyTurnStartTraits 处理）。
+        /// </summary>
+        private void AccumulateLoan()
+        {
+            Data.BuffDefinition loan = FindBuffByName("Loan");
+            if (loan == null)
+            {
+                return;
+            }
+
+            foreach (EnemyInstance enemy in m_Enemies)
+            {
+                if (enemy == null || enemy.IsDead || enemy.Definition.Id != 19)
+                {
+                    continue;
+                }
+
+                BuffInstance current = enemy.Buffs.Find(loan.Id);
+                int stacks = current == null ? 0 : current.Stacks;
+                if (stacks >= 12)
+                {
+                    continue;
+                }
+
+                enemy.Buffs.Add(loan, 1, -1);
+            }
+        }
+
+        /// <summary>
+        /// 敌人回合开始时的形态特性（表里表达不了、按敌人 id 分派）。
+        /// 双月的手牌计数、奥莉安娜的悲鸣都挂在这里。
+        /// </summary>
+        /// <summary>
+        /// 双月：把「当前手牌的正/反面张数」冻结成力量/敏捷 buff。
+        /// 必须在 <see cref="FinishEndTurn"/> 弃牌之前调用；之后预览与实际伤害都只认这份 buff。
+        /// </summary>
+        private void FreezeMoonsTraits()
+        {
+            foreach (EnemyInstance enemy in m_Enemies)
+            {
+                if (enemy == null || enemy.IsDead || enemy.Definition.Id != 18 ||
+                    m_MoonsFrozen.Contains(enemy))
+                {
+                    continue;
+                }
+
+                int faceUp = CountHandSide(CardFaceSide.Front);
+                int faceDown = CountHandSide(CardFaceSide.Back);
+
+                if (faceUp > 0)
+                {
+                    Data.BuffDefinition dex = FindBuffByName("Dexterity");
+                    if (dex != null)
+                    {
+                        enemy.Buffs.Add(dex, faceUp, -1);
+                    }
+                }
+
+                if (faceDown > 0)
+                {
+                    Data.BuffDefinition strength = FindBuffByName("Strength");
+                    if (strength != null)
+                    {
+                        enemy.Buffs.Add(strength, faceDown, -1);
+                    }
+                }
+
+                m_MoonsFrozen.Add(enemy);
+            }
+        }
+
+        /// <summary>手牌里某一面朝上的张数（双月特性用）。</summary>
+        private int CountHandSide(CardFaceSide side)
+        {
+            int count = 0;
+            foreach (CardInstance card in m_Hand)
+            {
+                if (card != null && card.Side == side)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>冻结前，双月本回合还会从「背面手牌」得到多少力量；冻结后返回 0，避免重复计算。</summary>
+        private int PendingMoonsStrength(EnemyInstance enemy)
+        {
+            if (enemy == null || enemy.Definition.Id != 18 || m_MoonsFrozen.Contains(enemy))
+            {
+                return 0;
+            }
+
+            return CountHandSide(CardFaceSide.Back);
+        }
+
+        /// <summary>冻结前，双月本回合还会从「正面手牌」得到多少敏捷（护甲）。</summary>
+        private int PendingMoonsDexterity(EnemyInstance enemy)
+        {
+            if (enemy == null || enemy.Definition.Id != 18 || m_MoonsFrozen.Contains(enemy))
+            {
+                return 0;
+            }
+
+            return CountHandSide(CardFaceSide.Front);
+        }
+
+        private void ApplyEnemyTurnStartTraits(EnemyInstance enemy, List<string> log)
+        {
+            if (enemy == null || enemy.IsDead)
+            {
+                return;
+            }
+
+            switch (enemy.Definition.Id)
+            {
+                // 双月的手牌特性在 FreezeMoonsTraits 里、弃牌前处理
+
+                // 奥莉安娜：悲鸣（行动开始受 6 点伤害并 +1 悲怆）
+                case 16:                {
+                    Data.BuffDefinition grief = FindBuffByName("Grief");
+                    enemy.LoseHpDirect(6);
+                    if (grief != null)
+                    {
+                        enemy.Buffs.Add(grief, 1, -1);
+                    }
+
+                    log.Add($"{enemy.Form.DisplayName} 悲鸣：失去 6 点生命，悲怆 +1");
+                    break;
+                }
+
+                // 夏洛克：放贷满 12 层 → 连本带利，收走全部放贷并换 2 点力量
+                case 19:
+                {
+                    Data.BuffDefinition loan = FindBuffByName("Loan");
+                    Data.BuffDefinition strength19 = FindBuffByName("Strength");
+                    if (loan == null || strength19 == null)
+                    {
+                        break;
+                    }
+
+                    BuffInstance inst = enemy.Buffs.Find(loan.Id);
+                    if (inst == null || inst.Stacks < 12)
+                    {
+                        break;
+                    }
+
+                    enemy.Buffs.Remove(loan.Id);
+                    enemy.Buffs.Add(strength19, 2, -1);
+                    log.Add($"{enemy.Form.DisplayName} 连本带利：收走 12 层放贷，获得 2 点力量");
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 特殊意图分派：按「敌人 id + 步骤号」执行表里表达不了的招式。
+        /// 只在意图执行器里被调用，所有副作用都走和普通意图相同的状态接口。
+        /// </summary>
+        private void ExecuteSpecialIntent(EnemyInstance enemy, int step, List<string> log)
+        {
+            string who = enemy.Form.DisplayName;
+            switch (enemy.Definition.Id)
+            {
+                // 剧团之手：① 回满傀儡（翻回正面按 Own 模式满血）② 给玩家 2 层虚弱并翻面
+                case 11:
+                    if (step == 1)
+                    {
+                        if (enemy.Side == Data.CardFaceSide.Back)
+                        {
+                            FlipEnemy(enemy);
+                        }
+
+                        enemy.Heal(enemy.Form.MaxHp);
+                        log.Add($"{who} 把傀儡的生命回满");
+                    }
+                    else
+                    {
+                        Data.BuffDefinition vuln = FindBuffByName("Vulnerable");
+                        if (vuln != null)
+                        {
+                            PlayerBuffs.Add(vuln, 2, -1);
+                        }
+
+                        FlipEnemy(enemy);
+                        log.Add($"{who} 对你施加 2 层虚弱并翻面");
+                    }
+
+                    break;
+
+                // 面具捕诱者本体：获得等同于上次受到伤害的护甲，然后翻面
+                case 12:
+                {
+                    int armor = Math.Max(1, enemy.LastDamageTaken);
+                    enemy.Armor += armor;
+                    log.Add($"{who} 获得 {armor} 点护甲（等同于上次受到的伤害）");
+                    FlipEnemy(enemy);
+                    break;
+                }
+
+                // 奥莉安娜：消耗 2 层悲怆换来 2 层力量
+                case 16:
+                {
+                    Data.BuffDefinition grief = FindBuffByName("Grief");
+                    Data.BuffDefinition strength = FindBuffByName("Strength");
+                    bool spent = false;
+                    if (grief != null && strength != null)
+                    {
+                        int stacks = GriefStacks(enemy);
+                        if (stacks >= 2)
+                        {
+                            enemy.Buffs.Remove(grief.Id);
+                            enemy.Buffs.Add(grief, stacks - 2, -1);
+                            enemy.Buffs.Add(strength, 2, -1);
+                            spent = true;
+                        }
+                    }
+
+                    log.Add(spent
+                        ? $"{who} 消耗 2 层悲怆，获得 2 层力量"
+                        : $"{who} 悲怆不足 2 层，改为恢复 5 点生命");
+                    if (!spent)
+                    {
+                        enemy.Heal(5);
+                    }
+
+                    break;
+                }
+
+                // 夏洛克：① 1x6 伤害并翻面 ② 获得 2 点力量并翻面
+                case 19:
+                    if (step == 1)
+                    {
+                        int perHit = ApplyBuffModifiers(1, "damage_dealt", enemy.Buffs);
+                        for (int i = 0; i < 6; i++)
+                        {
+                            int raw = ApplyBuffModifiers(perHit, "damage_taken", PlayerBuffs, true);
+                            int absorbed = Math.Min(PlayerArmor, raw);
+                            PlayerArmor -= absorbed;
+                            PlayerHp = Math.Max(0, PlayerHp - (raw - absorbed));
+                            if (PlayerHp <= 0)
+                            {
+                                FinishBattle(false);
+                                return;
+                            }
+                        }
+
+                        log.Add($"{who} 造成 6 次 1 点伤害");
+                        FlipEnemy(enemy);
+                    }
+                    else
+                    {
+                        Data.BuffDefinition strength = FindBuffByName("Strength");
+                        if (strength != null)
+                        {
+                            enemy.Buffs.Add(strength, 2, -1);
+                        }
+
+                        log.Add($"{who} 获得 2 点力量并翻面");
+                        FlipEnemy(enemy);
+                    }
+
+                    break;
+
+                default:
+                    log.Add($"{who} 的特殊意图 {step} 尚未实现，跳过");
+                    break;
+            }
+        }
+
+        /// <summary>读「悲怆」当前层数。</summary>
+        private int GriefStacks(EnemyInstance enemy)
+        {
+            Data.BuffDefinition grief = FindBuffByName("Grief");
+            if (grief == null)
+            {
+                return 0;
+            }
+
+            BuffInstance instance = enemy.Buffs.Find(grief.Id);
+            return instance == null ? 0 : instance.Stacks;
+        }
+
+        /// <summary>
         /// 敌人受到一次伤害之后：跑「受击」触发，并检查护甲是否被打空。
         /// 反应型特性（累计受击 N 次翻面、护甲归零翻面）都挂在这里。
         /// </summary>
@@ -2409,6 +3177,12 @@ namespace TurnCard.Game.Battle
             }
 
             bool armorWas = enemy.Armor > 0;
+
+            // 剧团之脸（12）：面具被打中立刻翻面，由本体接管（本体 52 血即「回满」）
+            if (enemy.Definition.Id == 12 && enemy.Side == Data.CardFaceSide.Front && !enemy.IsDead)
+            {
+                FlipEnemy(enemy);
+            }
             RunTriggers(enemy.Buffs, Data.BuffTrigger.Damaged, null, enemy);
 
             if (armorWas && enemy.Armor <= 0)
@@ -2523,6 +3297,27 @@ namespace TurnCard.Game.Battle
 
             return list;
         }
+
+        /// <summary>测试/预览用：取某个敌人指定面的意图列表（不依赖当前朝向）。</summary>
+        public List<EnemyIntentDefinition> IntentsForForm(EnemyInstance enemy, CardFaceSide side)
+        {
+            var list = new List<EnemyIntentDefinition>();
+            if (enemy == null || m_IntentPool == null)
+            {
+                return list;
+            }
+
+            int id = enemy.Definition.Id;
+            foreach (EnemyIntentDefinition intent in m_IntentPool)
+            {
+                if (intent != null && intent.EnemyId == id && intent.Form == side)
+                {
+                    list.Add(intent);
+                }
+            }
+
+            return list;
+        }
         public PlayResult CanPlay(CardInstance card, EnemyInstance target)
         {
             if (IsResolving)
@@ -2602,6 +3397,12 @@ namespace TurnCard.Game.Battle
 
             Energy -= paid;
 
+            // 夏洛克（19）「放贷」：花费费用时累积一层，满 12 层切特殊意图
+            if (paid > 0)
+            {
+                AccumulateLoan();
+            }
+
             // 3) 检查这次实际消耗的费用：为 0 就给这张牌打标记（翻面/再打出时结算）
             if (paid == 0 && face.Cost > 0)
             {
@@ -2639,7 +3440,12 @@ namespace TurnCard.Game.Battle
                     RunTriggers(PlayerBuffs, Data.BuffTrigger.StatusPlayed, target);
                 }
 
-                CardEffects.ExecuteAll(context);
+                // 能力牌（Power）的效果只由 RefreshPowerCards 执行，这里再跑会重复结算
+                if (face.Type != CardType.Power)
+                {
+                    CardEffects.ExecuteAll(context);
+                }
+
                 flippedEnemy = context.FlippedEnemy;
                 m_LastEffectFlipEnemy = context.FlippedEnemy;
 
@@ -2702,7 +3508,11 @@ namespace TurnCard.Game.Battle
 
             if (card != null)
             {
-                RequestFlip(card, FlipSource.Play, target);
+                // 「使用防御牌 / 攻击牌后翻面」先结算：它看的是这次实际使用的面
+                TriggerCardTypeFlips(card.Face.Type, card);
+
+                // 自弃 / 翻面 / 使用后回能
+                CompleteCardUse(card, target);
             }
 
             RefreshPowerCards();
@@ -2763,13 +3573,191 @@ namespace TurnCard.Game.Battle
             // 翻面可能让能力牌生效 / 失效
             RefreshPowerCards();
 
-            if (!card.Face.HasKeyword(KeywordMechanics.Instant))
+            // 手牌朝向变化会影响双月这类「数手牌」的意图预览，必须让 UI 重算快照
+            RaiseChanged();
+
+            if (!card.HasKeyword(KeywordMechanics.Instant))
             {
                 return;
             }
 
             // 只收集，等翻面动画与自身效果播完再执行（ResolvePendingInstants）
             m_PendingInstants.Add(new PendingInstant(card, m_PlayTarget));
+        }
+
+        /// <summary>
+        /// 「自动火炮」：相邻手牌翻面后，随机对一个敌人造成伤害。
+        /// 只看紧挨着的那两张，且火炮这一面必须朝上、仍在手里。
+        /// </summary>
+        private void TriggerAdjacentFlipDamage(CardInstance flipped)
+        {
+            if (flipped == null || IsBattleOver || !IsInHand(flipped))
+            {
+                return;
+            }
+
+            int index = HandIndexOf(flipped);
+            if (index < 0)
+            {
+                return;
+            }
+
+            // 先记住左右是谁：火炮的伤害可能引发别的结算，索引不保证一直有效
+            CardInstance left = index > 0 ? m_Hand[index - 1] : null;
+            CardInstance right = index + 1 < m_Hand.Count ? m_Hand[index + 1] : null;
+
+            FireCannon(left);
+            FireCannon(right);
+        }
+
+        private void FireCannon(CardInstance cannon)
+        {
+            if (cannon == null || !cannon.HasKeyword(KeywordMechanics.AdjacentFlipDamage))
+            {
+                return;
+            }
+
+            int damage = ReadTriggerDamage(cannon.Face, 3);
+            EnemyInstance target = PickRandomAliveEnemy();
+            if (damage <= 0 || target == null)
+            {
+                return;
+            }
+
+            // 弹道从火炮自己出发，而不是从刚翻面的那张牌出发
+            CardInstance previous = EnterCardContext(cannon);
+            try
+            {
+                DamageEnemy(target, damage);
+            }
+            finally
+            {
+                ExitCardContext(previous);
+            }
+        }
+
+        /// <summary>
+        /// 「自动装填」这类：你造成伤害后翻面。
+        /// 在伤害真正落地（CommitNextHit / 立即结算）时调用，保证不会比命中动画先翻。
+        /// </summary>
+        private void TriggerDamageDealtFlips()
+        {
+            if (IsBattleOver)
+            {
+                return;
+            }
+
+            foreach (CardInstance card in m_Hand)
+            {
+                if (card != null && card.HasKeyword(KeywordMechanics.FlipOnDamageDealt))
+                {
+                    RequestFlipOnceTo(card, Opposite(card.Side));
+                }
+            }
+        }
+
+        /// <summary>
+        /// 「顺势攻击 / 顺势躲闪」这类：使用某种类型的牌后翻面。
+        /// 防御牌按技能牌（Skill）算，攻击牌按攻击牌（Attack）算。
+        /// </summary>
+        private void TriggerCardTypeFlips(CardType playedType, CardInstance played)
+        {
+            string keyword;
+            switch (playedType)
+            {
+                case CardType.Skill:
+                    keyword = KeywordMechanics.FlipOnDefensePlayed;
+                    break;
+                case CardType.Attack:
+                    keyword = KeywordMechanics.FlipOnAttackPlayed;
+                    break;
+                default:
+                    return;
+            }
+
+            foreach (CardInstance card in m_Hand)
+            {
+                if (card == null || ReferenceEquals(card, played))
+                {
+                    continue;
+                }
+
+                if (card.HasKeyword(keyword))
+                {
+                    RequestFlipOnceTo(card, Opposite(card.Side));
+                }
+            }
+        }
+
+        /// <summary>
+        /// 一次「使用」结束后的统一收尾：自弃的牌进弃牌堆，其余翻面；
+        /// 倾泻给的「使用后获得能量」也在这里结算。
+        /// </summary>
+        private void CompleteCardUse(CardInstance card, EnemyInstance target)
+        {
+            if (card == null)
+            {
+                return;
+            }
+
+            int bonusEnergy = EnergyOnPlayBonus(card);
+
+            // 规则：打出 = 翻面。先发事件再翻（派生翻面要排在本条之后），
+            // 逻辑层立刻把面翻好，表现层按事件顺序补播动画。
+            CardFaceSide to = card.Side == CardFaceSide.Front
+                ? CardFaceSide.Back
+                : CardFaceSide.Front;
+            Emit(PresentKind.CardFlipped, card, 1, to);
+            card.Flip();
+
+            // 翻面派生（自动火炮等）必须跟上，否则监听会永远收不到这张牌的翻面
+            TriggerAdjacentFlipDamage(card);
+
+            // 自弃：弃牌在翻面之后进入事件流（顺序由队列保证，视图按序播）。
+            if (CardHasKeyword(card, KeywordMechanics.SelfDiscard))
+            {
+                DiscardCard(card);
+            }
+
+            if (bonusEnergy > 0)
+            {
+                GainEnergy(bonusEnergy);
+            }
+        }
+
+        /// <summary>
+        /// 一张牌的「翻面之后」结算：翻面动画播完后由表现层调用。
+        /// 目前只处理自弃的弃牌——它是这次出牌的因果链终点，
+        /// 必须排在翻面派生效果（自动火炮开火等）之后。
+        /// </summary>
+        public void ResolvePostFlip(CardInstance card)
+        {
+            if (card == null)
+            {
+                return;
+            }
+
+            if (!m_PendingSelfDiscard.Remove(card))
+            {
+                return;
+            }
+
+            DiscardCard(card);
+        }
+
+        /// <summary>等待「翻面完成后才结算」的牌（自弃）。</summary>
+        private readonly List<CardInstance> m_PendingSelfDiscard = new List<CardInstance>();
+
+        private static int ReadTriggerDamage(CardFace face, int fallback)
+        {
+            if (face.Params != null &&
+                face.Params.TryGetValue("triggerDamage", out string raw) &&
+                int.TryParse(raw, out int value))
+            {
+                return Math.Max(0, value);
+            }
+
+            return fallback;
         }
 
         /// <summary>一次伤害结算的记录：打到谁、多少点。</summary>
@@ -2847,7 +3835,7 @@ namespace TurnCard.Game.Battle
             }
 
             CardFace face = card.Face;
-            if (!face.HasKeyword(KeywordMechanics.Instant))
+            if (!card.HasKeyword(KeywordMechanics.Instant))
             {
                 return null;
             }
@@ -2961,6 +3949,7 @@ namespace TurnCard.Game.Battle
             LastDamageDealt += amount;
             LastDamagedEnemy = enemy;
             m_LastDamages.Add(new DamageRecord(enemy, amount));
+            enemy.LastDamageTaken = amount;
 
             if (m_DeferDamage)
             {
@@ -2983,6 +3972,9 @@ namespace TurnCard.Game.Battle
             {
                 HandleEnemyDeath(enemy);
             }
+
+            // 死亡处理可能已经结束战斗：胜利后不再排翻面
+            TriggerDamageDealtFlips();
 
             return flipped;
         }
@@ -3094,6 +4086,9 @@ namespace TurnCard.Game.Battle
                 {
                     HandleEnemyDeath(hit.Enemy);
                 }
+
+                // 死亡处理可能已经结束战斗：胜利后不再排翻面
+                TriggerDamageDealtFlips();
             }
 
             if (m_Pending.Count == 0)
@@ -3133,6 +4128,13 @@ namespace TurnCard.Game.Battle
         /// <summary>获得护甲。</summary>
         public void GainArmor(int amount)
         {
+            if (amount <= 0)
+            {
+                return;
+            }
+
+            // 敏捷：与力量同构的加算修正，只在「获得护甲」时生效
+            amount += (int)PlayerBuffs.Flat("armor_gain");
             if (amount > 0)
             {
                 PlayerArmor += amount;
@@ -3216,7 +4218,7 @@ namespace TurnCard.Game.Battle
 
                 CardInstance card = m_DrawPile[0];
                 m_DrawPile.RemoveAt(0);
-                m_Hand.Add(card);
+                HandAdd(card);
                 CardDrawn?.Invoke(card);
 
                 // 关键词「抽到释放」：抽到的瞬间执行这张面自己的效果，牌留在手上

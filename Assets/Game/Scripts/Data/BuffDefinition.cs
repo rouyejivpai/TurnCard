@@ -114,7 +114,12 @@ namespace TurnCard.Game.Data
     public sealed class BuffDefinition : ScriptableObject
     {
         [SerializeField] private int m_Id;
-        [SerializeField] private string m_Name = string.Empty;
+
+        /// <summary>
+        /// 内部名（表列 buffName）。不能叫 m_Name：那会与 MonoBehaviour 的
+        /// 内置 name 字段重名，SerializedObject 会报「serialized multiple times」。
+        /// </summary>
+        [SerializeField] private string m_BuffName = string.Empty;
         [SerializeField] private string m_DisplayName = string.Empty;
 
         [TextArea]
@@ -158,7 +163,7 @@ namespace TurnCard.Game.Data
         private List<BuffModifier> m_Parsed;
 
         public int Id => m_Id;
-        public string Name => m_Name;
+        public string Name => m_BuffName;
         public string DisplayName => m_DisplayName;
         public string Description => m_Description;
         public string Icon => m_Icon;

@@ -50,7 +50,7 @@ Material:
     - _WaveSpeed: 0.2
     - _WaveStart: 0.2
     - _WaveStrength: 0.5496
-    - _Width: 0.017041666
+    - _Width: 0.015148149
     m_Colors:
     - _Color: {r: 1, g: 0.78, b: 0.25, a: 1}
     - _PaleColor: {r: 1, g: 0.95, b: 0.75, a: 1}

@@ -23,6 +23,8 @@ namespace TurnCard.Game.UI
         private CardView m_Face;
         private TextMeshProUGUI m_Title;
 
+        public bool IsVisible => m_Root != null && m_Root.gameObject.activeSelf;
+
         public static CardInspectPanel Create(Transform parent)
         {
             var go = new GameObject("InspectPanel", typeof(RectTransform));
@@ -33,6 +35,11 @@ namespace TurnCard.Game.UI
             canvas.overrideSorting = true;
             canvas.sortingOrder = 2000;
             go.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+
+            // 预览只是「看」的：绝不能吃掉点击，否则会挡住下面真正要点的卡牌。
+            var group = go.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
 
             var root = (RectTransform)go.transform;
             // 锚点用画布中心（RectTransformUtility 返回的就是中心原点的局部坐标），
@@ -79,7 +86,7 @@ namespace TurnCard.Game.UI
             }
 
             CardFace face = preview.Face;
-            m_Face.ShowFace(face, CardView.BackgroundFor(face.Type));
+            m_Face.ShowFace(face, CardView.BackgroundFor(face.Type), null, card.Definition.Quality);
 
             // 战斗里要显示受 buff 影响的真实数值
             CardPreviewSource.Apply(m_Face, face);
@@ -129,9 +136,11 @@ namespace TurnCard.Game.UI
 
         private Vector2 WorldToCanvasLocal(Vector3 world)
         {
-            Vector2 screen = RectTransformUtility.WorldToScreenPoint(null, world);
+            Camera uiCamera = UiSpace.ScreenCamera(m_CanvasRect);
+
+            Vector2 screen = RectTransformUtility.WorldToScreenPoint(uiCamera, world);
             RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                m_CanvasRect, screen, null, out Vector2 local);
+                m_CanvasRect, screen, uiCamera, out Vector2 local);
             return local;
         }
 

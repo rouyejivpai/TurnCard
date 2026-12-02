@@ -105,8 +105,11 @@ namespace TurnCard.Game.Battle
 
         /// <summary>
         /// 意图文本：符号、倍率都在这里算好，界面只负责配色与图标。
+        /// 攻击 / 防御必须用已经过场上的力量、敏捷、易伤等修正后的数值，
+        /// 不能再读 <c>intent.Value</c> 原值。
         /// </summary>
-        private static string DescribeIntent(Data.EnemyIntentDefinition intent)
+        private static string DescribeIntent(Data.EnemyIntentDefinition intent,
+            int attackValue, int armorValue)
         {
             if (intent == null)
             {
@@ -117,8 +120,11 @@ namespace TurnCard.Game.Battle
             {
                 case Data.EnemyIntentType.Attack:
                     return intent.Hits > 1
-                        ? intent.Value + "\u00d7" + intent.Hits
-                        : intent.Value.ToString();
+                        ? attackValue + "\u00d7" + intent.Hits
+                        : attackValue.ToString();
+
+                case Data.EnemyIntentType.Defend:
+                    return armorValue.ToString();
 
                 case Data.EnemyIntentType.Buff:
                     return "+" + intent.Value;
@@ -190,6 +196,9 @@ namespace TurnCard.Game.Battle
 
                 EnemyForm form = enemy.Form;
                 BattleState.ValuePreview attack = state.PreviewEnemyAttack(enemy);
+                BattleState.ValuePreview armor = state.PreviewEnemyArmor(enemy);
+                Data.EnemyIntentDefinition intent = enemy.CurrentIntent;
+                bool defending = intent != null && intent.Intent == Data.EnemyIntentType.Defend;
 
                 Enemies.Add(new EnemyVm
                 {
@@ -203,12 +212,10 @@ namespace TurnCard.Game.Battle
                     ArmorVisible = enemy.Armor > 0,
                     Buffs = CollectBuffs(enemy.Buffs),
                     IntentValue = attack.Value,
-                    IntentModified = attack.Modified,
-                    Intent = enemy.CurrentIntent,
-                    IntentType = enemy.CurrentIntent == null
-                        ? Data.EnemyIntentType.Attack
-                        : enemy.CurrentIntent.Intent,
-                    IntentText = DescribeIntent(enemy.CurrentIntent),
+                    IntentModified = attack.Modified || (defending && armor.Modified),
+                    Intent = intent,
+                    IntentType = intent == null ? Data.EnemyIntentType.Attack : intent.Intent,
+                    IntentText = DescribeIntent(intent, attack.Value, armor.Value),
                 });
             }
 

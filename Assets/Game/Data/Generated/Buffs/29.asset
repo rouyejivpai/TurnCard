@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: AbsorbBacklash
   m_EditorClassIdentifier: 
   m_Id: 29
-  m_Name: 
+  m_BuffName: AbsorbBacklash
   m_DisplayName: "\u5438\u6536\u53CD\u566C"
   m_Description: "\u5C42\u6570=\u672C\u56DE\u5408\u5438\u6536\u7684\u4F24\u5BB3\uFF1B\u4E0B\u56DE\u5408\u6309
     4:1 \u8F6C\u5316\u4E3A\u529B\u91CF\u6D41\u5931"

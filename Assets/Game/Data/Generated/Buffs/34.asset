@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SchemeAttack
   m_EditorClassIdentifier: 
   m_Id: 34
-  m_Name: 
+  m_BuffName: SchemeAttack
   m_DisplayName: "\u8BA1\u8C0B\xB7\u653B"
   m_Description: "\u6709\u72B6\u6001\u724C\u88AB\u6253\u51FA\u65F6\u5BF9\u6240\u6709\u654C\u4EBA\u9020\u6210
     4 \u70B9\u4F24\u5BB3"

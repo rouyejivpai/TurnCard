@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Thorns
   m_EditorClassIdentifier: 
   m_Id: 4
-  m_Name: 
+  m_BuffName: Thorns
   m_DisplayName: "\u8346\u68D8"
   m_Description: "\u53D7\u5230\u653B\u51FB\u540E\u53CD\u4F24 2"
   m_Icon: buff_thorns

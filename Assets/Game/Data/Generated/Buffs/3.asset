@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Weak
   m_EditorClassIdentifier: 
   m_Id: 3
-  m_Name: 
+  m_BuffName: Weak
   m_DisplayName: "\u865A\u5F31"
   m_Description: "\u9020\u6210\u7684\u4F24\u5BB3\u964D\u4F4E 25%"
   m_Icon: buff_weak

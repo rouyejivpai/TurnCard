@@ -25,7 +25,7 @@ MonoBehaviour:
   m_FrontEffects: damage_times:4,{X}
   m_FrontParams: x=hand
   m_FrontKeywords: 
-  m_FrontArt: {fileID: 0}
+  m_FrontArt: {fileID: 21300000, guid: a0ee420a84770e143bc9f879d1d97527, type: 3}
   m_BackName: "\u6DF1\u5EA6\u75B2\u52B3"
   m_BackCost: 1
   m_BackType: 3
@@ -35,4 +35,4 @@ MonoBehaviour:
   m_BackEffects: 
   m_BackParams: 
   m_BackKeywords: "\u4FDD\u7559"
-  m_BackArt: {fileID: 0}
+  m_BackArt: {fileID: 21300000, guid: d356f5007bc971f44bb7896b23baa473, type: 3}

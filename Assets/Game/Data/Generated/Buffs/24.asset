@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: WhiffStunFlip
   m_EditorClassIdentifier: 
   m_Id: 24
-  m_Name: 
+  m_BuffName: WhiffStunFlip
   m_DisplayName: "\u7A7A\u6325\u6655\u7729\u7FFB\u9762"
   m_Description: "\u672C\u56DE\u5408\u672A\u9020\u6210\u4F24\u5BB3\u5219\u4E0B\u56DE\u5408\u6655\u7729\u5E76\u7FFB\u9762"
   m_Icon: buff_flip

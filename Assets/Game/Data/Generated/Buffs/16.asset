@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: OpeningSelfWeak
   m_EditorClassIdentifier: 
   m_Id: 16
-  m_Name: 
+  m_BuffName: OpeningSelfWeak
   m_DisplayName: "\u5F00\u5E55\xB7\u81EA\u865A\u5F31"
   m_Description: "\u8BE5\u5F62\u6001\u767B\u573A\u65F6\u5BF9\u81EA\u5DF1\u65BD\u52A0
     4 \u56DE\u5408\u865A\u5F31"

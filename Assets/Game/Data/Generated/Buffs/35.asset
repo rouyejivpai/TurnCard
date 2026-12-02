@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Feint
   m_EditorClassIdentifier: 
   m_Id: 35
-  m_Name: 
+  m_BuffName: Feint
   m_DisplayName: "\u4F6F\u653B"
   m_Description: "\u56DE\u5408\u7ED3\u675F\u65F6\u6309\u624B\u724C\u4E2D\u72B6\u6001\u724C\u6570\u91CF\u83B7\u5F97\u62A4\u7532"
   m_Icon: buff_armor

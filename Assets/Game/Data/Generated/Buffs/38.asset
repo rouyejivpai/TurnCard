@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b95ecc669196734498f45e6b7d56ede, type: 3}
+  m_Name: 38
+  m_EditorClassIdentifier: 
+  m_Id: 38
+  m_BuffName: Dexterity
+  m_DisplayName: "\u654F\u6377"
+  m_Description: "\u83B7\u5F97\u62A4\u7532\u65F6 +1\uFF08\u4E0E\u529B\u91CF\u5BF9\u79F0\u7684\u52A0\u7B97\u4FEE\u6B63\uFF09"
+  m_Icon: buff_strength
+  m_StackRule: 0
+  m_Consume: 2
+  m_MaxStacks: 99
+  m_Modifier: armor_gain:+1
+  m_Trigger: 0
+  m_TriggerAction: 0
+  m_TriggerCount: 0
+  m_RuleBlock: 
+  m_TriggerEffect: 
+  m_DecayTrigger: 0
+  m_DecayStacks: 0
+  m_Hidden: 1

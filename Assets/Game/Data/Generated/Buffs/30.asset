@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: StrengthDown
   m_EditorClassIdentifier: 
   m_Id: 30
-  m_Name: 
+  m_BuffName: StrengthDown
   m_DisplayName: "\u529B\u91CF\u6D41\u5931"
   m_Description: "\u653B\u51FB\u529B -1\uFF08\u5438\u6536\u53CD\u566C\u9020\u6210\uFF0C1
     \u56DE\u5408\u540E\u6062\u590D\uFF09"

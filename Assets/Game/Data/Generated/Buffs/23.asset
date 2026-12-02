@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Inspiration
   m_EditorClassIdentifier: 
   m_Id: 23
-  m_Name: 
+  m_BuffName: Inspiration
   m_DisplayName: "\u7075\u611F"
   m_Description: "\u6BCF\u4E2A\u53CB\u65B9\u6B7B\u4EA1\u83B7\u5F97 1 \u5C42\uFF0C\u6EE1
     3 \u5C42\u7FFB\u9762"

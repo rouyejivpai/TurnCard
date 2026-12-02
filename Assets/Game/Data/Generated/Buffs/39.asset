@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b95ecc669196734498f45e6b7d56ede, type: 3}
+  m_Name: 39
+  m_EditorClassIdentifier: 
+  m_Id: 39
+  m_BuffName: Loan
+  m_DisplayName: "\u653E\u8D37"
+  m_Description: "\u4F60\u6BCF\u82B1\u8D39 1 \u70B9\u8D39\u7528\u83B7\u5F97\u4E00\u5C42\uFF1B\u6EE1
+    12 \u5C42\u65F6\u590F\u6D1B\u514B\u8FDE\u672C\u5E26\u5229\uFF0C\u6536\u8D70\u653E\u8D37\u5E76\u6362
+    2 \u70B9\u529B\u91CF"
+  m_Icon: buff_strength
+  m_StackRule: 0
+  m_Consume: 2
+  m_MaxStacks: 12
+  m_Modifier: 
+  m_Trigger: 0
+  m_TriggerAction: 0
+  m_TriggerCount: 0
+  m_RuleBlock: 
+  m_TriggerEffect: 
+  m_DecayTrigger: 0
+  m_DecayStacks: 0
+  m_Hidden: 0

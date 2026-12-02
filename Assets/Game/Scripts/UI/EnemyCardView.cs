@@ -72,8 +72,14 @@ namespace TurnCard.Game.UI
         [SerializeField] private Image m_ExtraIntentIcon;
         [SerializeField] private TextMeshProUGUI m_ExtraIntentValue;
 
-        /// <summary>意图数值的预览覆盖（null = 用招式原值）。</summary>
-        private int? m_IntentPreviewValue;
+        /// <summary>
+        /// 意图文本由 ViewModel 算好后覆盖进来；视图不再自己算伤害，避免出现第二套公式。
+        /// 覆盖只对同一个 EnemyIntentDefinition 有效，换意图后自动退回原值。
+        /// </summary>
+        private EnemyIntentDefinition m_IntentOverrideFor;
+        private string m_IntentOverrideText;
+        private bool m_IntentOverrideModified;
+        private bool m_HasIntentOverride;
 
         [Header("血量横幅")]
         [SerializeField] private RectTransform m_HpClip;
@@ -201,6 +207,9 @@ namespace TurnCard.Game.UI
                 m_BuffStrip = BuffIconStrip.Attach(buffParent, Enemy.Buffs, anchor, pivot, offset);
             }
 
+            // 悬停敌人卡 → 用关键词说明框列出它当前形态的能力
+            EnemyAbilityHover.Attach(gameObject, Rect, Enemy);
+
             RefreshVisual();
         }
 
@@ -229,7 +238,8 @@ namespace TurnCard.Game.UI
         public void ApplyVm(int hp, int hpMax, int armor, string name,
             System.Collections.Generic.IReadOnlyList<BattleViewModel.BuffVm> buffs = null,
             TurnCard.Game.Data.EnemyIntentDefinition intent = null, string intentText = null,
-            TurnCard.Game.Data.EnemyIntentType intentType = TurnCard.Game.Data.EnemyIntentType.Attack)
+            TurnCard.Game.Data.EnemyIntentType intentType = TurnCard.Game.Data.EnemyIntentType.Attack,
+            bool intentModified = false)
         {
             float ratio = hpMax <= 0 ? 0f : Mathf.Clamp01(hp / (float)hpMax);
 
@@ -271,12 +281,15 @@ namespace TurnCard.Game.UI
                 m_BuffStrip.Apply(buffs);
             }
 
-            ApplyIntentVm(intent, intentText, intentType);
+            ApplyIntentVm(intent, intentText, intentType, intentModified);
         }
 
-        /// <summary>意图显示：图标按类型取，文本和配色由 VM 给的内容决定。</summary>
+        /// <summary>
+        /// 意图显示：图标按类型取，文本和配色由 VM 给的内容决定。
+        /// 视图不在这里重新算伤害——那会变成第二套公式，和结算/预览对不上。
+        /// </summary>
         public void ApplyIntentVm(TurnCard.Game.Data.EnemyIntentDefinition intent, string text,
-            TurnCard.Game.Data.EnemyIntentType type)
+            TurnCard.Game.Data.EnemyIntentType type, bool modified = false)
         {
             if (m_IntentRoot == null)
             {
@@ -285,9 +298,15 @@ namespace TurnCard.Game.UI
 
             if (intent == null)
             {
+                m_HasIntentOverride = false;
                 m_IntentRoot.SetActive(false);
                 return;
             }
+
+            m_HasIntentOverride = true;
+            m_IntentOverrideFor = intent;
+            m_IntentOverrideText = text ?? string.Empty;
+            m_IntentOverrideModified = modified;
 
             m_IntentRoot.SetActive(true);
 
@@ -302,9 +321,17 @@ namespace TurnCard.Game.UI
                 return;
             }
 
-            m_IntentValue.text = text ?? string.Empty;
-            m_IntentValue.color = IntentColor(type);
+            m_IntentValue.text = m_IntentOverrideText;
+            m_IntentValue.color = modified &&
+                                  (type == TurnCard.Game.Data.EnemyIntentType.Attack ||
+                                   type == TurnCard.Game.Data.EnemyIntentType.Defend)
+                ? ModifiedIntentColor
+                : IntentColor(type);
+
+            RefreshExtraIntent(intent);
         }
+
+        private static readonly Color ModifiedIntentColor = new Color(1f, 0.37f, 0.37f);
 
         private static Color IntentColor(TurnCard.Game.Data.EnemyIntentType type)
         {
@@ -400,6 +427,19 @@ namespace TurnCard.Game.UI
                 return;
             }
 
+            // VM 已经算好文本（含力量/易伤/敏捷）：直接用，视图不再重算
+            if (m_HasIntentOverride && ReferenceEquals(m_IntentOverrideFor, intent))
+            {
+                m_IntentValue.text = m_IntentOverrideText;
+                m_IntentValue.color = m_IntentOverrideModified &&
+                                      (intent.Intent == EnemyIntentType.Attack ||
+                                       intent.Intent == EnemyIntentType.Defend)
+                    ? ModifiedIntentColor
+                    : IntentColor(intent.Intent);
+                RefreshExtraIntent(intent);
+                return;
+            }
+
             switch (intent.Intent)
             {
                 case EnemyIntentType.Attack:
@@ -465,54 +505,7 @@ namespace TurnCard.Game.UI
                     break;
             }
 
-            // 数值预览：攻击意图显示经 buff 结算后的真实伤害（被修正时标红）。
-            // 这里必须**实时**取当前意图的预览值：缓存的旧值会让换意图时短暂显示错数字。
-            if (intent.Intent == EnemyIntentType.Attack)
-            {
-                BattleState liveState = CardPreviewSource.State;
-                if (liveState != null && Enemy != null)
-                {
-                    BattleState.ValuePreview live = liveState.PreviewEnemyAttack(Enemy);
-                    m_IntentValue.text = intent.Hits > 1
-                        ? $"{live.Value}\u00d7{intent.Hits}"
-                        : live.Value.ToString();
-                    if (live.Modified)
-                    {
-                        m_IntentValue.color = new Color(1f, 0.37f, 0.37f);
-                    }
-
-                    m_IntentPreviewValue = live.Value;
-                    m_IntentMarked = live.Modified;
-                }
-                else if (m_IntentPreviewValue.HasValue)
-                {
-                    m_IntentValue.text = intent.Hits > 1
-                        ? $"{m_IntentPreviewValue.Value}\u00d7{intent.Hits}"
-                        : m_IntentPreviewValue.Value.ToString();
-                    if (m_IntentMarked)
-                    {
-                        m_IntentValue.color = new Color(1f, 0.37f, 0.37f);
-                    }
-                }
-            }
-
             RefreshExtraIntent(intent);
-        }
-
-        private bool m_IntentMarked;
-
-
-        /// <summary>数值预览：意图数值按 buff 结算后的真实值显示（被修正时标红）。</summary>
-        public void SetIntentPreview(int value, bool marked)
-        {
-            if (m_IntentPreviewValue == value && m_IntentMarked == marked)
-            {
-                return;
-            }
-
-            m_IntentPreviewValue = value;
-            m_IntentMarked = marked;
-            RefreshIntent();
         }
 
         /// <summary>

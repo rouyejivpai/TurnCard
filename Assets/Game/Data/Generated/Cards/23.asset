@@ -25,7 +25,7 @@ MonoBehaviour:
   m_FrontEffects: damage_times_adjacent_status:10,2,4
   m_FrontParams: 
   m_FrontKeywords: 
-  m_FrontArt: {fileID: 0}
+  m_FrontArt: {fileID: 21300000, guid: d4cd776a46330e0498feb759da740bcb, type: 3}
   m_BackName: "\u6DF1\u5EA6\u75B2\u52B3"
   m_BackCost: 1
   m_BackType: 3
@@ -35,4 +35,4 @@ MonoBehaviour:
   m_BackEffects: 
   m_BackParams: 
   m_BackKeywords: "\u4FDD\u7559"
-  m_BackArt: {fileID: 0}
+  m_BackArt: {fileID: 21300000, guid: 1fcaf634f58fa9e41a80b433bada2355, type: 3}

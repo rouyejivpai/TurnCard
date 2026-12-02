@@ -46,6 +46,14 @@ namespace TurnCard.Game.UI
                 return;
             }
 
+            // 只在效果真正开着的时候才切画布模式。
+            // 关掉状态下切过去是有害的：全项目多处 RectTransformUtility 按 Overlay 传 null 相机，
+            // 画布一旦变成相机模式，拖拽选目标、指向箭头、飘字都会错位。
+            if (!self.m_PostEnabled)
+            {
+                return;
+            }
+
             self.ConvertCanvas(canvas);
         }
 

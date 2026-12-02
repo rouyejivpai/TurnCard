@@ -50,6 +50,10 @@ namespace TurnCard.Game.UI.DebugTools
                     AddCard(parts, console);
                     break;
 
+                case "testhand":
+                    TestHand(parts, console);
+                    break;
+
                 case "removecard":
                     RemoveCard(parts, console);
                     break;
@@ -106,6 +110,7 @@ namespace TurnCard.Game.UI.DebugTools
             console.Write("battle <敌人id...>   直接打一场（如 battle 6 / battle 8 9）");
             console.Write("battle              用当前关卡池子的随机编队");
             console.Write("addcard <卡牌id>     往牌组加一张（战斗中同时进抽牌堆）");
+            console.Write("testhand [卡牌id...] 把当前/下一场手牌换成指定牌（默认 35,36,37,38）");
             console.Write("removecard <卡牌id>  从牌组删一张");
             console.Write("deck                看当前牌组");
             console.Write("cards               列出所有卡牌 id");
@@ -162,6 +167,70 @@ namespace TurnCard.Game.UI.DebugTools
 
             form.DebugRestartWith(lineup.ToArray());
             console.Write("已重开为：" + Describe(lineup));
+        }
+
+        /// <summary>
+        /// 测试新卡：把当前/下一场战斗的初始手牌换成指定的一组牌。
+        /// 不带参数时默认 35,36,37,38（策略卡包四张）。
+        /// </summary>
+        private static void TestHand(string[] parts, DebugConsole console)
+        {
+            var ids = new List<int>();
+            if (parts.Length <= 1)
+            {
+                ids.Add(35);
+                ids.Add(36);
+                ids.Add(37);
+                ids.Add(38);
+            }
+            else
+            {
+                for (int i = 1; i < parts.Length; i++)
+                {
+                    if (!int.TryParse(parts[i], out int id))
+                    {
+                        console.Write("id 不是数字：" + parts[i]);
+                        return;
+                    }
+
+                    ids.Add(id);
+                }
+            }
+
+            BattleForm form = Object.FindObjectOfType<BattleForm>();
+            if (form == null)
+            {
+                BattleForm.DebugPendingOpeningHand = ids.ToArray();
+                UIHost.Shared.Open<BattleForm>("UI/Battle/BattleFormWindow");
+                console.Write("已开战，初始手牌：" + DescribeCards(ids));
+                return;
+            }
+
+            if (form.DebugReplaceHand(ids.ToArray()))
+            {
+                console.Write("已更换手牌：" + DescribeCards(ids));
+            }
+            else
+            {
+                console.Write("当前没有战斗");
+            }
+        }
+
+        private static string DescribeCards(List<int> ids)
+        {
+            var builder = new System.Text.StringBuilder();
+            foreach (int id in ids)
+            {
+                CardDefinition def = FindCard(id);
+                if (builder.Length > 0)
+                {
+                    builder.Append(" / ");
+                }
+
+                builder.Append(id).Append(' ').Append(def == null ? "?" : def.Front.DisplayName);
+            }
+
+            return builder.ToString();
         }
 
         private static void AddCard(string[] parts, DebugConsole console)

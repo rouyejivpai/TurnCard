@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Stun
   m_EditorClassIdentifier: 
   m_Id: 6
-  m_Name: 
+  m_BuffName: Stun
   m_DisplayName: "\u6655\u7729"
   m_Description: "\u8DF3\u8FC7\u4E0B\u4E00\u6B21\u884C\u52A8"
   m_Icon: buff_stun

@@ -35,6 +35,12 @@ namespace Window.BattleForm
         /// <summary>调试台指定的下一场阵容（null = 按池子随机抽）。</summary>
         public static TurnCard.Game.Data.EnemyDefinition[] DebugPendingLineup;
 
+        /// <summary>
+        /// 调试台指定的下一场初始手牌（卡牌 id，null = 正常抽牌）。
+        /// 只替换手牌，不改牌组与抽牌堆；给测试新卡用。
+        /// </summary>
+        public static int[] DebugPendingOpeningHand;
+
         /// <summary>打开界面后先进选关（「开始新游戏」用）。</summary>
         public static bool PendingRouteSelect;
 
@@ -272,6 +278,9 @@ namespace Window.BattleForm
         /// <summary>清空一切与「这一场战斗」有关的状态（不包括 RunState 这种整局数据）。</summary>
         private void ReleaseBattleState()
         {
+            // 预览面板挂在根 Canvas 上，不随战斗界面销毁；退出战斗前必须主动收起
+            CardInspectService.DismissAll();
+
             StopAllCoroutines();
             m_BattleIntro = null;
 
@@ -290,6 +299,7 @@ namespace Window.BattleForm
             CardPreviewSource.State = null;
             CardPreviewSource.Target = null;
             DebugPendingLineup = null;
+            DebugPendingOpeningHand = null;
             PendingRouteSelect = false;
             m_PendingPool = null;
 
@@ -373,6 +383,19 @@ namespace Window.BattleForm
             btnDrawPile.onClick.AddListener(OpenDrawPile);
             btnDiscardPile.onClick.AddListener(OpenDiscardPile);
             HookExhaustPileButton();
+
+            BuildDeckSign();
+        }
+
+        /// <summary>右上角挂一块「牌组」木牌，点开就是玩家的牌组。</summary>
+        private void BuildDeckSign()
+        {
+            if (m_FormRect == null)
+            {
+                return;
+            }
+
+            DeckSign.Create(m_FormRect, OpenDeck);
         }
 
         /// <summary>
@@ -445,11 +468,11 @@ namespace Window.BattleForm
         private static float EnemyCardHeight => EnemyCardView.DefaultSize.y;
 
         /// <summary>
-        /// 手牌里卡牌的显示倍率。只影响手牌，不影响牌堆/列表/预览。
-        /// 注意：放大后卡片的实际占用尺寸是 CardView.CardWidth × 该值，
-        /// 所以手牌间距、手牌区位置都要按放大后的尺寸算，不能再用 CardWidth。
+        /// 手牌卡牌尺寸：直接用 CardView 预制体里定的尺寸（CardWidth/CardHeight）。
+        /// 以前这里有一个 HandCardScale = 1.5，只在手牌区放大，导致牌堆/牌组里的同一张牌小一圈；
+        /// 现在 1.5 已经烘焙进 CardView.prefab，所有界面看到的卡牌大小一致，手牌不再单独缩放。
         /// </summary>
-        private const float HandCardScale = 1.5f;
+        private static float HandCardWidth => CardView.CardWidth;
 
         /// <summary>
         /// 敌人区：优先使用预制体里的 EnemyArea 节点（位置与站位都可以手动编辑）。
@@ -704,6 +727,23 @@ namespace Window.BattleForm
             m_State.StartPlayerTurn();
             UnityEngine.Debug.Log("[战斗] 7 抽牌完成 手牌=" + m_State.Hand.Count);
 
+#if UNITY_EDITOR
+            // 测试开关（Tools/TurnCard/测试/新卡初始手牌）：每场战斗都从 35–38 开局
+            if (UnityEditor.EditorPrefs.GetBool("TurnCard.TestOpeningHand", false))
+            {
+                m_State.DebugReplaceHand(ResolveCards(new[] { 35, 36, 37, 38 }));
+            }
+#endif
+
+            // 调试台指定了初始手牌：直接替换（原来抽到的牌进弃牌堆）。
+            // 放在测试开关之后，testhand 带参数时以参数为准。
+            if (DebugPendingOpeningHand != null)
+            {
+                int[] openingHand = DebugPendingOpeningHand;
+                DebugPendingOpeningHand = null;
+                m_State.DebugReplaceHand(ResolveCards(openingHand));
+            }
+
             BuildHand();
             UnityEngine.Debug.Log("[战斗] 8 手牌视图完成");
 
@@ -895,9 +935,8 @@ namespace Window.BattleForm
                 EnemyCardView view = ViewFor(vm.Enemy);
                 if (view != null)
                 {
-                    view.SetIntentPreview(vm.IntentValue, vm.IntentModified);
                     view.ApplyVm(vm.Hp, vm.HpMax, vm.Armor, vm.Name, vm.Buffs,
-                        vm.Intent, vm.IntentText, vm.IntentType);
+                        vm.Intent, vm.IntentText, vm.IntentType, vm.IntentModified);
                 }
             }
         }
@@ -960,7 +999,10 @@ namespace Window.BattleForm
 
             // 弃牌：不再整手重建，而是把被弃的那张飞向弃牌堆再销毁，
             // 否则视图会在动画开始前就被重建掉，看起来像「瞬间消失」。
-            state.CardDiscarded += PlayDiscardAnimation;
+            // 丢弃动画不在这里播：它会绕过演出队列，和伤害/翻面同时发生。
+            // 手牌视觉统一由 CardLeftHand 事件驱动（见 RemoveHandView），
+            // 由演出队列控制节奏。
+            state.CardDiscarded += _ => MarkPreviewDirty();
             state.CardExhausted += _ => m_HandDirty = true;
             state.CardDiscarded += _ => MarkPreviewDirty();
             state.TurnStarted += _ =>
@@ -1090,6 +1132,34 @@ namespace Window.BattleForm
 
         private void LateUpdate()
         {
+            // ① 演出进行中（m_Busy）由 PlayCardRoutine 独占事件消费，
+            //    LateUpdate 不许抢——否则抽牌/弃牌动画会插到翻面、弹道中间去。
+            if (m_Busy)
+            {
+                return;
+            }
+
+            if (m_State != null && m_State.Events.Count > 0)
+            {
+                // 演出队列还在跑：由队列决定节奏，这里不抢
+                if (!m_Sequencer.IsIdle)
+                {
+                    return;
+                }
+
+                ConsumeHandEvents();
+                m_HandDirty = false;
+                return;
+            }
+
+            // ② 演出中不做任何结构变更（翻面动画正在改同一批视图）
+            if (m_FlipAnimating > 0)
+            {
+                return;
+            }
+
+            // ③ 兜底对账：只在静默点跑，且开发期把它当断言——
+            //    diff 非空说明事件流有缺口，必须修事件，而不是靠它修画面。
             if (!m_HandDirty)
             {
                 return;
@@ -1098,7 +1168,294 @@ namespace Window.BattleForm
             m_HandDirty = false;
             if (m_State != null)
             {
+                ReportHandGapIfAny("兜底对账");
                 BuildHand();
+            }
+        }
+
+        /// <summary>演出队列：所有动画按序播放，队列空才算静默点。</summary>
+        private readonly PresentationSequencer m_Sequencer = new PresentationSequencer();
+
+        /// <summary>正在飞的丢弃牌数量（演出队列据此等待这一段播完）。</summary>
+        private int m_DiscardAnimating;
+
+        /// <summary>
+        /// 一步演出：把手牌事件落到视图上（抽牌飞入 / 弃牌飞出），
+        /// 然后等这段动画播完，才轮到队列里的下一步。
+        /// </summary>
+        private IEnumerator PlayHandEventStep()
+        {
+            if (m_State == null || m_State.Events.Count == 0)
+            {
+                yield break;
+            }
+
+            // 取一份快照并清空：处理期间可能又有新事件（例如翻面派生），
+            // 那些留给下一轮，避免边遍历边改队列。
+            var events = new List<BattleState.PresentEvent>(m_State.Events);
+            m_State.ClearEvents();
+
+            var fresh = new HashSet<CardView>();
+            bool layoutDirty = false;
+
+            for (int i = 0; i < events.Count; i++)
+            {
+                BattleState.PresentEvent evt = events[i];
+
+                if (BattleState.TraceEvents)
+                {
+                    Debug.Log($"[事件流] 消费 {i}/{events.Count - 1} {evt.Kind}"
+                        + $" card={(evt.Card != null ? evt.Card.Definition.Id.ToString() : "-")}"
+                        + $" side={evt.Side}");
+                }
+
+                switch (evt.Kind)
+                {
+                    case BattleState.PresentKind.CardDrawn:
+                        if (evt.Card != null && FindView(evt.Card) == null)
+                        {
+                            CardView created = CreateHandView(evt.Card);
+                            if (created != null)
+                            {
+                                fresh.Add(created);
+                                layoutDirty = true;
+
+                                // 立刻补位并发牌：不能等到整步结束，
+                                // 否则后面还有翻面动画要等，新牌会停在抽牌堆「半空」。
+                                ReorderHandViews();
+                                ApplyHandLayout(fresh);
+                                fresh.Clear();
+                            }
+                        }
+
+                        break;
+
+                    case BattleState.PresentKind.CardFlipped:
+                    {
+                        // 逐张翻面：这一张播完才轮到下一条事件
+                        CardView flipView = FindView(evt.Card);
+                        if (flipView != null)
+                        {
+                            yield return FlipAnimStep(flipView, evt.Side, FlipDuration);
+                        }
+
+                        break;
+                    }
+
+                    case BattleState.PresentKind.CardLeftHand:
+                        if (evt.Card != null && RemoveHandView(evt.Card))
+                        {
+                            layoutDirty = true;
+                        }
+
+                        // 丢弃动画播完，才继续下一条
+                        yield return WaitDiscardAnimations();
+                        break;
+
+                    case BattleState.PresentKind.HandCleared:
+                        ClearHand();
+                        layoutDirty = true;
+                        break;
+                }
+            }
+
+            if (layoutDirty)
+            {
+                ReorderHandViews();
+                ApplyHandLayout(fresh);
+                RefreshInteractivity();
+            }
+
+            yield return WaitDiscardAnimations();
+            ReportHandGapIfAny("事件消费后");
+        }
+
+        /// <summary>等所有「飞向弃牌堆」的动画播完（带超时兜底）。</summary>
+        private IEnumerator WaitDiscardAnimations()
+        {
+            float guard = 0f;
+            while (m_DiscardAnimating > 0)
+            {
+                guard += Time.unscaledDeltaTime;
+                if (guard > 3f)
+                {
+                    Debug.LogWarning("[演出] 丢弃动画超时，继续下一步");
+                    m_DiscardAnimating = 0;
+                    break;
+                }
+
+                yield return null;
+            }
+        }
+
+        private void ConsumeHandEvents()
+        {
+            IReadOnlyList<BattleState.PresentEvent> events = m_State.Events;
+            var fresh = new HashSet<CardView>();
+            bool changed = false;
+
+            for (int i = 0; i < events.Count; i++)
+            {
+                BattleState.PresentEvent evt = events[i];
+                if (TraceHand)
+                {
+                    Debug.Log($"[手势追踪] 事件 {evt.Kind} card={(evt.Card != null ? evt.Card.Definition.Id.ToString() : "-")} count={evt.Count}");
+                }
+
+                switch (evt.Kind)
+                {
+                    case BattleState.PresentKind.CardDrawn:
+                        if (evt.Card != null && FindView(evt.Card) == null)
+                        {
+                            CardView created = CreateHandView(evt.Card);
+                            if (created != null)
+                            {
+                                fresh.Add(created);
+                                changed = true;
+                            }
+                        }
+
+                        break;
+
+                    case BattleState.PresentKind.CardLeftHand:
+                        if (evt.Card != null && RemoveHandView(evt.Card))
+                        {
+                            changed = true;
+                        }
+
+                        break;
+
+                    case BattleState.PresentKind.HandCleared:
+                        ClearHand();
+                        changed = true;
+                        break;
+                }
+            }
+
+            m_State.ClearEvents();
+
+            // 注意：即使一条事件都没能改动视图，也要重排一次。
+            // 弃牌动画会先把视图自己从 m_HandViews 摘掉（好让它飞出去），
+            // 等到 CardLeftHand 事件消费时已经找不到视图了 —— 如果这里按
+            // 「没有变化就 return」，空出来的位置就永远不会被补上。
+            ReorderHandViews();
+            ApplyHandLayout(fresh);
+            RefreshInteractivity();
+            ReportHandGapIfAny("事件消费后");
+        }
+
+        /// <summary>
+        /// 临时诊断开关：排查「打出后卡牌消失」时打开。
+        /// 打开后会在事件消费、视图移除、翻面找不到视图这三处打日志。
+        /// </summary>
+        private const bool TraceHand = true;
+
+        /// <summary>建一张手牌视图并接管它的交互回调。</summary>
+        private CardView CreateHandView(CardInstance card)
+        {
+            if (card == null)
+            {
+                return null;
+            }
+
+            CardView view = CardView.Create(m_HandRoot, card);
+            view.Clicked += OnCardClicked;
+            view.DragMoved += OnCardDragMoved;
+            view.DragFinished += OnCardDragFinished;
+            m_HandViews.Add(view);
+            return view;
+        }
+
+        /// <summary>移掉一张手牌视图。返回是否真的移除了。</summary>
+        private bool RemoveHandView(CardInstance card)
+        {
+            for (int i = 0; i < m_HandViews.Count; i++)
+            {
+                CardView view = m_HandViews[i];
+                if (view == null)
+                {
+                    continue;
+                }
+
+                if (ReferenceEquals(view.Card, card))
+                {
+                    if (TraceHand)
+                    {
+                        Debug.Log($"[手势追踪] 移除视图 id={card.Definition.Id} 面={card.Side} 剩余={m_HandViews.Count - 1}");
+                    }
+
+                    Unsubscribe(view);
+                    m_HandViews.RemoveAt(i);
+
+                    // 不直接 Destroy：播「上弹 + 弧线飞入弃牌堆」，
+                    // 播完由 PlayOut 自己销毁。这样丢弃动画和其他演出
+                    // 一样有明确的时长，能被演出队列等待。
+                    RememberCardPosition(card);
+                    m_DiscardAnimating++;
+                    view.PlayOut(HandLocalOfDiscardPile(), () =>
+                        m_DiscardAnimating = Mathf.Max(0, m_DiscardAnimating - 1),
+                        0.55f, 240f);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>把视图列表排成与状态层手牌一致的顺序。</summary>
+        private void ReorderHandViews()
+        {
+            IReadOnlyList<CardInstance> hand = m_State.Hand;
+            var ordered = new List<CardView>(hand.Count);
+            for (int i = 0; i < hand.Count; i++)
+            {
+                CardView view = FindView(hand[i]);
+                if (view != null)
+                {
+                    ordered.Add(view);
+                }
+            }
+
+            m_HandViews.Clear();
+            m_HandViews.AddRange(ordered);
+        }
+
+        /// <summary>
+        /// 开发期断言：视图与状态必须一一对应且顺序一致。
+        /// 只在编辑器里报错，发布版静默——它负责「证明没有缺口」，不负责修。
+        /// </summary>
+        [System.Diagnostics.Conditional("UNITY_EDITOR")]
+        private void ReportHandGapIfAny(string where)
+        {
+            if (m_State == null)
+            {
+                return;
+            }
+
+            IReadOnlyList<CardInstance> hand = m_State.Hand;
+            int expected = hand.Count;
+            int actual = 0;
+            for (int i = 0; i < m_HandViews.Count; i++)
+            {
+                if (m_HandViews[i] != null)
+                {
+                    actual++;
+                }
+            }
+
+            if (actual != expected)
+            {
+                Debug.LogError($"[事件流缺口] {where}：手牌视图 {actual} 个，状态 {expected} 张");
+                return;
+            }
+
+            for (int i = 0; i < m_HandViews.Count; i++)
+            {
+                if (!ReferenceEquals(m_HandViews[i].Card, hand[i]))
+                {
+                    Debug.LogError($"[事件流缺口] {where}：第 {i} 张视图与状态不一致");
+                    return;
+                }
             }
         }
 
@@ -1106,6 +1463,9 @@ namespace Window.BattleForm
         /// 让视图和手牌数据保持一致：
         /// 只**补建新抽到的牌**、移除已离手的牌，然后把所有牌平滑推到新位置。
         /// 旧实现是整组销毁重建，所以手牌一变就会看到一轮「全部飞入」，没有位移过渡。
+        ///
+        /// 注意：保留的牌仍然在 m_State.Hand 里，会命中已有视图，走 TweenHome 而不是
+        /// Create + PlayDeal —— 不会看起来像重新抽了一次。
         /// </summary>
         private void BuildHand()
         {
@@ -1147,7 +1507,7 @@ namespace Window.BattleForm
                 CardView view = FindView(hand[i]);
                 if (view == null)
                 {
-                    view = CardView.Create(m_HandRoot, hand[i], HandCardScale);
+                    view = CardView.Create(m_HandRoot, hand[i]);
                     view.Clicked += OnCardClicked;
                     view.DragMoved += OnCardDragMoved;
                     view.DragFinished += OnCardDragFinished;
@@ -1163,6 +1523,12 @@ namespace Window.BattleForm
             // 3) 统一布局：新牌飞入，老牌平滑位移
             ApplyHandLayout(fresh);
 
+            // 整体对账已经把状态同步到位，历史事件作废（否则下一帧会被重放）
+            if (m_State != null)
+            {
+                m_State.ClearEvents();
+            }
+
             RefreshInteractivity();
         }
 
@@ -1176,9 +1542,9 @@ namespace Window.BattleForm
             }
 
             // 间距自适应：手牌多了就压缩间隙，避免压到两侧牌堆或互相遮挡。
-            // 一律按「放大后的实际宽度」算，用 CardWidth 会让间距比卡片窄，越排越挤。
+            // 尺寸取卡牌预制体里的实际宽度，手牌不再单独放大。
             HandLayoutSettings cfg = HandLayoutSettings.Current;
-            float cardW = CardView.CardWidth * HandCardScale;
+            float cardW = HandCardWidth;
             float maxWidth = Mathf.Max(cardW * 2f, m_HandRoot.rect.width - HandSidePadding * 2f);
 
             float spacing = cardW + HandGap;
@@ -1272,6 +1638,7 @@ namespace Window.BattleForm
                     continue;
                 }
 
+                // 所有能力牌都是「朝上持续生效」的光环，回合结束触发时都可以弹一下
                 if (view.Card.Face.Type == CardType.Power)
                 {
                     view.PlayPulse();
@@ -1298,9 +1665,17 @@ namespace Window.BattleForm
                 ? HandLocalOf(btnDiscardPile.transform.position)
                 : new Vector2(820f, -130f);
 
-            view.PlayOut(target, null, 0.22f);
+            // 0.55s + 240 的弧高：够慢能看清「抛出去 → 划一道弧 → 落进弃牌堆」
+            view.PlayOut(target, null, 0.55f, 240f);
         }
 
+        /// <summary>
+        /// 回合结束时把「已经不在手牌里」的残留视图飞向弃牌堆。
+        ///
+        /// 注意：**保留的牌还在 m_State.Hand 里，不能一起飞走**。
+        /// 之前这里无条件清空 m_HandViews，导致保留牌失去视图；下回合 BuildHand
+        /// 只能重新 Create + PlayDeal，看起来像被重新抽了一次。
+        /// </summary>
         private void ScatterHandToDiscard()
         {
             if (m_HandViews.Count == 0)
@@ -1308,30 +1683,46 @@ namespace Window.BattleForm
                 return;
             }
 
-            var views = new List<CardView>(m_HandViews);
-            foreach (CardView handView in views)
-            {
-                if (handView != null && handView.Card != null)
-                {
-                    RememberCardPosition(handView.Card);
-                }
-            }
-
-            m_HandViews.Clear();
-
-            Vector2 discardLocal = btnDiscardPile != null
-                ? HandLocalOf(btnDiscardPile.transform.position)
-                : new Vector2(820f, -130f);
-
-            foreach (CardView view in views)
+            var kept = new List<CardView>(m_HandViews.Count);
+            var scatter = new List<CardView>();
+            foreach (CardView view in m_HandViews)
             {
                 if (view == null)
                 {
                     continue;
                 }
 
+                // 牌还在手牌里（保留 / 未弃）→ 视图留着，下回合只做位移，不重新发牌
+                if (view.Card != null && m_State != null && m_State.IsInHand(view.Card))
+                {
+                    kept.Add(view);
+                    continue;
+                }
+
+                scatter.Add(view);
+            }
+
+            m_HandViews.Clear();
+            m_HandViews.AddRange(kept);
+
+            if (scatter.Count == 0)
+            {
+                return;
+            }
+
+            foreach (CardView view in scatter)
+            {
+                RememberCardPosition(view.Card);
+            }
+
+            Vector2 discardLocal = btnDiscardPile != null
+                ? HandLocalOf(btnDiscardPile.transform.position)
+                : new Vector2(820f, -130f);
+
+            foreach (CardView view in scatter)
+            {
                 view.Interactable = false;
-                view.PlayOut(discardLocal, null, 0.22f);
+                view.PlayOut(discardLocal, null, 0.55f, 240f);
             }
         }
 
@@ -1348,6 +1739,8 @@ namespace Window.BattleForm
                 return;
             }
 
+            // 出牌是全局状态切换，先把可能还钉着的预览收掉
+            CardInspectService.DismissAll();
             StartCoroutine(PlayCardRoutine(view, null));
         }
 
@@ -1476,6 +1869,9 @@ namespace Window.BattleForm
                 return;
             }
 
+            // 进入选牌态时，所有悬停预览都必须让位
+            CardInspectService.DismissAll();
+
             m_ChoiceMode = true;
             m_ChoiceView = null;
 
@@ -1547,6 +1943,7 @@ namespace Window.BattleForm
         private void ExitChoiceMode()
         {
             m_ChoiceMode = false;
+            CardInspectService.DismissAll();
 
             if (m_BtnConfirmChoice != null)
             {
@@ -1686,20 +2083,78 @@ namespace Window.BattleForm
                 CardView view = FindView(step.Value.Card);
                 if (view == null)
                 {
+                    if (TraceHand)
+                    {
+                        Debug.Log($"[手势追踪] 翻面时找不到视图 id={step.Value.Card.Definition.Id}（视图已被销毁）");
+                    }
+
                     continue;   // 牌已经被弃掉，只结算逻辑
                 }
 
+                if (TraceHand)
+                {
+                    Debug.Log($"[手势追踪] 翻面 id={step.Value.Card.Definition.Id} → {step.Value.To}  scale={view.transform.localScale.x:F2}");
+                }
+
                 m_FlipAnimating++;
-                view.PlayFlipTo(step.Value.To, fx.FlipDuration, null, () => m_FlipAnimating--);
+                CardView flipView = view;
+                CardFaceSide flipTo = step.Value.To;
+                float flipDuration = fx.FlipDuration;
+                if (BattleState.TraceEvents)
+                {
+                    Debug.Log($"[事件流] 翻面派发（PendingFlips） id={step.Value.Card.Definition.Id} → {step.Value.To}");
+                }
+
+                m_Sequencer.Enqueue(FlipAnimStep(flipView, flipTo, flipDuration));
                 TurnCard.Game.Audio.Sfx.Flip(step.Value.To == CardFaceSide.Back);
             }
         }
 
-        /// <summary>等所有翻面动画播完。</summary>
+        /// <summary>一步演出：把一张牌翻到指定面，等动画播完（带超时兜底）。</summary>
+        private IEnumerator FlipAnimStep(CardView view, CardFaceSide to, float duration)
+        {
+            if (view == null)
+            {
+                m_FlipAnimating = Mathf.Max(0, m_FlipAnimating - 1);
+                yield break;
+            }
+
+            bool done = false;
+            view.PlayFlipTo(to, duration, null, () =>
+            {
+                done = true;
+                m_FlipAnimating = Mathf.Max(0, m_FlipAnimating - 1);
+            });
+
+            float guard = 0f;
+            while (!done)
+            {
+                guard += Time.unscaledDeltaTime;
+                if (guard > 6f)
+                {
+                    Debug.LogWarning($"[演出] 翻面动画超时 id={view.Card?.Definition.Id}，继续下一步");
+                    m_FlipAnimating = Mathf.Max(0, m_FlipAnimating - 1);
+                    yield break;
+                }
+
+                yield return null;
+            }
+        }
+
+        /// <summary>等所有翻面动画播完（带超时兜底，避免回调丢失时永久卡死）。</summary>
         private IEnumerator WaitForFlipAnimations()
         {
+            float guard = 0f;
             while (m_FlipAnimating > 0)
             {
+                guard += Time.unscaledDeltaTime;
+                if (guard > 8f)
+                {
+                    Debug.LogError($"[翻面] 等待超时，剩余计数={m_FlipAnimating}，强制归零以免卡死");
+                    m_FlipAnimating = 0;
+                    break;
+                }
+
                 yield return null;
             }
         }
@@ -1873,8 +2328,22 @@ namespace Window.BattleForm
 
             m_Busy = true;
             HideArrow();
-            view.SetLifted(false);
-            view.SnapHome();
+
+            if (TraceHand && view != null && view.Card != null)
+            {
+                Debug.Log($"[手势追踪] 出牌结算后 id={view.Card.Definition.Id} 面={view.Card.Side}"
+                    + $" 在手={m_State.IsInHand(view.Card)} 视图在手={m_HandViews.Contains(view)}"
+                    + $" 手牌={m_State.Hand.Count}/{m_HandViews.Count}");
+            }
+
+            // 自弃的牌在 CompletePlay 里已经被丢向弃牌堆，不能再 SnapHome，
+            // 否则会把飞出去的牌瞬间拉回手牌位置，看起来像没弃掉。
+            if (m_HandViews.Contains(view))
+            {
+                view.SetLifted(false);
+                view.SnapHome();
+            }
+
             RefreshHud();
 
             // 顺序：
@@ -1887,58 +2356,69 @@ namespace Window.BattleForm
             try
             {
                 int guard = 0;
-                bool firstRound = true;
                 while (true)
                 {
                     guard++;
-                    if (guard > 8)
+                    if (guard > 24)
                     {
                         m_State.ClearPendingHits();
                         m_State.ClearPendingInstants();
                         break;
                     }
 
+                    // 演出按序入队：先「出牌自身」的伤害，再翻面，最后瞬发。
+                    // 顺序由队列保证，协程不再直接 yield 动画。
+                    m_Sequencer.Enqueue(PlayDamageQueue(target, HitOrigin.Play));
                     CommitAndDispatchFlips();
+                    yield return m_Sequencer.Run();
 
-                    if (firstRound)
+                    // 伤害触发的翻面：先派发动画，再回来看有没有因此产生新的伤害/瞬发。
+                    if (m_State.IsResolvingFlips)
                     {
-                        firstRound = false;
-                        yield return PlayDamageQueue(target, HitOrigin.Play);
+                        continue;
                     }
 
-                    yield return WaitForFlipAnimations();
-
-                    if (m_State.IsBattleOver || !m_State.HasPendingInstants)
+                    if (!m_State.IsBattleOver && m_State.HasPendingInstants)
                     {
-                        break;
-                    }
+                        m_State.ResolvePendingInstants();
 
-                    m_State.ResolvePendingInstants();
-
-                    if (m_State.LastInstantFlipEnemy != null)
-                    {
-                        EnemyCardView flippedView = ViewFor(m_State.LastInstantFlipEnemy);
-                        m_State.ClearLastInstantFlipEnemy();
-                        if (flippedView != null)
+                        if (m_State.LastInstantFlipEnemy != null)
                         {
-                            flippedView.PlayFlip(FlipDuration, null);
+                            EnemyCardView flippedView = ViewFor(m_State.LastInstantFlipEnemy);
+                            m_State.ClearLastInstantFlipEnemy();
+                            if (flippedView != null)
+                            {
+                                flippedView.PlayFlip(FlipDuration, null);
+                            }
                         }
+
+                        RefreshEnemyCardViews();
+
+                        yield return PlayDamageQueue(target, HitOrigin.Instant);
+                        continue;
                     }
 
-                    RefreshEnemyCardViews();
-
-                    yield return PlayDamageQueue(target, HitOrigin.Instant);
-
-                    if (!m_State.IsResolvingFlips)
+                    if (m_State.IsResolving)
                     {
-                        break;
+                        yield return PlayDamageQueue(target, HitOrigin.Instant);
+                        continue;
                     }
+
+                    break;
                 }
 
                 // 放逐 / 重整旗鼓：逐张「翻面 → 执行正面」
                 if (m_State.HasPendingExile)
                 {
                     yield return PlayExileSteps(target);
+                }
+
+                // 演出收尾：翻面与派生伤害都播完了，这时才把手牌事件（自弃弃牌）
+                // 落到视图上。走演出队列，保证「翻面 → 弃牌」严格串行。
+                if (m_State.Events.Count > 0)
+                {
+                    m_Sequencer.Enqueue(PlayHandEventStep());
+                    yield return m_Sequencer.Run();
                 }
             }
             finally
@@ -2022,7 +2502,7 @@ namespace Window.BattleForm
                 "点击一张牌拿走；也可以跳过");
 
             List<CardDefinition> offer = PickRewardCards();
-            screen.ShowCards(offer, 1.25f, offer.Count, card =>
+            screen.ShowCards(offer, 1f, offer.Count, card =>
             {
                 if (m_RewardPicked)
                 {
@@ -2188,6 +2668,50 @@ namespace Window.BattleForm
             m_State.DebugAddToDrawPile(def);
             RefreshHud();
             return true;
+        }
+
+        /// <summary>调试台用：把当前手牌直接换成指定 id 的一组牌。</summary>
+        public bool DebugReplaceHand(int[] ids)
+        {
+            if (m_State == null || m_Content == null)
+            {
+                return false;
+            }
+
+            m_State.DebugReplaceHand(ResolveCards(ids));
+            BuildHand();
+            RefreshHud();
+            return true;
+        }
+
+        private List<TurnCard.Game.Data.CardDefinition> ResolveCards(int[] ids)
+        {
+            var result = new List<TurnCard.Game.Data.CardDefinition>();
+            if (ids == null || m_Content == null)
+            {
+                return result;
+            }
+
+            foreach (int id in ids)
+            {
+                bool found = false;
+                foreach (TurnCard.Game.Data.CardDefinition card in m_Content.Cards)
+                {
+                    if (card != null && card.Id == id)
+                    {
+                        result.Add(card);
+                        found = true;
+                        break;
+                    }
+                }
+
+                if (!found)
+                {
+                    UnityEngine.Debug.LogWarning("[调试] 没有 id=" + id + " 的卡牌");
+                }
+            }
+
+            return result;
         }
 
         public bool DebugSetEnergy(int value)
@@ -2378,6 +2902,7 @@ namespace Window.BattleForm
         {
             m_Busy = true;
             btnEndTurn.interactable = false;
+            CardInspectService.DismissAll();
 
             RefreshPlayableStates();
 
@@ -2465,7 +2990,7 @@ namespace Window.BattleForm
             m_State.StartPlayerTurn();
             UnityEngine.Debug.Log("[回合] 8 抽牌完成 手牌=" + m_State.Hand.Count);
             BuildHand();
-            UnityEngine.Debug.Log("[回合] 9 手牌重建完成");
+            UnityEngine.Debug.Log("[回合] 9 手牌视图对齐完成（保留牌不重新发牌）");
             m_Busy = false;
             RefreshHud();
             btnEndTurn.interactable = true;
@@ -2640,6 +3165,33 @@ namespace Window.BattleForm
             OpenPileList("弃牌堆", m_State.DiscardPile);
         }
 
+        /// <summary>
+        /// 打开玩家的牌组：优先用 Run 里的牌组（这一局真正拥有的牌），
+        /// 调试战斗没有 Run 时退回本场的抽牌堆 / 手牌 / 弃牌堆 / 消耗堆。
+        /// </summary>
+        private void OpenDeck()
+        {
+            RunState run = RunState.Current;
+            if (run != null && m_Content != null && run.Deck.Count > 0)
+            {
+                OpenDefinitionList("牌组", run.ResolveDeck(m_Content));
+                return;
+            }
+
+            if (m_State == null)
+            {
+                return;
+            }
+
+            var all = new List<CardInstance>();
+            all.AddRange(m_State.DrawPile);
+            all.AddRange(m_State.Hand);
+            all.AddRange(m_State.DiscardPile);
+            all.AddRange(m_State.ExhaustPile);
+
+            OpenPileList("牌组", all);
+        }
+
         /// <summary>用通用的卡牌列表界面展示牌堆（遮罩 + 滚动网格）。</summary>
         private void OpenPileList(string title, IReadOnlyList<CardInstance> pile)
         {
@@ -2649,17 +3201,46 @@ namespace Window.BattleForm
             // 之前这里降级成 CardDefinition，界面再重建实例，于是全是"重置态"。
             var cards = new List<CardInstance>(pile);
 
-            CardListViewScreen screen = UIHost.Shared.Open<CardListViewScreen>(
-                CardListViewScreen.ResourcePath);
+            CardListViewScreen screen = OpenListScreen(title, cards.Count);
             if (screen == null)
             {
                 return;
             }
 
-            m_ListView = screen;
-            screen.SetHeader(title, $"共 {cards.Count} 张");
             screen.ShowCards(cards, null);
+        }
+
+        /// <summary>
+        /// 按卡牌定义展示（牌组这类没有运行时实例的清单）。
+        /// 面板和牌堆共用同一个预制体，只是喂进去的是定义。
+        /// </summary>
+        private void OpenDefinitionList(string title, IList<CardDefinition> cards)
+        {
+            ClosePileList();
+
+            CardListViewScreen screen = OpenListScreen(title, cards != null ? cards.Count : 0);
+            if (screen == null)
+            {
+                return;
+            }
+
+            screen.ShowCards(cards, null);
+        }
+
+        /// <summary>打开卡牌列表窗口并挂好关闭回调。</summary>
+        private CardListViewScreen OpenListScreen(string title, int count)
+        {
+            CardListViewScreen screen = UIHost.Shared.Open<CardListViewScreen>(
+                CardListViewScreen.ResourcePath);
+            if (screen == null)
+            {
+                return null;
+            }
+
+            m_ListView = screen;
+            screen.SetHeader(title, $"共 {count} 张");
             screen.OnCloseRequested = ClosePileList;
+            return screen;
         }
 
         private void ClosePileList()
@@ -2680,9 +3261,11 @@ namespace Window.BattleForm
 
         private void ShowArrow(Vector2 fromScreen, Vector2 toScreen)
         {
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(m_ArrowLayer, fromScreen, null,
+            Camera uiCamera = UiSpace.ScreenCamera(m_ArrowLayer);
+
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(m_ArrowLayer, fromScreen, uiCamera,
                 out Vector2 from);
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(m_ArrowLayer, toScreen, null,
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(m_ArrowLayer, toScreen, uiCamera,
                 out Vector2 to);
 
             m_Arrow.SetPoints(from, to);
@@ -2700,8 +3283,10 @@ namespace Window.BattleForm
         /// <summary>把世界坐标换算到手牌容器的本地坐标。</summary>
         private Vector2 HandLocalOf(Vector3 worldPosition)
         {
-            Vector2 screen = RectTransformUtility.WorldToScreenPoint(null, worldPosition);
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(m_HandRoot, screen, null,
+            Camera uiCamera = UiSpace.ScreenCamera(m_HandRoot);
+
+            Vector2 screen = RectTransformUtility.WorldToScreenPoint(uiCamera, worldPosition);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(m_HandRoot, screen, uiCamera,
                 out Vector2 local);
             return local;
         }
@@ -2736,6 +3321,10 @@ namespace Window.BattleForm
         /// <summary>屏幕坐标下命中的敌人视图（用于拖拽选目标）。</summary>
         private EnemyCardView ViewUnder(Vector2 screenPosition)
         {
+            // 目标判定的相机必须跟画布模式一致：Overlay 传 null，相机模式传 worldCamera。
+            // 传错的话整个判定区域会偏移，表现为「明明指着敌人却选不中」。
+            Camera uiCamera = UiSpace.ScreenCamera(m_FormRect);
+
             foreach (EnemyCardView view in m_EnemyCardViews)
             {
                 if (view == null || view.Enemy.IsDead)
@@ -2743,7 +3332,7 @@ namespace Window.BattleForm
                     continue;
                 }
 
-                if (RectTransformUtility.RectangleContainsScreenPoint(view.Rect, screenPosition, null))
+                if (RectTransformUtility.RectangleContainsScreenPoint(view.Rect, screenPosition, uiCamera))
                 {
                     return view;
                 }
@@ -2861,8 +3450,9 @@ namespace Window.BattleForm
             label.raycastTarget = false;
 
             RectTransform rt = label.rectTransform;
-            Vector2 screen = RectTransformUtility.WorldToScreenPoint(null, worldPosition);
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(m_FormRect, screen, null,
+            Camera uiCamera = UiSpace.ScreenCamera(m_FormRect);
+            Vector2 screen = RectTransformUtility.WorldToScreenPoint(uiCamera, worldPosition);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(m_FormRect, screen, uiCamera,
                 out Vector2 local);
             rt.anchoredPosition = local;
 

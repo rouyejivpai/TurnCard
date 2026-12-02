@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: FlipOnDamaged
   m_EditorClassIdentifier: 
   m_Id: 12
-  m_Name: 
+  m_BuffName: FlipOnDamaged
   m_DisplayName: "\u53D7\u51FB\u60CA\u9192"
   m_Description: "\u53D7\u5230\u4F24\u5BB3\u540E\u7FFB\u9762"
   m_Icon: buff_flip

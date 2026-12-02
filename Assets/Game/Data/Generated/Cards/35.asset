@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58f3f1cc1a061c245b133af28c29060a, type: 3}
+  m_Name: 35
+  m_EditorClassIdentifier: 
+  m_Id: 35
+  m_StarterCount: 0
+  m_Quality: 1
+  m_FrontName: "\u4EE5\u5B88\u4EE3\u653B"
+  m_FrontCost: 1
+  m_FrontType: 1
+  m_FrontDamage: 0
+  m_FrontArmor: 4
+  m_FrontDescription: "\u83B7\u5F97 {armor} \u70B9\u683C\u6321\uFF0C\u62BD 1 \u5F20\u724C\u3002"
+  m_FrontEffects: armor:4;draw:1
+  m_FrontParams: armor=4
+  m_FrontKeywords: 
+  m_FrontArt: {fileID: 0}
+  m_BackName: "\u4EE5\u9038\u5F85\u52B3"
+  m_BackCost: 1
+  m_BackType: 2
+  m_BackDamage: 0
+  m_BackArmor: 0
+  m_BackDescription: "\u76F8\u90BB\u7684\u5361\u724C\u83B7\u5F97**\u4FDD\u7559**\u3002"
+  m_BackEffects: 
+  m_BackParams: 
+  m_BackKeywords: "\u76F8\u90BB\u4FDD\u7559"
+  m_BackArt: {fileID: 0}

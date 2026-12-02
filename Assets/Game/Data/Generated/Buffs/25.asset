@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Regenerate
   m_EditorClassIdentifier: 
   m_Id: 25
-  m_Name: 
+  m_BuffName: Regenerate
   m_DisplayName: "\u81EA\u6108"
   m_Description: "\u56DE\u5408\u5F00\u59CB\u65F6\u6062\u590D\u7B49\u540C\u5C42\u6570\u7684\u751F\u547D\uFF0C\u6267\u884C\u540E\u6E05\u96F6"
   m_Icon: buff_strength

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: OpeningPower
   m_EditorClassIdentifier: 
   m_Id: 17
-  m_Name: 
+  m_BuffName: OpeningPower
   m_DisplayName: "\u5F00\u5E55\xB7\u529B\u91CF"
   m_Description: "\u8BE5\u5F62\u6001\u767B\u573A\u65F6\u83B7\u5F97\u529B\u91CF"
   m_Icon: buff_strength

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Damage
   m_EditorClassIdentifier: 
   m_Id: 36
-  m_Name: 
+  m_BuffName: Damage
   m_DisplayName: "\u635F\u4F24"
   m_Description: "\u56DE\u5408\u7ED3\u675F\u65F6\u6309\u624B\u724C\u4E2D\u72B6\u6001\u724C\u6570\u91CF\u5931\u53BB\u751F\u547D"
   m_Icon: buff_weak

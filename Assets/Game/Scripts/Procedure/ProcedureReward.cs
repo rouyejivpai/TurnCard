@@ -36,7 +36,7 @@ namespace TurnCard.Game.Procedure
                 "鼠标悬停卡牌可以查看背面，点击即拿走");
 
             List<CardDefinition> offer = PickThree();
-            screen.ShowCards(offer, 1.25f, offer.Count,
+            screen.ShowCards(offer, 1f, offer.Count,
                 card => Choose(procedureOwner, card.Id));
 
             screen.AddButton("跳过", () => Choose(procedureOwner, 0));

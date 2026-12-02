@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Frenzy
   m_EditorClassIdentifier: 
   m_Id: 20
-  m_Name: 
+  m_BuffName: Frenzy
   m_DisplayName: "\u75AF\u72C2"
   m_Description: "\u9020\u6210\u672A\u683C\u6321\u4F24\u5BB3\u540E\uFF1A\u5931\u53BB
     2 \u70B9\u751F\u547D\uFF0C\u83B7\u5F97 1 \u70B9\u529B\u91CF"

@@ -81,7 +81,7 @@ namespace TurnCard.Game.Procedure
             }
 
             screen.SetHeader("商店", hint, "点卡牌购买；也可以花钱删牌");
-            screen.ShowCards(cards, 1.1f, Mathf.Max(1, cards.Count), Buy);
+            screen.ShowCards(cards, 1f, Mathf.Max(1, cards.Count), Buy);
 
             screen.AddButton($"删掉一张牌（{RemovePrice} 金币）", ShowRemovePicker,
                 Run.Gold >= RemovePrice && Run.Deck.Count > 1);

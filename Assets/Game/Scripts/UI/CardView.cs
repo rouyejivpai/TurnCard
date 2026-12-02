@@ -23,8 +23,12 @@ namespace TurnCard.Game.UI
         IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler, ICardFlipView
     {
         // ---- 卡牌尺寸 ----
-        // 唯一事实来源是 CardView.prefab 根节点的 RectTransform 尺寸。
+        // 唯一事实来源是 CardView.prefab 根节点的 RectTransform 尺寸（当前 270×324 = 180×216 卡框 ×1.5）。
         // 代码不推导、不硬编码布局尺寸：想改卡牌多大，直接改预制体；想让卡面内部怎么摆，也在预制体里摆。
+        //
+        // 所有界面（手牌 / 牌堆 / 牌组 / 奖励 / 商店）创建卡牌时一律用预制体尺寸（Create 不传 scale），
+        // 不再有「手牌单独放大 1.5 倍」这类按场景缩放的规则。需要聚焦放大的地方（翻面预览）
+        // 才显式传 scale，那属于"放大镜"，不是卡牌的基础尺寸。
         //
         // 下面两个只是「只读派生值」，给手牌扇形、网格、牌堆、预览面板这些需要知道卡牌多大的系统用。
 
@@ -71,17 +75,18 @@ namespace TurnCard.Game.UI
         /// <summary>本实例实际占用的显示高度。</summary>
         public float RenderedHeight => CardHeight * m_BaseScale;
 
-        // 下面两个只给编辑器里的预制体生成器用（Code → Prefab 的首次搭建），运行时布局不读它们。
-        /// <summary>【仅编辑器】美术原生像素，用于生成预制体时的坐标基准。</summary>
-        public const float CardArtWidth = 160f;
+        // 卡框美术原生尺寸（card_frame 180×216）。显示尺寸 = 美术尺寸 × CardScale，
+        // 这个结果已经烘焙进 CardView.prefab 根节点，运行时不再乘一次。
+        /// <summary>【仅编辑器】卡框美术原生宽度，用于生成预制体时的坐标基准。</summary>
+        public const float CardArtWidth = 180f;
 
-        /// <summary>【仅编辑器】美术原生像素，用于生成预制体时的坐标基准。</summary>
-        public const float CardArtHeight = 196f;
+        /// <summary>【仅编辑器】卡框美术原生高度，用于生成预制体时的坐标基准。</summary>
+        public const float CardArtHeight = 216f;
 
-        /// <summary>【仅编辑器】生成预制体时的缩放基准。</summary>
+        /// <summary>【仅编辑器】美术像素 → 卡面内坐标的倍率（1.5 = 卡牌的最终显示倍率）。</summary>
         public const float CardScale = 1.5f;
 
-        /// <summary>【仅编辑器】把「美术像素」换算成「显示像素」。</summary>
+        /// <summary>【仅编辑器】把「美术像素」换算成卡面内坐标。</summary>
         public static float ArtPixels(float artPixels) => artPixels * CardScale;
         public const float LiftOffset = 46f;
         public const float InspectHoverSeconds = 0.8f;
@@ -133,8 +138,13 @@ namespace TurnCard.Game.UI
         private Canvas m_Canvas;
         private Vector2 m_HomePosition;
         private bool m_IsDragging;
+        private bool m_ChoiceSelected;
+        private bool m_IsPlayingOut;
         private float m_BaseScale = 1f;
         private Tween m_FlipTween;
+
+        /// <summary>当前翻面 tween 的完成回调。tween 被中途 Kill 时用它补发。</summary>
+        private Action m_FlipCompletion;
 
         private struct QueuedFlip
         {
@@ -191,11 +201,23 @@ namespace TurnCard.Game.UI
         public bool IsFlipping { get; private set; }
         public CardFaceSide ShownSide => m_ShownSide;
 
+        /// <summary>
+        /// 当前是否允许显示「翻面预览」。
+        /// 被选中、正在拖拽、正在飞出、正在翻面时都不允许；预览服务每帧也会用它兜底。
+        /// </summary>
+        public bool CanShowInspect =>
+            AllowInspect && Card != null && isActiveAndEnabled &&
+            !m_IsDragging && !m_ChoiceSelected && !IsFlipping && !m_IsPlayingOut;
+
         public event Action<CardView> Clicked;
         public event Action<CardView, PointerEventData> DragMoved;
         public event Action<CardView, PointerEventData> DragFinished;
 
-        /// <summary>创建一张手牌（或牌堆陈列）的视图。</summary>
+        /// <summary>
+        /// 创建一张手牌（或牌堆陈列）的视图。
+        /// scale 默认 1：直接采用预制体里定的卡牌尺寸。只有翻面预览这类"放大镜"才传别的倍率，
+        /// 常规界面（手牌 / 牌堆 / 牌组 / 奖励 / 商店）不要再各传各的缩放。
+        /// </summary>
         public static CardView Create(Transform parent, CardInstance card, float scale = 1f)
         {
             CardView view = InstantiateOrBuild(parent, scale);
@@ -276,7 +298,7 @@ namespace TurnCard.Game.UI
         }
 
         /// <summary>
-        /// 把卡面根统一成「0×0 + 居中锚点 + 不缩放」。
+        /// 把卡面根统一成「0×0 + 居中锚点」。
         ///
         /// CardFace.prefab 里的子节点是按**相对卡牌中心**摆的：锚点虽然各不相同
         /// （Background 用 (0,0)、Cost 用 (0,1)、Name 用 (0.5,1)…），但在 0×0 的父级下
@@ -286,6 +308,10 @@ namespace TurnCard.Game.UI
         /// 而 CardView.prefab 里这两个面是 stretch (0,0)-(1,1)，运行时被撑成
         /// CardWidth×CardHeight —— 父级一旦有真实尺寸，那些各不相同的锚点就各飞各的，
         /// 于是整张卡面偏移。这里把根拉回 0×0，让运行时和编辑时表现一致。
+        ///
+        /// **不要重置 localScale**：卡面的 1.5 倍放大就存在预制体里（CardFace 根节点的
+        /// localScale）。在这里改成 1 会把预制体里定的尺寸又抹掉，正是「手牌另外放大、
+        /// 其它地方变小」的根源。
         /// </summary>
         private static void NormalizeFaceRoot(FaceWidgets face, bool isBack)
         {
@@ -300,7 +326,6 @@ namespace TurnCard.Game.UI
             root.pivot = new Vector2(0.5f, 0.5f);
             root.anchoredPosition = Vector2.zero;
             root.sizeDelta = Vector2.zero;
-            root.localScale = Vector3.one;
             root.localEulerAngles = isBack ? new Vector3(0f, 180f, 0f) : Vector3.zero;
         }
 
@@ -555,6 +580,9 @@ namespace TurnCard.Game.UI
                 return;
             }
 
+            // 视图换牌 / 重新绑定后，旧预览的内容就不再对应当前这张牌
+            DismissInspect();
+
             Card = card;
             CardFace front = card.Definition.Front;
             CardFace back = card.Definition.Back;
@@ -563,9 +591,9 @@ namespace TurnCard.Game.UI
             m_BackRaw = back.Description;
 
             FillFace(m_FrontFace, front.DisplayName, front.Description, front.Cost, front.Type,
-                BackgroundFor(front.Type), front);
+                BackgroundFor(front.Type), front, card.Definition.Quality);
             FillFace(m_BackFace, back.DisplayName, back.Description, back.Cost, back.Type,
-                BackgroundFor(back.Type), back);
+                BackgroundFor(back.Type), back, card.Definition.Quality);
 
             ApplySide(card.Side, false, 0f, null, null);
         }
@@ -575,18 +603,22 @@ namespace TurnCard.Game.UI
         /// 传入 <paramref name="data"/> 时会解析标记（[[关键词]] / *风味* / {数值}）。
         /// </summary>
         public void ShowFace(string displayName, string description, int cost, CardType? type,
-            Color background, CardFace? data = null)
+            Color background, CardFace? data = null, CardQuality? quality = null)
         {
+            // 内容换了一面，旧预览已经过期（预览面板自己的视图没有 m_Inspect，调用是空操作）
+            DismissInspect();
+
             m_FrontRaw = description ?? string.Empty;
-            FillFace(m_FrontFace, displayName, description, cost, type, background, data);
+            FillFace(m_FrontFace, displayName, description, cost, type, background, data, quality);
             ApplySide(CardFaceSide.Front, false, 0f, null, null);
         }
 
         /// <summary>直接按某一面的数据渲染（会解析标记与占位符）。</summary>
-        public void ShowFace(CardFace face, Color background, CardType? typeOverride = null)
+        public void ShowFace(CardFace face, Color background, CardType? typeOverride = null,
+            CardQuality? quality = null)
         {
             ShowFace(face.DisplayName, face.Description, face.Cost,
-                typeOverride ?? face.Type, background, face);
+                typeOverride ?? face.Type, background, face, quality);
         }
 
         /// <summary>同时填充正反两面（敌人卡这种两面都有独立内容的用这个）。</summary>
@@ -687,7 +719,8 @@ namespace TurnCard.Game.UI
         }
 
         private void FillFace(FaceWidgets face, string displayName, string description,
-            int cost, CardType? type, Color background, CardFace? data)
+            int cost, CardType? type, Color background, CardFace? data,
+            CardQuality? quality = null)
         {
             if (face == null)
             {
@@ -729,6 +762,7 @@ namespace TurnCard.Game.UI
             }
 
             ApplyGem(face, type);
+            ApplyFrame(face, quality);
         }
 
         /// <summary>
@@ -774,6 +808,30 @@ namespace TurnCard.Game.UI
 
             face.Gem.gameObject.SetActive(true);
             face.Gem.sprite = gem;
+        }
+
+        /// <summary>
+        /// 按卡牌品质换卡框图（普通木 / 精良铁 / 稀有金）。
+        /// 对应关系全在 Resources/Config/CardFrameSet.asset 里配，代码不认颜色、不认文件名。
+        ///
+        /// 只有整图模式能换：部件模式的外框是九宫格切片，换整图会把布局打乱。
+        /// 配置缺图（或资产不存在）时保留预制体原有的框，不会变空白。
+        /// 品质传 null（敌人卡、只看一面的预览）按普通处理，避免视图复用后残留上一个品质的框。
+        /// </summary>
+        private static void ApplyFrame(FaceWidgets face, CardQuality? quality)
+        {
+            if (face == null || face.Background == null || face.TintBackground)
+            {
+                return;
+            }
+
+            Sprite frame = CardFrameSet.Current.Get(quality ?? CardQuality.Common);
+            if (frame == null)
+            {
+                return;
+            }
+
+            face.Background.sprite = frame;
         }
 
         /// <summary>
@@ -863,7 +921,30 @@ namespace TurnCard.Game.UI
             // 面变了，之前那面的关键词提示就不再成立
             HideKeywordTips();
 
-            m_FlipTween?.Kill();
+            // 不带动画的「设定面」只负责数据，不负责姿态。
+            // 正在播翻面时直接返回：pose 归进行中的 tween 所有，
+            // 任何刷新（布局补位、SetHeader、ShowFace…）都无权打断它。
+            // 之前这里无条件 Kill，导致回调丢失、m_FlipAnimating 泄漏、流程卡死。
+            if (!animate && m_FlipTween != null && m_FlipTween.IsActive())
+            {
+                return;
+            }
+
+            // 真正要打断一个进行中的翻面（animate 路径）时，先把它的完成回调补发掉。
+            if (m_FlipTween != null)
+            {
+                bool wasActive = m_FlipTween.IsActive();
+                m_FlipTween.Kill();
+                m_FlipTween = null;
+
+                if (wasActive)
+                {
+                    Action pending = m_FlipCompletion;
+                    m_FlipCompletion = null;
+                    IsFlipping = false;
+                    pending?.Invoke();
+                }
+            }
 
             if (!animate || duration <= 0f)
             {
@@ -917,8 +998,14 @@ namespace TurnCard.Game.UI
                     m_Rect.localScale = new Vector3(scaleBase, scaleBase, 1f);
                     SetFrontVisible(side == CardFaceSide.Front);
                     IsFlipping = false;
+                    m_FlipTween = null;
+                    Action done = m_FlipCompletion;
+                    m_FlipCompletion = null;
                     onCompleted?.Invoke();
+                    done?.Invoke();
                 });
+
+            m_FlipCompletion = onCompleted;
         }
 
         private static float NormalizeAngle(float angle)
@@ -1008,6 +1095,12 @@ namespace TurnCard.Game.UI
         /// </summary>
         public void SetChoiceSelected(bool selected)
         {
+            m_ChoiceSelected = selected;
+            if (selected)
+            {
+                DismissInspect();
+            }
+
             m_Rect.DOKill();
             m_Rect.DOScale(m_BaseScale * (selected ? 1.18f : 1f), 0.12f).SetEase(Ease.OutQuad);
 
@@ -1094,28 +1187,51 @@ namespace TurnCard.Game.UI
 
         /// <summary>打出后飞出：朝目标位置缩小并淡出，结束后销毁自身。</summary>
         public void PlayOut(Vector2 targetPosition, Action onCompleted = null,
-            float duration = 0.25f)
+            float duration = 0.25f, float arcHeight = 110f)
         {
+            m_IsPlayingOut = true;
+            CancelHover();
+            HideKeywordTips();
+            DismissInspect();
+
             CanvasGroup group = EnsureCanvasGroup();
 
             // 先把这张牌身上所有 tween 杀掉，否则对象销毁后 tween 还会继续访问
             m_Rect.DOKill();
             group.DOKill();
 
-            // 走一条抛物线（二次贝塞尔），比直线平移更像「跳进牌堆」
+            // 两段式：先原地向上「弹一下」表示这张牌被触发了，
+            // 再沿二次贝塞尔弧线飞向牌堆。弹起单独一段，飞行才看得清起点。
             Vector2 start = m_Rect.anchoredPosition;
+            float popHeight = 26f;
+            float popTime = duration * 0.22f;
+            float flyTime = duration - popTime;
+
             Vector2 control = new Vector2(
                 Mathf.Lerp(start.x, targetPosition.x, 0.5f),
-                Mathf.Max(start.y, targetPosition.y) + 110f);
+                Mathf.Max(start.y, targetPosition.y) + Mathf.Max(10f, arcHeight));
 
-            DOTween.To(() => 0f, t =>
+            Sequence seq = DOTween.Sequence();
+
+            // ① 向上弹一下（顺便轻微放大，像被顶起来）
+            seq.Append(DOTween.To(() => 0f, t =>
+            {
+                m_Rect.anchoredPosition = start + new Vector2(0f, popHeight * t);
+            }, 1f, popTime).SetEase(Ease.OutQuad));
+
+            // ② 从弹起后的位置划弧飞入牌堆
+            Vector2 launched = start + new Vector2(0f, popHeight);
+            seq.Append(DOTween.To(() => 0f, t =>
             {
                 float u = 1f - t;
-                m_Rect.anchoredPosition = u * u * start + 2f * u * t * control + t * t * targetPosition;
-            }, 1f, duration).SetEase(Ease.InQuad);
+                m_Rect.anchoredPosition = u * u * launched + 2f * u * t * control + t * t * targetPosition;
+            }, 1f, flyTime).SetEase(Ease.InQuad));
 
-            m_Rect.DOScale(0.25f, duration).SetEase(Ease.InCubic);
-            group.DOFade(0f, duration).SetEase(Ease.InQuad)
+            // 缩小与淡出只发生在后半程，前半程保持原样
+            float shrinkDelay = duration * 0.55f;
+            float shrinkTime = duration - shrinkDelay;
+            m_Rect.DOScale(0.25f, shrinkTime).SetDelay(shrinkDelay).SetEase(Ease.InCubic);
+            group.DOFade(0f, shrinkTime).SetDelay(shrinkDelay).SetEase(Ease.InQuad)
                 .OnComplete(() =>
                 {
                     onCompleted?.Invoke();
@@ -1153,6 +1269,10 @@ namespace TurnCard.Game.UI
         public void PlayFlipTo(CardFaceSide side, float duration, AudioSource audio = null,
             Action onCompleted = null)
         {
+            // 翻面后预览内容就过期了，动画开始前先收掉
+            DismissInspect();
+            HideKeywordTips();
+
             m_FlipQueue.Enqueue(new QueuedFlip { Side = side, Duration = duration, Done = onCompleted });
 
             if (!IsFlipping)
@@ -1201,12 +1321,18 @@ namespace TurnCard.Game.UI
                 return;
             }
 
+            // 点牌就是一次状态切换：先收掉悬停计时、关键词提示和这张牌的预览。
+            // 右键下面会重新 Show 一份 sticky 的，左键则直接进入选中/出牌流程。
+            CancelHover();
+            HideKeywordTips();
+            DismissInspect();
+
             if (eventData.button == PointerEventData.InputButton.Right)
             {
                 EnsureInspect();
                 if (m_Inspect != null)
                 {
-                    m_Inspect.Show(Card, (RectTransform)transform, true);
+                    m_Inspect.Show(this, Card, (RectTransform)transform, true);
                 }
                 return;
             }
@@ -1262,7 +1388,7 @@ namespace TurnCard.Game.UI
 
             if (m_Inspect != null)
             {
-                m_Inspect.HideIfTransient();
+                m_Inspect.HideIfTransient(this);
             }
         }
 
@@ -1270,12 +1396,12 @@ namespace TurnCard.Game.UI
         {
             yield return new WaitForSeconds(InspectHoverSeconds);
             m_HoverRoutine = null;
-            if (!m_IsDragging && Card != null)
+            if (CanShowInspect)
             {
                 EnsureInspect();
                 if (m_Inspect != null)
                 {
-                    m_Inspect.Show(Card, (RectTransform)transform, false);
+                    m_Inspect.Show(this, Card, (RectTransform)transform, false);
                 }
             }
         }
@@ -1294,6 +1420,15 @@ namespace TurnCard.Game.UI
             if (m_Canvas != null && m_Inspect == null)
             {
                 m_Inspect = CardInspectService.Ensure(m_Canvas.transform);
+            }
+        }
+
+        /// <summary>收起这张牌弹出的预览；别的牌的预览不会受影响。</summary>
+        private void DismissInspect()
+        {
+            if (m_Inspect != null)
+            {
+                m_Inspect.Dismiss(this);
             }
         }
 
@@ -1520,8 +1655,7 @@ namespace TurnCard.Game.UI
             }
 
             HideKeywordTips();
-
-            HideKeywordTips();
+            DismissInspect();
         }
 
         public void OnBeginDrag(PointerEventData eventData)
@@ -1533,6 +1667,8 @@ namespace TurnCard.Game.UI
 
             m_IsDragging = true;
             CancelHover();
+            HideKeywordTips();
+            DismissInspect();
             SetLifted(true);
             m_Rect.SetAsLastSibling();
         }

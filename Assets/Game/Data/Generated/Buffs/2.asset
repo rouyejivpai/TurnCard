@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Strength
   m_EditorClassIdentifier: 
   m_Id: 2
-  m_Name: 
+  m_BuffName: Strength
   m_DisplayName: "\u529B\u91CF"
   m_Description: "\u653B\u51FB\u529B +1"
   m_Icon: buff_strength

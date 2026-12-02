@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DG.Tweening;
 using TMPro;
 using TurnCard.Game.Battle;
 using TurnCard.Game.Data;
@@ -10,17 +11,18 @@ using UnityEngine.UI;
 namespace TurnCard.Game.UI
 {
     /// <summary>
-    /// 卡牌列表界面：全屏半透明遮罩 + 中央面板 + 滚动网格。
-    /// 牌堆、弃牌堆、牌组、删牌都复用它。
+    /// 卡牌列表界面：全屏展示。牌堆、弃牌堆、牌组、删牌都复用它。
     ///
     /// 结构与坐标来自预制体 <c>Resources/UI/Flow/CardListViewScreenWindow</c>（UIBind 绑定）：
     /// <code>
-    /// btnOverlay（遮罩，点击关闭） → goPanel（吃点击）
-    ///                                  ├─ txtTitle / txtSubtitle / btnClose
-    ///                                  └─ scrollList（RectMask2D + ScrollRect）
-    ///                                       └─ goContent（按行摆放卡牌）
+    /// btnOverlay（整屏遮罩，点击关闭）
+    /// goPanel（整屏容器，吃点击）
+    ///   ├─ txtTitle / txtSubtitle / btnClose
+    ///   └─ scrollList（RectMask2D + ScrollRect，铺满标题以下区域）
+    ///        └─ goContent（按行摆放卡牌）
     /// </code>
-    /// 卡牌用真实 <see cref="CardView"/>，所以悬停看背面、关键词提示直接可用；
+    /// 卡牌用真实 <see cref="CardView"/>，尺寸直接取预制体（不再按面板宽度缩放）；
+    /// 每行几列由可视区宽度现算，所以窗口是全屏时牌阵也铺满全屏。
     /// 点卡是否回调由 <c>onPick</c> 决定。
     /// </summary>
     public partial class CardListViewScreen : UIBindWindow
@@ -28,9 +30,11 @@ namespace TurnCard.Game.UI
         /// <summary>预制体路径（Resources 下，无扩展名）。</summary>
         public const string ResourcePath = "UI/Flow/CardListViewScreenWindow";
 
-        public const int Columns = 5;
-        public const float CardWidth = 250f;
+        /// <summary>卡牌之间的间隙（横竖一致）。</summary>
         public const float CellGap = 22f;
+
+        /// <summary>打开时从全透明淡入的时长（秒）。</summary>
+        public const float FadeInSeconds = 0.35f;
 
         private readonly List<CardView> m_Cards = new List<CardView>();
 
@@ -54,6 +58,27 @@ namespace TurnCard.Game.UI
                 btnClose.onClick.RemoveAllListeners();
                 btnClose.onClick.AddListener(Close);
             }
+
+            PlayFadeIn();
+        }
+
+        /// <summary>
+        /// 打开时从全透明淡到不透明：既包括黑色遮罩，也包括卡牌与标题，
+        /// 所以视觉上是「画面由亮（能看见底下）」逐渐压暗、卡牌浮现。
+        /// </summary>
+        private void PlayFadeIn()
+        {
+            CanvasGroup group = GetComponent<CanvasGroup>();
+            if (group == null)
+            {
+                group = gameObject.AddComponent<CanvasGroup>();
+            }
+
+            group.DOKill();
+            group.alpha = 0f;
+            group.DOFade(1f, FadeInSeconds)
+                .SetEase(Ease.OutQuad)
+                .SetUpdate(true);
         }
 
         /// <summary>设置标题与副标题。</summary>
@@ -63,9 +88,6 @@ namespace TurnCard.Game.UI
             if (txtSubtitle != null) txtSubtitle.text = subtitle ?? string.Empty;
         }
 
-        /// <summary>
-        /// 填入卡牌。onPick 为 null 表示只查看；不为 null 时点击任意一张都会回调。
-        /// </summary>
         /// <summary>
         /// 用真实卡牌实例展示（选牌流程用）：点击回调直接给回同一个 CardInstance，
         /// 这样翻面状态、临时保留标记都不会丢。
@@ -105,16 +127,17 @@ namespace TurnCard.Game.UI
         private void BuildCards(IList<CardInstance> cards, Action<CardInstance> onPick)
         {
             ClearCards();
-            if (cards == null || goContent == null)
+            if (cards == null || cards.Count == 0 || goContent == null)
             {
                 return;
             }
 
-            float scale = CardWidth / CardView.CardWidth;
-            float cardWidth = CardView.CardWidth * scale;
-            float cardHeight = CardView.CardHeight * scale;
+            // 卡牌尺寸只认预制体：牌堆里和手牌里是同一个大小
+            float cardWidth = CardView.CardWidth;
+            float cardHeight = CardView.CardHeight;
 
-            int rows = Mathf.Max(1, Mathf.CeilToInt(cards.Count / (float)Columns));
+            int columns = ColumnsFor(cardWidth, cards.Count);
+            int rows = Mathf.CeilToInt(cards.Count / (float)columns);
             float contentHeight = rows * cardHeight + (rows - 1) * CellGap + CellGap * 2f;
 
             // 内容宽度跟随可视区，高度按行数撑开，ScrollRect 才能正确滚动
@@ -122,9 +145,9 @@ namespace TurnCard.Game.UI
 
             for (int i = 0; i < cards.Count; i++)
             {
-                int row = i / Columns;
-                int column = i % Columns;
-                int inRow = Mathf.Min(Columns, cards.Count - row * Columns);
+                int row = i / columns;
+                int column = i % columns;
+                int inRow = Mathf.Min(columns, cards.Count - row * columns);
 
                 float rowWidth = inRow * cardWidth + (inRow - 1) * CellGap;
                 float left = -rowWidth * 0.5f + cardWidth * 0.5f;
@@ -135,7 +158,7 @@ namespace TurnCard.Game.UI
                     continue;
                 }
 
-                CardView view = CardView.Create(goContent, instance, scale);
+                CardView view = CardView.Create(goContent, instance);
 
                 // 卡牌自己会处理拖拽（战斗里拖出牌），会吃掉列表的拖拽事件；
                 // 挂一个转发器，让「按住列表拖」也能滚动。
@@ -172,6 +195,30 @@ namespace TurnCard.Game.UI
             {
                 scrollList.verticalNormalizedPosition = 1f;
             }
+        }
+
+        /// <summary>
+        /// 按可视区宽度算每行能放几张。全屏时是 6 列（1920 宽、270 宽的卡），
+        /// 窄屏会自动减少列数，不再写死 5 列。
+        /// </summary>
+        private int ColumnsFor(float cardWidth, int cardCount)
+        {
+            float viewportWidth = 0f;
+            if (scrollList != null && scrollList.viewport != null)
+            {
+                // 窗口刚创建时布局还没跑完，强制刷一次才能拿到本帧的真实宽度
+                Canvas.ForceUpdateCanvases();
+                viewportWidth = scrollList.viewport.rect.width;
+            }
+
+            if (viewportWidth < cardWidth)
+            {
+                // 兜底：按窗口宽度估算（左右各 56 的边距，见预制体）
+                viewportWidth = Mathf.Max(cardWidth, ((RectTransform)transform).rect.width - 112f);
+            }
+
+            int columns = Mathf.FloorToInt((viewportWidth + CellGap) / (cardWidth + CellGap));
+            return Mathf.Clamp(columns, 1, Mathf.Max(1, cardCount));
         }
 
         private void ClearCards()

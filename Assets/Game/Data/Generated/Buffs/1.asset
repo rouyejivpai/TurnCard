@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Vulnerable
   m_EditorClassIdentifier: 
   m_Id: 1
-  m_Name: 
+  m_BuffName: Vulnerable
   m_DisplayName: "\u6613\u4F24"
   m_Description: "\u53D7\u5230\u7684\u4F24\u5BB3 +3"
   m_Icon: buff_vulnerable

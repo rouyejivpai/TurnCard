@@ -29,10 +29,11 @@ MonoBehaviour:
   m_Twin: 0
   m_PairId: 0
   m_Note: "\u5360\u4F4D\uFF1A\u6570\u503C/\u7279\u6027/\u610F\u56FE\u5F85\u8865\uFF08\u539F\u8868\u4E3A
-    \u2014\uFF09"
-  m_Disabled: 1
+    \u2014\uFF09 \uFF5C \u65B0\u7248\uFF1A\u9762\u5177\u6355\u8BF1\u8005 1/\u672C\u4F53
+    52\uFF08\u65B0\u7248\u8BBE\u5B9A\uFF09\uFF1B\u7279\u6B8A\u610F\u56FE\u5F85\u5B9E\u73B0"
+  m_Disabled: 0
   m_BackName: "\u672C\u4F53"
-  m_BackHp: 1
+  m_BackHp: 52
   m_BackAttack: 0
   m_BackDescription: "\u5267\u56E2\u4E4B\u8138"
   m_BackArt: {fileID: 21300000, guid: bab9f6eafeb58ff49a26ddd2e4e8bf86, type: 3}

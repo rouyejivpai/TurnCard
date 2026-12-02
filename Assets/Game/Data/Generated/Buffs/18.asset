@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: OpeningThorns
   m_EditorClassIdentifier: 
   m_Id: 18
-  m_Name: 
+  m_BuffName: OpeningThorns
   m_DisplayName: "\u5F00\u5E55\xB7\u8346\u68D8"
   m_Description: "\u8BE5\u5F62\u6001\u767B\u573A\u65F6\u83B7\u5F97\u8346\u68D8"
   m_Icon: buff_thorns
