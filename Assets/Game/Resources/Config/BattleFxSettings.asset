@@ -17,3 +17,6 @@ MonoBehaviour:
   m_HitInterval: 0.3
   m_ImpactHold: 0.08
   m_FlipDuration: 0.35
+  m_StepGap: 0.15
+  m_DiscardDuration: 0.55
+  m_DiscardArc: 240

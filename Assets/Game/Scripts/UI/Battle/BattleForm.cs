@@ -997,12 +997,9 @@ namespace Window.BattleForm
             // 触发式能力生效：让手牌里的能力牌弹一下
             state.PowerTriggered += () => PlayPowerTriggerPulse();
 
-            // 弃牌：不再整手重建，而是把被弃的那张飞向弃牌堆再销毁，
-            // 否则视图会在动画开始前就被重建掉，看起来像「瞬间消失」。
-            // 丢弃动画不在这里播：它会绕过演出队列，和伤害/翻面同时发生。
-            // 手牌视觉统一由 CardLeftHand 事件驱动（见 RemoveHandView），
-            // 由演出队列控制节奏。
-            state.CardDiscarded += _ => MarkPreviewDirty();
+            // 弃牌：由 CardDiscarded 驱动「上弹 + 弧线飞入弃牌堆」的动画，
+            // 播完自己销毁；手牌列表由 HandRemoveAt 的事件同步。
+            state.CardDiscarded += PlayDiscardAnimation;
             state.CardExhausted += _ => m_HandDirty = true;
             state.CardDiscarded += _ => MarkPreviewDirty();
             state.TurnStarted += _ =>
@@ -1132,21 +1129,10 @@ namespace Window.BattleForm
 
         private void LateUpdate()
         {
-            // ① 演出进行中（m_Busy）由 PlayCardRoutine 独占事件消费，
-            //    LateUpdate 不许抢——否则抽牌/弃牌动画会插到翻面、弹道中间去。
-            if (m_Busy)
-            {
-                return;
-            }
-
+            // ① 事件流优先：状态层把手牌的增删都变成了事件，视图按序消费。
+            //    这是正常的同步路径，不需要任何「对账」。
             if (m_State != null && m_State.Events.Count > 0)
             {
-                // 演出队列还在跑：由队列决定节奏，这里不抢
-                if (!m_Sequencer.IsIdle)
-                {
-                    return;
-                }
-
                 ConsumeHandEvents();
                 m_HandDirty = false;
                 return;
@@ -1386,15 +1372,7 @@ namespace Window.BattleForm
 
                     Unsubscribe(view);
                     m_HandViews.RemoveAt(i);
-
-                    // 不直接 Destroy：播「上弹 + 弧线飞入弃牌堆」，
-                    // 播完由 PlayOut 自己销毁。这样丢弃动画和其他演出
-                    // 一样有明确的时长，能被演出队列等待。
-                    RememberCardPosition(card);
-                    m_DiscardAnimating++;
-                    view.PlayOut(HandLocalOfDiscardPile(), () =>
-                        m_DiscardAnimating = Mathf.Max(0, m_DiscardAnimating - 1),
-                        0.55f, 240f);
+                    Destroy(view.gameObject);
                     return true;
                 }
             }
@@ -1666,7 +1644,7 @@ namespace Window.BattleForm
                 : new Vector2(820f, -130f);
 
             // 0.55s + 240 的弧高：够慢能看清「抛出去 → 划一道弧 → 落进弃牌堆」
-            view.PlayOut(target, null, 0.55f, 240f);
+            view.PlayOut(target, null, BattleFxSettings.Current.DiscardDuration, BattleFxSettings.Current.DiscardArc);
         }
 
         /// <summary>
@@ -1722,7 +1700,7 @@ namespace Window.BattleForm
             foreach (CardView view in scatter)
             {
                 view.Interactable = false;
-                view.PlayOut(discardLocal, null, 0.55f, 240f);
+                view.PlayOut(discardLocal, null, BattleFxSettings.Current.DiscardDuration, BattleFxSettings.Current.DiscardArc);
             }
         }
 
@@ -2065,6 +2043,66 @@ namespace Window.BattleForm
         /// 出牌和「选择确认」都走这里，保证规则一致。
         /// </summary>
         /// <summary>
+        /// 逐个翻面：翻一张 → 播动画 → 动画播完 → 结算这一张的派生（火炮）→ 播派生弹道
+        /// → 再翻下一张。顺序和逻辑层的「翻面 → 派生」一一对应。
+        /// </summary>
+        private IEnumerator PlayFlipsAndDerived(EnemyInstance target)
+        {
+            BattleFxSettings fx = BattleFxSettings.Current;
+            int guard = 0;
+
+            // 卡牌自身效果和第一次翻面之间也留间隔，否则效果刚播完就直接翻
+            yield return new WaitForSeconds(fx.StepGap);
+
+            while (guard++ < 32)
+            {
+                BattleState.FlipStep? step = m_State.CommitNextFlip();
+                if (step == null)
+                {
+                    break;
+                }
+
+                CardView view = FindView(step.Value.Card);
+                if (view != null)
+                {
+                    m_FlipAnimating++;
+                    bool done = false;
+                    view.PlayFlipTo(step.Value.To, fx.FlipDuration, null, () =>
+                    {
+                        done = true;
+                        m_FlipAnimating = Mathf.Max(0, m_FlipAnimating - 1);
+                    });
+
+                    float waited = 0f;
+                    while (!done)
+                    {
+                        waited += Time.unscaledDeltaTime;
+                        if (waited > 6f)
+                        {
+                            Debug.LogWarning("[翻面] 动画超时，继续下一步");
+                            m_FlipAnimating = Mathf.Max(0, m_FlipAnimating - 1);
+                            break;
+                        }
+
+                        yield return null;
+                    }
+
+                    TurnCard.Game.Audio.Sfx.Flip(step.Value.To == CardFaceSide.Back);
+                }
+
+                // 翻面动画 → 它的派生效果之间也留一段间隔
+                yield return new WaitForSeconds(fx.StepGap);
+
+                // 翻面动画播完之后，才结算这次翻面的派生效果（自动火炮）
+                m_State.ResolveFlipDerived(step.Value.Card);
+                yield return PlayDamageQueue(target, HitOrigin.Instant);
+
+                // 派生演出 → 下一张翻面之间同样留间隔（可在 BattleFxSettings 里调）
+                yield return new WaitForSeconds(fx.StepGap);
+            }
+        }
+
+        /// <summary>
         /// 提交翻面请求并把动画分发给各自的 CardView（同一张牌内部串行，不同牌并行）。
         /// 这里不等待动画结束，调用方用 <see cref="WaitForFlipAnimations"/> 等。
         /// </summary>
@@ -2366,11 +2404,9 @@ namespace Window.BattleForm
                         break;
                     }
 
-                    // 演出按序入队：先「出牌自身」的伤害，再翻面，最后瞬发。
-                    // 顺序由队列保证，协程不再直接 yield 动画。
-                    m_Sequencer.Enqueue(PlayDamageQueue(target, HitOrigin.Play));
-                    CommitAndDispatchFlips();
-                    yield return m_Sequencer.Run();
+                    // 先播「出牌自身」的伤害，再逐个翻面 → 派生 → 派生弹道
+                    yield return PlayDamageQueue(target, HitOrigin.Play);
+                    yield return PlayFlipsAndDerived(target);
 
                     // 伤害触发的翻面：先派发动画，再回来看有没有因此产生新的伤害/瞬发。
                     if (m_State.IsResolvingFlips)
@@ -2413,12 +2449,11 @@ namespace Window.BattleForm
                     yield return PlayExileSteps(target);
                 }
 
-                // 演出收尾：翻面与派生伤害都播完了，这时才把手牌事件（自弃弃牌）
-                // 落到视图上。走演出队列，保证「翻面 → 弃牌」严格串行。
-                if (m_State.Events.Count > 0)
+                // 翻面链路已经全部播完：现在才结算「翻面之后」的东西（自弃的弃牌）。
+                // 它必须排在翻面派生效果之后 —— 自动火炮那类监听要先看到这张牌翻面。
+                if (view != null && view.Card != null)
                 {
-                    m_Sequencer.Enqueue(PlayHandEventStep());
-                    yield return m_Sequencer.Run();
+                    m_State.ResolvePostFlip(view.Card);
                 }
             }
             finally

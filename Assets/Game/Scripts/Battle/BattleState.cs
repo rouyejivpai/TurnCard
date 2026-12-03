@@ -404,20 +404,13 @@ namespace TurnCard.Game.Battle
         public readonly struct PendingFlip
         {
             public PendingFlip(CardInstance card, FlipSource source, EnemyInstance target,
-                CardFaceSide? targetSide = null, bool alreadyApplied = false)
+                CardFaceSide? targetSide = null)
             {
                 Card = card;
                 Source = source;
                 Target = target;
                 TargetSide = targetSide;
-                AlreadyApplied = alreadyApplied;
             }
-
-            /// <summary>
-            /// 逻辑层已经改过这张牌的面了，表现层只需要补播动画，不要再改一次。
-            /// 「出牌即翻面」走的就是这条：状态先翻，视图后播。
-            /// </summary>
-            public bool AlreadyApplied { get; }
 
             /// <summary>指定的目标面（null = 直接翻到另一面）。</summary>
             public CardFaceSide? TargetSide { get; }
@@ -472,44 +465,7 @@ namespace TurnCard.Game.Battle
                 return;
             }
 
-            // 先发事件再翻：卡牌翻转会触发派生翻面（如「使用防御牌后翻面」），
-            // 那些派生事件要排在本条之后，顺序才是「本体 → 派生」。
-            CardFaceSide to = card.Side == CardFaceSide.Front
-                ? CardFaceSide.Back
-                : CardFaceSide.Front;
-            Emit(PresentKind.CardFlipped, card, 1, to);
-
-            m_FlipSource = source;
-            m_PlayTarget = target;
-            try
-            {
-                card.Flip();
-            }
-            finally
-            {
-                m_PlayTarget = null;
-                m_FlipSource = FlipSource.Effect;
-            }
-
-            // 翻面派生的效果（自动火炮等）在翻面之后结算
-            TriggerAdjacentFlipDamage(card);
-        }
-
-        /// <summary>
-        /// 逻辑层已经把面翻好了，这里只登记一条「纯表现」的翻面请求，
-        /// 让视图补播 from → to 的动画。提交时不会再改牌的面。
-        /// </summary>
-        public void RequestVisualFlip(CardInstance card, CardFaceSide from, FlipSource source,
-            EnemyInstance target = null)
-        {
-            if (card == null || IsBattleOver)
-            {
-                return;
-            }
-
-            // TargetSide 传 null：面已经翻好了，提交时不需要「翻到哪一面」，
-            // 视图只要按当前 side 播动画即可。
-            m_PendingFlips.Add(new PendingFlip(card, source, target, null, true));
+            m_PendingFlips.Add(new PendingFlip(card, source, target));
         }
 
         /// <summary>
@@ -530,21 +486,7 @@ namespace TurnCard.Game.Battle
             }
 
             // 同样走事件流：先发事件，再翻，再结算翻面派生。
-            Emit(PresentKind.CardFlipped, card, 1, side);
-
-            m_FlipSource = source;
-            m_PlayTarget = target;
-            try
-            {
-                card.SetSide(side);
-            }
-            finally
-            {
-                m_PlayTarget = null;
-                m_FlipSource = FlipSource.Effect;
-            }
-
-            TriggerAdjacentFlipDamage(card);
+            m_PendingFlips.Add(new PendingFlip(card, source, target, side));
         }
 
         /// <summary>
@@ -690,25 +632,6 @@ namespace TurnCard.Game.Battle
             m_FlipSource = flip.Source;
             m_PlayTarget = flip.Target;
             m_LastInstantFlip = null;
-
-            // 逻辑层已经翻好了：只回报给表现层播动画，不再改面。
-            if (flip.AlreadyApplied)
-            {
-                try
-                {
-                    TriggerAdjacentFlipDamage(flip.Card);
-                }
-                finally
-                {
-                    m_PlayTarget = null;
-                    m_FlipSource = FlipSource.Effect;
-                }
-
-                CardFaceSide now = flip.Card.Side;
-                CardFaceSide was = now == CardFaceSide.Back ? CardFaceSide.Front : CardFaceSide.Back;
-                return new FlipStep(flip.Card, was, now);
-            }
-
             try
             {
                 if (flip.TargetSide.HasValue)
@@ -726,11 +649,24 @@ namespace TurnCard.Game.Battle
                 m_FlipSource = FlipSource.Effect;
             }
 
-            // 相邻的「自动火炮」：相邻卡牌翻面后，随机对一个敌人造成伤害。
-            // 放在 finally 之后：这时 m_PlayTarget 已清空，伤害来源改用火炮自己。
-            TriggerAdjacentFlipDamage(flip.Card);
-
+            // 相邻「自动火炮」的伤害不在这里触发：
+            // 它是这次翻面的派生效果，必须等翻面动画播完再结算，
+            // 由表现层在动画结束后调用 ResolveFlipDerived。
             return new FlipStep(flip.Card, from, flip.Card.Side);
+        }
+
+        /// <summary>
+        /// 一次翻面的「派生结算」：翻面动画播完后由表现层调用。
+        /// 目前只有相邻的自动火炮——它要排在翻面动画之后。
+        /// </summary>
+        public void ResolveFlipDerived(CardInstance flipped)
+        {
+            if (flipped == null || IsBattleOver || !IsInHand(flipped))
+            {
+                return;
+            }
+
+            TriggerAdjacentFlipDamage(flipped);
         }
 
         /// <summary>
@@ -3626,12 +3562,18 @@ namespace TurnCard.Game.Battle
 
             // 弹道从火炮自己出发，而不是从刚翻面的那张牌出发
             CardInstance previous = EnterCardContext(cannon);
+            bool previousInstant = m_InstantPhase;
+
+            // 火炮是被「翻面」触发的，属于翻面的派生效果：
+            // 它的伤害要排在翻面动画之后播，所以标记为瞬发阶段。
+            m_InstantPhase = true;
             try
             {
                 DamageEnemy(target, damage);
             }
             finally
             {
+                m_InstantPhase = previousInstant;
                 ExitCardContext(previous);
             }
         }
@@ -3702,21 +3644,14 @@ namespace TurnCard.Game.Battle
 
             int bonusEnergy = EnergyOnPlayBonus(card);
 
-            // 规则：打出 = 翻面。先发事件再翻（派生翻面要排在本条之后），
-            // 逻辑层立刻把面翻好，表现层按事件顺序补播动画。
-            CardFaceSide to = card.Side == CardFaceSide.Front
-                ? CardFaceSide.Back
-                : CardFaceSide.Front;
-            Emit(PresentKind.CardFlipped, card, 1, to);
-            card.Flip();
+            // 规则：打出 = 翻面。**永远先翻面**。
+            // 「自弃」只登记，等翻面完成后再弃（见 ResolvePostFlip）。
+            // 顺序不能反：先弃掉的话，翻面的监听者（如自动火炮）就找不到这张牌。
+            RequestFlip(card, FlipSource.Play, target);
 
-            // 翻面派生（自动火炮等）必须跟上，否则监听会永远收不到这张牌的翻面
-            TriggerAdjacentFlipDamage(card);
-
-            // 自弃：弃牌在翻面之后进入事件流（顺序由队列保证，视图按序播）。
             if (CardHasKeyword(card, KeywordMechanics.SelfDiscard))
             {
-                DiscardCard(card);
+                m_PendingSelfDiscard.Add(card);
             }
 
             if (bonusEnergy > 0)

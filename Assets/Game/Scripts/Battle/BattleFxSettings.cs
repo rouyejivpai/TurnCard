@@ -27,11 +27,23 @@ namespace TurnCard.Game.Battle
         [Tooltip("翻面动画时长（秒）")]
         [SerializeField] private float m_FlipDuration = 0.35f;
 
+        [Tooltip("每段演出之间的喘息间隔（秒）。翻面、火炮、弃牌之间都会等这么久")]
+        [SerializeField] private float m_StepGap = 0.15f;
+
+        [Tooltip("弃牌飞向弃牌堆的时长（秒）")]
+        [SerializeField] private float m_DiscardDuration = 0.55f;
+
+        [Tooltip("弃牌飞行的弧线高度（像素）")]
+        [SerializeField] private float m_DiscardArc = 240f;
+
         public float ArrowFlight => Mathf.Max(0.05f, m_ArrowFlight);
         public float CannonFlight => Mathf.Max(0.05f, m_CannonFlight);
         public float HitInterval => Mathf.Max(0f, m_HitInterval);
         public float ImpactHold => Mathf.Max(0f, m_ImpactHold);
         public float FlipDuration => Mathf.Max(0.05f, m_FlipDuration);
+        public float StepGap => Mathf.Max(0f, m_StepGap);
+        public float DiscardDuration => Mathf.Max(0.1f, m_DiscardDuration);
+        public float DiscardArc => Mathf.Max(10f, m_DiscardArc);
 
         /// <summary>按卡牌类型取飞行时间。</summary>
         public float FlightFor(bool cannon)

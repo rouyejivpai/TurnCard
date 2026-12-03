@@ -25,7 +25,7 @@ MonoBehaviour:
   m_FrontEffects: 
   m_FrontParams: triggerDamage=3
   m_FrontKeywords: "\u76F8\u90BB\u7FFB\u9762\u4F24\u5BB3"
-  m_FrontArt: {fileID: 0}
+  m_FrontArt: {fileID: 21300000, guid: fda7357bf7926f847a8a3cca7f9ddf18, type: 3}
   m_BackName: "\u81EA\u52A8\u88C5\u586B"
   m_BackCost: 1
   m_BackType: 1
@@ -35,4 +35,4 @@ MonoBehaviour:
   m_BackEffects: 
   m_BackParams: 
   m_BackKeywords: "\u4F24\u5BB3\u540E\u7FFB\u9762"
-  m_BackArt: {fileID: 0}
+  m_BackArt: {fileID: 21300000, guid: 2f3f71c5c5caa6b418be3baaea266723, type: 3}
