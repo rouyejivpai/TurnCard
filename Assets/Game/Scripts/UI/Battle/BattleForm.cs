@@ -52,6 +52,9 @@ namespace Window.BattleForm
 
         /// <summary>这一场要用哪个池子（普通 / 精英 / 首领），null 表示普通。</summary>
         private TurnCard.Game.Data.EnemyPool? m_PendingPool;
+
+        /// <summary>选关时预先抽好的遭遇（enemy id）；为空则进战斗时再随机。</summary>
+        private int[] m_PendingEncounterIds;
         private RectTransform m_FxLayer;
         private RectTransform m_HandRoot;
         private RectTransform m_ArrowLayer;
@@ -320,6 +323,7 @@ namespace Window.BattleForm
             DebugPendingOpeningHand = null;
             PendingRouteSelect = false;
             m_PendingPool = null;
+            m_PendingEncounterIds = null;
 
             if (m_PlayerBuffStrip != null)
             {
@@ -431,56 +435,14 @@ namespace Window.BattleForm
         /// </summary>
         private TurnCard.Game.Data.EnemyDefinition[] ResolveEncounter(TurnCard.Game.Data.EnemyPool pool)
         {
-            var groups = new Dictionary<int, List<TurnCard.Game.Data.EncounterEntry>>();
-            if (m_Content.Encounters != null)
+            // 选关刷新时抽好的组合会走 m_PendingEncounterIds，这里只处理
+            // 「没有预抽」的入口（调试台直接开战、旧路线等）。
+            if (TurnCard.Game.Run.EncounterResolver.TryDraw(m_Content, pool, out int[] enemyIds))
             {
-                foreach (var entry in m_Content.Encounters)
+                var stored = TurnCard.Game.Run.EncounterResolver.Resolve(m_Content, enemyIds);
+                if (stored != null && stored.Length > 0)
                 {
-                    if (entry == null || entry.Pool != pool)
-                    {
-                        continue;
-                    }
-
-                    if (!groups.TryGetValue(entry.Group, out var list))
-                    {
-                        list = new List<TurnCard.Game.Data.EncounterEntry>();
-                        groups[entry.Group] = list;
-                    }
-
-                    list.Add(entry);
-                }
-            }
-
-            if (groups.Count > 0)
-            {
-                var keys = new List<int>(groups.Keys);
-
-                // 抽完重洗：同一轮里组合不重复，抽空后才重新洗牌
-                int picked = TurnCard.Game.Run.EncounterDraw.Draw(pool, keys);
-                if (picked < 0 || !groups.ContainsKey(picked))
-                {
-                    picked = keys[UnityEngine.Random.Range(0, keys.Count)];
-                }
-
-                var members = groups[picked];
-                members.Sort((a, b) => a.Order.CompareTo(b.Order));
-
-                var result = new List<TurnCard.Game.Data.EnemyDefinition>();
-                foreach (var member in members)
-                {
-                    foreach (var enemy in m_Content.Enemies)
-                    {
-                        if (enemy != null && enemy.Id == member.EnemyId)
-                        {
-                            result.Add(enemy);
-                            break;
-                        }
-                    }
-                }
-
-                if (result.Count > 0)
-                {
-                    return result.ToArray();
+                    return stored;
                 }
             }
 
@@ -746,8 +708,24 @@ namespace Window.BattleForm
             UnityEngine.Debug.Log("[战斗] 2 解析阵容");
             TurnCard.Game.Data.EnemyPool pool = m_PendingPool ?? TurnCard.Game.Data.EnemyPool.Normal;
             m_PendingPool = null;
-            var lineup = DebugPendingLineup ?? ResolveEncounter(pool);
+
+            // 选关时预抽好的遭遇：优先用它，保证和卡片上展示的首个怪物一致
+            int[] pendingEncounter = m_PendingEncounterIds;
+            m_PendingEncounterIds = null;
+
+            TurnCard.Game.Data.EnemyDefinition[] lineup = DebugPendingLineup;
             DebugPendingLineup = null;
+
+            if (lineup == null || lineup.Length == 0)
+            {
+                lineup = TurnCard.Game.Run.EncounterResolver.Resolve(m_Content, pendingEncounter);
+            }
+
+            if (lineup == null || lineup.Length == 0)
+            {
+                lineup = ResolveEncounter(pool);
+            }
+
             UnityEngine.Debug.Log("[战斗] 3 阵容人数=" + lineup.Length);
 
             m_State.Setup(deck, lineup);
@@ -2856,7 +2834,7 @@ namespace Window.BattleForm
             }
 
             RunState run = RunState.Current;
-            run.RollRouteOptions();
+            run.RollRouteOptions(m_Content);
             m_Stage.ShowRoutes(run.RouteOptions, OnRoutePicked);
         }
 
@@ -2876,7 +2854,7 @@ namespace Window.BattleForm
             switch (node.Type)
             {
                 case TurnCard.Game.Run.MapNodeType.Elite:
-                    StartBattleWithPool(TurnCard.Game.Data.EnemyPool.Elite);
+                    StartBattleWithPool(TurnCard.Game.Data.EnemyPool.Elite, node.EnemyIds);
                     break;
 
                 case TurnCard.Game.Run.MapNodeType.Rest:
@@ -2907,15 +2885,16 @@ namespace Window.BattleForm
                     break;
 
                 default:
-                    StartBattleWithPool(TurnCard.Game.Data.EnemyPool.Normal);
+                    StartBattleWithPool(TurnCard.Game.Data.EnemyPool.Normal, node.EnemyIds);
                     break;
             }
         }
 
         /// <summary>用指定池子开一场战斗（普通 / 精英 / 首领）。</summary>
-        private void StartBattleWithPool(TurnCard.Game.Data.EnemyPool pool)
+        private void StartBattleWithPool(TurnCard.Game.Data.EnemyPool pool, int[] encounterIds = null)
         {
             m_PendingPool = pool;
+            m_PendingEncounterIds = encounterIds;
             StartBattle();
         }
 

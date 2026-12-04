@@ -57,7 +57,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 2100000, guid: 67ed0ea10aac02b4aa97226e03b7054e, type: 2}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
@@ -619,6 +619,7 @@ MonoBehaviour:
   m_BossSilhouette: {fileID: 21300000, guid: 96069832b271c1643ac529c91a25ab05, type: 3}
   m_RestSilhouette: {fileID: 21300000, guid: ff578f5f51f0f6443a6d32c3367ceba0, type: 3}
   m_ShopSilhouette: {fileID: 21300000, guid: bbdccbddffc7b4c42b1b016ddce76abd, type: 3}
+  m_SilhouetteMaterial: {fileID: 2100000, guid: 67ed0ea10aac02b4aa97226e03b7054e, type: 2}
 --- !u!1 &4283125391547980611
 GameObject:
   m_ObjectHideFlags: 0

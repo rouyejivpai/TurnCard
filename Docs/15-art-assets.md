@@ -40,7 +40,7 @@
 | --- | --- | --- | --- |
 | 7 | 按钮九宫格 ×4 态 | 240×80，九宫格边距 12 | P0 |
 | 8 | 面板/窗口九宫格 | 720×480，九宫格边距 24 | P0 |
-| 9 | 选关节点剪影 ×5 | 128×128 | P0（已交付 2026-12，剧本页内置） |
+| 9 | 选关节点剪影 | 128×128 | P0（普通/精英用实际怪物原画 + shader；首领/火堆/商店用固定剪影） |
 | 10 | 抽牌堆 / 弃牌堆图标 | 120×120 | P1 |
 | 11 | 能量球 / 能量图标 | 96×96 | P1 |
 | 12 | 图标集（金币/生命/护甲/攻击/抽牌/关闭/返回/跳过） | 48×48 | P1 |
@@ -62,8 +62,9 @@
 > `BuffIconStrip` 克隆它，玩家 HUD 与敌人卡共用。
 >
 > **已交付（2026-12）**：选关选项「像素剧本」—— 280×330 羊皮纸页 + 红幕头 + 金框 + 舞台聚光；
-> 5 个节点剪影 **128×128**（普通战斗 / 精英战斗 / 首领 / 火堆 / 商店），
-> 放在 `Assets/Game/Resources/Art/UI/Route/`，由 `Tools/ArtPipeline/ui/gen_route_options.py` 生成，
+> 普通/精英节点改为**首个怪的正面原画**，由 `TurnCard/UISilhouette` shader 压成墨色剪影；
+> `sil_normal` / `sil_elite` / `sil_boss` / `sil_rest` / `sil_shop` **128×128** 保留为兜底和首领/火堆/商店图标。
+> 素材在 `Assets/Game/Resources/Art/UI/Route/`，生成脚本 `Tools/ArtPipeline/ui/gen_route_options.py`，
 > 预制体 `Resources/UI/Stage/RouteOption.prefab`，说明见 `24-舞台流程.md` §7。
 >
 > **已交付（2026-12）**：战斗 HUD 的能量牌底板 —— `Resources/Art/UI/battle/energy_bg.png`，

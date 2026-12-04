@@ -36,10 +36,45 @@ namespace TurnCard.Game.UI
         [SerializeField] private Sprite m_RestSilhouette;
         [SerializeField] private Sprite m_ShopSilhouette;
 
+        [Tooltip("把怪物原画压成墨色剪影的 UI 材质（TurnCard/UISilhouette）")]
+        [SerializeField] private Material m_SilhouetteMaterial;
+
         private Action<int> m_OnPick;
         private int m_Index;
+        private Material m_SilhouetteInstance;
 
-        public void Bind(int index, string label, MapNodeType type, Color accent, Action<int> onPick)
+        private void Awake()
+        {
+            if (m_SilhouetteMaterial == null)
+            {
+                m_SilhouetteMaterial = Resources.Load<Material>("Materials/RouteSilhouette");
+            }
+
+            if (m_Silhouette != null)
+            {
+                if (m_SilhouetteMaterial != null)
+                {
+                    // 每张卡单独一份材质：怪物原画走色键，手绘剪影走 alpha
+                    m_SilhouetteInstance = new Material(m_SilhouetteMaterial);
+                    m_Silhouette.material = m_SilhouetteInstance;
+                }
+
+                // 剪影颜色由材质决定，Image 顶点色保持白色
+                m_Silhouette.color = Color.white;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (m_SilhouetteInstance != null)
+            {
+                Destroy(m_SilhouetteInstance);
+                m_SilhouetteInstance = null;
+            }
+        }
+
+        public void Bind(int index, string label, MapNodeType type, Sprite enemyArt,
+            Color accent, Action<int> onPick)
         {
             m_Index = index;
             m_OnPick = onPick;
@@ -72,9 +107,15 @@ namespace TurnCard.Game.UI
 
             if (m_Silhouette != null)
             {
-                Sprite silhouette = SilhouetteFor(type);
+                Sprite silhouette = SilhouetteFor(type, enemyArt);
                 m_Silhouette.sprite = silhouette;
                 m_Silhouette.enabled = silhouette != null;
+
+                if (m_SilhouetteInstance != null)
+                {
+                    // 只有普通/精英的怪物正面原画需要色键；其余手绘剪影直接按 alpha
+                    m_SilhouetteInstance.SetFloat("_UseAlpha", enemyArt != null ? 0f : 1f);
+                }
             }
 
             if (m_Button == null)
@@ -110,12 +151,14 @@ namespace TurnCard.Game.UI
             transform.localScale = Vector3.one;
         }
 
-        private Sprite SilhouetteFor(MapNodeType type)
+        private Sprite SilhouetteFor(MapNodeType type, Sprite enemyArt)
         {
             switch (type)
             {
+                case MapNodeType.Battle:
+                    return enemyArt != null ? enemyArt : m_NormalSilhouette;
                 case MapNodeType.Elite:
-                    return m_EliteSilhouette;
+                    return enemyArt != null ? enemyArt : m_EliteSilhouette;
                 case MapNodeType.Boss:
                     return m_BossSilhouette;
                 case MapNodeType.Rest:

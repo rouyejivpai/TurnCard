@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
+using TurnCard.Game.Data;
 using UnityEngine;
 
 namespace TurnCard.Game.UI
@@ -143,7 +144,7 @@ namespace TurnCard.Game.UI
 
                 TurnCard.Game.Run.MapNode node = nodes[i];
                 option.gameObject.SetActive(true);
-                option.Bind(i, node.Label, node.Type, AccentFor(node.Type), onPick);
+                option.Bind(i, node.Label, node.Type, FrontArtFor(node), AccentFor(node.Type), onPick);
 
                 var rect = (RectTransform)option.transform;
                 // 剧本页 280 宽、3 张刚好落在 900 宽的舞台区里。
@@ -163,6 +164,38 @@ namespace TurnCard.Game.UI
                 group.alpha = 0f;
                 group.DOFade(1f, 0.18f).SetDelay(i * 0.06f);
             }
+        }
+
+        /// <summary>
+        /// 普通 / 精英节点：取预抽遭遇里第一个怪的正面原画。
+        /// 卡片上的剪影由 UISilhouette 材质把这张原画压成墨色剪影；
+        /// 取不到（旧路线 / 原画缺失）时返回 null，由 RouteOptionView 退回固定剪影。
+        /// </summary>
+        private static Sprite FrontArtFor(TurnCard.Game.Run.MapNode node)
+        {
+            if (node == null || !node.HasEncounter ||
+                (node.Type != TurnCard.Game.Run.MapNodeType.Battle &&
+                 node.Type != TurnCard.Game.Run.MapNodeType.Elite))
+            {
+                return null;
+            }
+
+            var content = Resources.Load<BattleContent>("BattleContent");
+            if (content == null)
+            {
+                return null;
+            }
+
+            int firstEnemyId = node.EnemyIds[0];
+            foreach (EnemyDefinition enemy in content.Enemies)
+            {
+                if (enemy != null && enemy.Id == firstEnemyId)
+                {
+                    return enemy.Front.Art;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>不同节点类型给个颜色区分：只染蜡封与标题下划线，主标题保持米白。</summary>

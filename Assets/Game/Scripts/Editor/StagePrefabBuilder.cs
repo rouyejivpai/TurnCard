@@ -1,3 +1,4 @@
+using System.IO;
 using TMPro;
 using TurnCard.Game.UI;
 using UnityEditor;
@@ -15,6 +16,8 @@ namespace TurnCard.EditorTools
     {
         private const string StageDir = "Assets/Game/Resources/UI/Stage";
         private const string RouteArtDir = "Assets/Game/Resources/Art/UI/Route";
+        private const string MaterialDir = "Assets/Game/Resources/Materials";
+        private const string SilhouetteMaterialPath = MaterialDir + "/RouteSilhouette.mat";
 
         private static readonly Color Cream = new Color(0.996f, 0.949f, 0.82f);
         private static readonly Color Gold = new Color(0.769f, 0.588f, 0.227f);
@@ -162,6 +165,13 @@ namespace TurnCard.EditorTools
             var silhouette = silRect.gameObject.AddComponent<Image>();
             silhouette.sprite = LoadSprite("sil_normal");
             silhouette.preserveAspect = true;
+
+            // 真实怪物原画也走同一张 Image，由 UISilhouette 材质压成墨色剪影
+            Material silhouetteMaterial = EnsureSilhouetteMaterial();
+            if (silhouetteMaterial != null)
+            {
+                silhouette.material = silhouetteMaterial;
+            }
             silhouette.raycastTarget = false;
 
             // 左下蜡封
@@ -199,10 +209,40 @@ namespace TurnCard.EditorTools
             Wire(so, "m_BossSilhouette", LoadSprite("sil_boss"));
             Wire(so, "m_RestSilhouette", LoadSprite("sil_rest"));
             Wire(so, "m_ShopSilhouette", LoadSprite("sil_shop"));
+            Wire(so, "m_SilhouetteMaterial", silhouetteMaterial);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             PrefabUtility.SaveAsPrefabAsset(root, StageDir + "/RouteOption.prefab");
             Object.DestroyImmediate(root);
+        }
+
+        private static Material EnsureSilhouetteMaterial()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(SilhouetteMaterialPath);
+            if (material != null)
+            {
+                return material;
+            }
+
+            Shader shader = Shader.Find("TurnCard/UISilhouette");
+            if (shader == null)
+            {
+                Debug.LogError("[舞台] 找不到 TurnCard/UISilhouette，请先等 Shader 编译完成");
+                return null;
+            }
+
+            if (!AssetDatabase.IsValidFolder(MaterialDir))
+            {
+                Directory.CreateDirectory(MaterialDir);
+                AssetDatabase.Refresh();
+            }
+
+            material = new Material(shader);
+            material.name = "RouteSilhouette";
+            AssetDatabase.CreateAsset(material, SilhouetteMaterialPath);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[舞台] 已生成剪影材质 " + SilhouetteMaterialPath);
+            return material;
         }
 
         private static TextMeshProUGUI CreateOneLine(Transform parent, string name, string text,

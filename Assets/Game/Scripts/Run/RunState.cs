@@ -23,6 +23,23 @@ namespace TurnCard.Game.Run
         public MapNodeType Type { get; }
         public string Label { get; }
         public bool Cleared { get; set; }
+
+        /// <summary>本节点预先抽好的遭遇池（普通 / 精英）。</summary>
+        public EnemyPool Pool { get; private set; } = EnemyPool.Normal;
+
+        /// <summary>
+        /// 本节点预先抽好的敌人 id（按 order 排好）。
+        /// 选关卡片用它显示首个怪的正面剪影，进战斗也用它，保证两边一致。
+        /// </summary>
+        public int[] EnemyIds { get; private set; }
+
+        public bool HasEncounter => EnemyIds != null && EnemyIds.Length > 0;
+
+        public void SetEncounter(EnemyPool pool, int[] enemyIds)
+        {
+            Pool = pool;
+            EnemyIds = enemyIds;
+        }
     }
 
     /// <summary>
@@ -153,9 +170,18 @@ namespace TurnCard.Game.Run
         /// <summary>已经走过的节点数。</summary>
         public int RouteStep { get; private set; }
 
-        /// <summary>重新抽一次路线候选。</summary>
-        public void RollRouteOptions()
+        /// <summary>
+        /// 重新抽一次路线候选。
+        /// 战斗节点会在这里就把遭遇抽好（存 enemy id），卡片剪影和进战斗共用同一组怪；
+        /// <paramref name="content"/> 为空时自己从 Resources 取。
+        /// </summary>
+        public void RollRouteOptions(BattleContent content = null)
         {
+            if (content == null)
+            {
+                content = UnityEngine.Resources.Load<BattleContent>("BattleContent");
+            }
+
             int count = UnityEngine.Random.Range(1, 4);   // 1、2、3
             m_RouteOptions.Clear();
 
@@ -174,7 +200,23 @@ namespace TurnCard.Game.Run
                 int pick = UnityEngine.Random.Range(0, pool.Count);
                 MapNodeType type = pool[pick];
                 pool.RemoveAt(pick);
-                m_RouteOptions.Add(new MapNode(type, LabelFor(type)));
+
+                var node = new MapNode(type, LabelFor(type));
+
+                // 普通 / 精英：刷新时就抽好遭遇，卡片与战斗共用
+                if (type == MapNodeType.Battle || type == MapNodeType.Elite)
+                {
+                    EnemyPool enemyPool = type == MapNodeType.Elite
+                        ? EnemyPool.Elite
+                        : EnemyPool.Normal;
+
+                    if (EncounterResolver.TryDraw(content, enemyPool, out int[] enemyIds))
+                    {
+                        node.SetEncounter(enemyPool, enemyIds);
+                    }
+                }
+
+                m_RouteOptions.Add(node);
             }
         }
 
