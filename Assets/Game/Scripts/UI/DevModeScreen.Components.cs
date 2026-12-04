@@ -11,7 +11,7 @@ namespace TurnCard.Game.UI
     public partial class DevModeScreen
     {
         #region (禁止编辑)自动生成变量
-        // HashCode:4019
+        // HashCode:4327
         protected TMPro.TextMeshProUGUI txtTitle;
         protected TMPro.TextMeshProUGUI txtSubtitle;
         protected TMPro.TextMeshProUGUI txtStepDeck;
@@ -39,6 +39,7 @@ namespace TurnCard.Game.UI
         protected UnityEngine.UI.Button btnNext;
         protected TMPro.TextMeshProUGUI txtHint;
         protected UnityEngine.RectTransform goDragLayer;
+        protected UnityEngine.UI.Button btnDesigner;
         #endregion (禁止编辑)自动生成变量
 
         protected override void OnCreate()
@@ -78,6 +79,7 @@ namespace TurnCard.Game.UI
             btnNext = quickUI.UIObjectsArray[24] as UnityEngine.UI.Button;
             txtHint = quickUI.UIObjectsArray[25] as TMPro.TextMeshProUGUI;
             goDragLayer = quickUI.UIObjectsArray[26] as UnityEngine.RectTransform;
+            btnDesigner = quickUI.UIObjectsArray[27] as UnityEngine.UI.Button;
             #endregion (禁止编辑)自动生成绑定
         }
     }

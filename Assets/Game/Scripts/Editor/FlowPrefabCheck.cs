@@ -67,12 +67,25 @@ namespace TurnCard.EditorTools
                     "goDeckPanel", "txtDeckHeader", "scrollDeck", "goDeckContent", "goEnemyPanel",
                     "txtEnemyHeader", "scrollEnemy", "goEnemyContent", "goPickPanel", "txtPickHeader",
                     "scrollPick", "goPickContent", "btnBack", "btnPrev", "btnNext", "txtHint",
-                    "goDragLayer",
+                    "goDragLayer", "btnDesigner",
                 },
                 new[]
                 {
                     "goStageDeck", "goStageEnemy", "goPoolContent", "goDeckContent", "goEnemyContent",
-                    "goPickContent", "goDragLayer",
+                    "goPickContent", "goDragLayer", "btnDesigner",
+                });
+
+            CheckScreen<DesignerScreen>(DesignerScreen.ResourcePath, log, Check,
+                new[]
+                {
+                    "goPanel", "txtTitle", "txtSubtitle", "txtStatus", "btnTabCards", "btnTabEnemies",
+                    "scrollList", "goListContent", "btnItemTemplate", "scrollEdit", "goEditContent",
+                    "goRowTemplate", "btnSave", "btnClose",
+                },
+                new[]
+                {
+                    "goListContent", "btnItemTemplate", "goEditContent", "goRowTemplate", "btnSave",
+                    "btnClose",
                 });
 
             CheckScreen<SettingsScreen>(SettingsScreen.ResourcePath, log, Check,

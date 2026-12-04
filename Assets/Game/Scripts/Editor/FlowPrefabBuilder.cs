@@ -37,6 +37,7 @@ namespace TurnCard.EditorTools
         private const string CardGridPrefabPath = PrefabFolder + "/CardGridScreenWindow.prefab";
         private const string CardListPrefabPath = PrefabFolder + "/CardListViewScreenWindow.prefab";
         private const string DevModePrefabPath = PrefabFolder + "/DevModeScreenWindow.prefab";
+        private const string DesignerPrefabPath = PrefabFolder + "/DesignerScreenWindow.prefab";
         private const string SettingsPrefabPath = PrefabFolder + "/SettingsScreenWindow.prefab";
 
         private static readonly Bind[] SettingsBinds =
@@ -109,6 +110,29 @@ namespace TurnCard.EditorTools
             new Bind("btnNext", typeof(Button)),
             new Bind("txtHint", typeof(TextMeshProUGUI)),
             new Bind("goDragLayer", typeof(RectTransform)),
+            new Bind("btnDesigner", typeof(Button)),
+        };
+
+        /// <summary>
+        /// 设计者模式：左侧对象列表 + 右侧属性面板，底部保存/关闭。
+        /// 行与列表项由预制体里的模板在运行时克隆；输入框也在模板里配好。
+        /// </summary>
+        private static readonly Bind[] DesignerBinds =
+        {
+            new Bind("goPanel", typeof(RectTransform)),
+            new Bind("txtTitle", typeof(TextMeshProUGUI)),
+            new Bind("txtSubtitle", typeof(TextMeshProUGUI)),
+            new Bind("txtStatus", typeof(TextMeshProUGUI)),
+            new Bind("btnTabCards", typeof(Button)),
+            new Bind("btnTabEnemies", typeof(Button)),
+            new Bind("scrollList", typeof(ScrollRect)),
+            new Bind("goListContent", typeof(RectTransform)),
+            new Bind("btnItemTemplate", typeof(Button)),
+            new Bind("scrollEdit", typeof(ScrollRect)),
+            new Bind("goEditContent", typeof(RectTransform)),
+            new Bind("goRowTemplate", typeof(RectTransform)),
+            new Bind("btnSave", typeof(Button)),
+            new Bind("btnClose", typeof(Button)),
         };
 
         [MenuItem("Tools/TurnCard/生成流程界面预制体", priority = 211)]
@@ -134,6 +158,7 @@ namespace TurnCard.EditorTools
                 EnsurePrefab(CardGridPrefabPath, "CardGridScreen", BuildCardGridHierarchy, CardGridBinds),
                 EnsurePrefab(CardListPrefabPath, "CardListViewScreen", BuildCardListHierarchy, CardListBinds),
                 EnsurePrefab(DevModePrefabPath, "DevModeScreen", BuildDevModeHierarchy, DevModeBinds),
+                EnsurePrefab(DesignerPrefabPath, "DesignerScreen", BuildDesignerHierarchy, DesignerBinds),
                 EnsurePrefab(SettingsPrefabPath, "SettingsScreen", BuildSettingsHierarchy, SettingsBinds),
             };
 
@@ -670,14 +695,18 @@ namespace TurnCard.EditorTools
 
             RectTransform stepDeck = UiFactory.CreateLabel(root.transform, "txtStepDeck", "① 卡组构建",
                 28f, Color.white, new Vector2(260f, 44f), new Vector2(1f, 1f), Vector2.zero).rectTransform;
-            Place(stepDeck, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-340f, -54f),
+            Place(stepDeck, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-340f, -104f),
                 new Vector2(260f, 44f));
 
             RectTransform stepEnemy = UiFactory.CreateLabel(root.transform, "txtStepEnemy", "② 敌人选择",
                 28f, new Color(0.48f, 0.51f, 0.58f), new Vector2(260f, 44f),
                 new Vector2(1f, 1f), Vector2.zero).rectTransform;
-            Place(stepEnemy, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-80f, -54f),
+            Place(stepEnemy, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-80f, -104f),
                 new Vector2(260f, 44f));
+
+            // 右上角：设计者模式（仅编辑器显示，运行时由 DevModeScreen 隐藏）
+            CreateFlatButton(root.transform, "btnDesigner", "设计者模式", new Vector2(220f, 52f),
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -18f), 24f);
 
             // ① 卡组构建
             RectTransform stageDeck = UiFactory.CreateRect(root.transform, "goStageDeck");
@@ -735,6 +764,362 @@ namespace TurnCard.EditorTools
             Stretch(dragLayer);
 
             return root;
+        }
+
+        // ------------------------------------------------------------ 设计者模式
+
+        /// <summary>
+        /// 设计者模式：左列表 + 右属性面板。列表项与属性行都是模板，运行时按对象数量克隆。
+        /// 输入框、加减按钮都配在模板里，运行时只填值、绑回调。
+        /// </summary>
+        private static GameObject BuildDesignerHierarchy()
+        {
+            GameObject root = CreateRoot("DesignerScreenWindow", new Color(0.025f, 0.028f, 0.035f));
+
+            RectTransform panel = CreatePanel((RectTransform)root.transform, "goPanel",
+                new Color(0.07f, 0.075f, 0.09f), new Vector2(1720f, 940f),
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero);
+
+            RectTransform title = UiFactory.CreateLabel(panel, "txtTitle", "设计者模式", 42f,
+                Color.white, new Vector2(600f, 56f), new Vector2(0f, 1f), Vector2.zero,
+                TextAlignmentOptions.Left).rectTransform;
+            Place(title, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -20f),
+                new Vector2(600f, 56f));
+
+            RectTransform subtitle = UiFactory.CreateLabel(panel, "txtSubtitle",
+                "调整卡牌与敌人的字段；保存写入 Generated 资产并立即生效", 20f,
+                new Color(0.66f, 0.70f, 0.78f), new Vector2(1100f, 32f),
+                new Vector2(0f, 1f), Vector2.zero, TextAlignmentOptions.Left).rectTransform;
+            Place(subtitle, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -74f),
+                new Vector2(1100f, 32f));
+
+            CreateFlatButton(panel, "btnTabCards", "卡牌", new Vector2(220f, 50f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -120f), 24f);
+            CreateFlatButton(panel, "btnTabEnemies", "敌人", new Vector2(220f, 50f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(260f, -120f), 24f);
+
+            RectTransform listPanel = CreatePanel(panel, "goListPanel",
+                new Color(0.055f, 0.06f, 0.075f), new Vector2(440f, 640f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -186f));
+            ScrollRect listScroll = CreateScrollArea(listPanel, "scrollList", "goListContent",
+                new Vector2(10f, 10f), new Vector2(-20f, -10f));
+
+            Button itemTemplate = CreateFlatButton((RectTransform)listScroll.content, "btnItemTemplate",
+                "Item", new Vector2(380f, 48f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                Vector2.zero, 22f);
+            itemTemplate.gameObject.SetActive(false);
+
+            RectTransform editPanel = CreatePanel(panel, "goEditPanel",
+                new Color(0.055f, 0.06f, 0.075f), new Vector2(1204f, 640f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(488f, -186f));
+            ScrollRect editScroll = CreateScrollArea(editPanel, "scrollEdit", "goEditContent",
+                new Vector2(12f, 10f), new Vector2(-20f, -10f));
+
+            RectTransform rowTemplate = CreateDesignerRow((RectTransform)editScroll.content);
+            rowTemplate.gameObject.SetActive(false);
+
+            RectTransform status = UiFactory.CreateLabel(panel, "txtStatus", string.Empty, 20f,
+                new Color(0.62f, 0.65f, 0.72f), new Vector2(1000f, 34f),
+                new Vector2(0f, 0f), Vector2.zero, TextAlignmentOptions.Left).rectTransform;
+            Place(status, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(28f, 28f),
+                new Vector2(1000f, 34f));
+
+            CreateFlatButton(panel, "btnClose", "关闭", new Vector2(250f, 64f),
+                new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-300f, 24f), 26f);
+            CreateFlatButton(panel, "btnSave", "保存", new Vector2(250f, 64f),
+                new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-28f, 24f), 26f);
+
+            return root;
+        }
+
+        /// <summary>属性行模板：标签 + 输入框 + 减/加。运行时按字段类型隐藏加减或设为只读。</summary>
+        private static RectTransform CreateDesignerRow(RectTransform parent)
+        {
+            RectTransform row = UiFactory.CreateRect(parent, "goRowTemplate");
+            row.anchorMin = new Vector2(0.5f, 1f);
+            row.anchorMax = new Vector2(0.5f, 1f);
+            row.pivot = new Vector2(0.5f, 1f);
+            row.sizeDelta = new Vector2(1140f, 52f);
+
+            var background = row.gameObject.AddComponent<Image>();
+            background.color = new Color(0.06f, 0.065f, 0.08f, 0.85f);
+            background.raycastTarget = false;
+
+            RectTransform label = UiFactory.CreateLabel(row, "txtLabel", string.Empty, 21f,
+                new Color(0.84f, 0.87f, 0.94f), new Vector2(320f, 40f),
+                new Vector2(0f, 1f), Vector2.zero, TextAlignmentOptions.Left).rectTransform;
+            Place(label, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, -6f),
+                new Vector2(320f, 40f));
+
+            CreateInputField(row, "inputField", new Vector2(620f, 40f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(340f, -6f));
+
+            // 枚举字段用真正的下拉框（与输入框同位置，运行时按字段类型二选一显示）
+            CreateDropdownField(row, "dropdown", new Vector2(620f, 40f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(340f, -6f));
+
+            CreateFlatButton(row, "btnMinus", "-", new Vector2(52f, 40f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(970f, -6f), 24f);
+            CreateFlatButton(row, "btnPlus", "+", new Vector2(52f, 40f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(1030f, -6f), 24f);
+
+            return row;
+        }
+
+        /// <summary>
+        /// 枚举下拉框：直接用 TMP 自带的工厂生成标准结构（Template / Viewport / Content / Item + DropdownItem），
+        /// 否则运行时 TMP_Dropdown 找不到它要求的 DropdownItem。生成后只改颜色、字号、尺寸。
+        /// </summary>
+        private static TMP_Dropdown CreateDropdownField(RectTransform parent, string name, Vector2 size,
+            Vector2 anchor, Vector2 pivot, Vector2 position)
+        {
+            GameObject go = TMP_DefaultControls.CreateDropdown(new TMP_DefaultControls.Resources());
+            go.name = name;
+
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(parent, false);
+            Place(rect, anchor, pivot, position, size);
+
+            var dropdown = go.GetComponent<TMP_Dropdown>();
+            var background = go.GetComponent<Image>();
+            if (background != null)
+            {
+                background.sprite = null;
+                background.type = Image.Type.Simple;
+                background.color = new Color(0.10f, 0.12f, 0.16f);
+            }
+
+            Transform label = go.transform.Find("Label");
+            if (label != null)
+            {
+                var caption = label.GetComponent<TextMeshProUGUI>();
+                if (caption != null)
+                {
+                    caption.fontSize = 21f;
+                    caption.color = Color.white;
+                    caption.alignment = TextAlignmentOptions.MidlineLeft;
+                    caption.enableWordWrapping = false;
+                    caption.raycastTarget = false;
+                }
+
+                var captionRect = (RectTransform)label;
+                captionRect.offsetMin = new Vector2(10f, 4f);
+                captionRect.offsetMax = new Vector2(-26f, -4f);
+            }
+
+            Transform arrow = go.transform.Find("Arrow");
+            if (arrow != null)
+            {
+                UnityEngine.Object.DestroyImmediate(arrow.gameObject);
+            }
+
+            TextMeshProUGUI arrowLabel = UiFactory.CreateLabel(rect, "txtArrow", "v", 18f,
+                new Color(0.65f, 0.68f, 0.75f), new Vector2(20f, 20f),
+                new Vector2(1f, 0.5f), new Vector2(-14f, 0f));
+            arrowLabel.raycastTarget = false;
+
+            Transform template = go.transform.Find("Template");
+            if (template != null)
+            {
+                var templateImage = template.GetComponent<Image>();
+                if (templateImage != null)
+                {
+                    templateImage.sprite = null;
+                    templateImage.type = Image.Type.Simple;
+                    templateImage.color = new Color(0.07f, 0.08f, 0.10f, 0.98f);
+                }
+
+                var scroll = template.GetComponent<ScrollRect>();
+                Transform scrollbar = template.Find("Scrollbar");
+                if (scrollbar != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(scrollbar.gameObject);
+                }
+
+                if (scroll != null)
+                {
+                    scroll.verticalScrollbar = null;
+                    scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+                }
+
+                // 去掉 Viewport 的 Mask：这套 TMP 模板 + UI/Default 材质下，
+                // 蒙版会把整个下拉列表渲染成纯青色。选项很少，不需要裁剪。
+                Transform viewport = template.Find("Viewport");
+                if (viewport != null)
+                {
+                    var mask = viewport.GetComponent<Mask>();
+                    if (mask != null)
+                    {
+                        UnityEngine.Object.DestroyImmediate(mask);
+                    }
+
+                    var viewportImage = viewport.GetComponent<Image>();
+                    if (viewportImage != null)
+                    {
+                        viewportImage.color = new Color(0f, 0f, 0f, 0f);
+                        viewportImage.raycastTarget = true;
+                    }
+                }
+
+                Transform item = template.Find("Viewport/Content/Item");
+                if (item != null)
+                {
+                    var itemRect = (RectTransform)item;
+                    itemRect.sizeDelta = new Vector2(0f, 30f);
+
+                    Transform itemBackground = item.Find("Item Background");
+                    if (itemBackground != null)
+                    {
+                        var image = itemBackground.GetComponent<Image>();
+                        if (image != null)
+                        {
+                            image.sprite = null;
+                            image.color = new Color(0.12f, 0.14f, 0.18f);
+                        }
+                    }
+
+                    Transform checkmark = item.Find("Item Checkmark");
+                    if (checkmark != null)
+                    {
+                        var image = checkmark.GetComponent<Image>();
+                        if (image != null)
+                        {
+                            image.sprite = null;
+                            image.color = new Color(0.35f, 0.75f, 0.45f);
+                        }
+
+                        ((RectTransform)checkmark).sizeDelta = new Vector2(12f, 12f);
+                    }
+
+                    Transform itemLabel = item.Find("Item Label");
+                    if (itemLabel != null)
+                    {
+                        var text = itemLabel.GetComponent<TextMeshProUGUI>();
+                        if (text != null)
+                        {
+                            text.fontSize = 18f;
+                            text.color = Color.white;
+                            text.raycastTarget = false;
+                        }
+                    }
+                }
+            }
+
+            go.SetActive(false);
+            return dropdown;
+        }
+
+        /// <summary>滚动区（无表头偏移的通用版）：viewport + content + 右侧滚动条。</summary>
+        private static ScrollRect CreateScrollArea(RectTransform panel, string scrollName,
+            string contentName, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            RectTransform viewport = UiFactory.CreateRect(panel, scrollName);
+            viewport.anchorMin = Vector2.zero;
+            viewport.anchorMax = Vector2.one;
+            viewport.offsetMin = offsetMin;
+            viewport.offsetMax = offsetMax;
+            viewport.gameObject.AddComponent<RectMask2D>();
+
+            RectTransform content = UiFactory.CreateRect(viewport, contentName);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.anchoredPosition = Vector2.zero;
+            content.sizeDelta = new Vector2(0f, 0f);
+
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.content = content;
+            scroll.viewport = viewport;
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Elastic;
+            scroll.elasticity = 0.1f;
+            scroll.scrollSensitivity = 40f;
+
+            RectTransform bar = UiFactory.CreateRect(panel, "goScrollbar");
+            bar.anchorMin = new Vector2(1f, 0f);
+            bar.anchorMax = new Vector2(1f, 1f);
+            bar.pivot = new Vector2(1f, 0.5f);
+            bar.sizeDelta = new Vector2(8f, -20f);
+            bar.anchoredPosition = new Vector2(-8f, 0f);
+
+            var barImage = bar.gameObject.AddComponent<Image>();
+            barImage.color = new Color(0.04f, 0.045f, 0.055f, 0.9f);
+
+            RectTransform sliding = UiFactory.CreateRect(bar, "goSlidingArea");
+            Stretch(sliding);
+
+            RectTransform handle = UiFactory.CreateRect(sliding, "goHandle");
+            handle.anchorMin = Vector2.zero;
+            handle.anchorMax = Vector2.one;
+            handle.offsetMin = Vector2.zero;
+            handle.offsetMax = Vector2.zero;
+
+            var handleImage = handle.gameObject.AddComponent<Image>();
+            handleImage.color = new Color(0.46f, 0.49f, 0.58f, 0.9f);
+
+            var scrollbar = bar.gameObject.AddComponent<Scrollbar>();
+            scrollbar.handleRect = handle;
+            scrollbar.targetGraphic = handleImage;
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+            scrollbar.navigation = new Navigation { mode = Navigation.Mode.None };
+
+            scroll.verticalScrollbar = scrollbar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            return scroll;
+        }
+
+        /// <summary>输入框：背景 + Text Area（RectMask2D）+ Text + Placeholder，引用全部写进预制体。</summary>
+        private static TMP_InputField CreateInputField(RectTransform parent, string name, Vector2 size,
+            Vector2 anchor, Vector2 pivot, Vector2 position)
+        {
+            RectTransform box = UiFactory.CreateBox(parent, name,
+                new Color(0.10f, 0.12f, 0.16f), size, anchor, Vector2.zero);
+            Place(box, anchor, pivot, position, size);
+
+            var input = box.gameObject.AddComponent<TMP_InputField>();
+
+            RectTransform area = UiFactory.CreateRect(box, "Text Area");
+            area.anchorMin = Vector2.zero;
+            area.anchorMax = Vector2.one;
+            area.offsetMin = new Vector2(10f, 4f);
+            area.offsetMax = new Vector2(-10f, -4f);
+            area.gameObject.AddComponent<RectMask2D>();
+
+            TextMeshProUGUI text = UiFactory.CreateLabel(area, "Text", string.Empty, 21f,
+                Color.white, size, new Vector2(0.5f, 0.5f), Vector2.zero,
+                TextAlignmentOptions.MidlineLeft);
+            StretchLabel(text);
+            text.enableWordWrapping = false;
+            text.overflowMode = TextOverflowModes.Overflow;
+            text.raycastTarget = false;
+            text.richText = false;
+
+            TextMeshProUGUI placeholder = UiFactory.CreateLabel(area, "Placeholder", "…", 21f,
+                new Color(0.45f, 0.48f, 0.55f), size, new Vector2(0.5f, 0.5f), Vector2.zero,
+                TextAlignmentOptions.MidlineLeft);
+            StretchLabel(placeholder);
+
+            input.textViewport = area;
+            input.textComponent = text;
+            input.placeholder = placeholder;
+            input.targetGraphic = box.GetComponent<Image>();
+            input.lineType = TMP_InputField.LineType.SingleLine;
+            input.contentType = TMP_InputField.ContentType.Standard;
+            input.richText = false;
+            input.customCaretColor = true;
+            input.caretColor = Color.white;
+            input.selectionColor = new Color(0.25f, 0.45f, 0.70f, 0.5f);
+            return input;
+        }
+
+        private static void StretchLabel(TMP_Text text)
+        {
+            RectTransform rect = text.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
         }
 
         // ------------------------------------------------------------ 公共部件

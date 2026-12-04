@@ -70,6 +70,7 @@ namespace TurnCard.Game.UI
         // ---- 回调与阶段 ----
         private Action<int[], int[]> m_Confirm;
         private Action m_Back;
+        private Action m_OnDesigner;
         private int m_Stage;
 
         // ---- 拖拽状态 ----
@@ -106,6 +107,21 @@ namespace TurnCard.Game.UI
                 btnNext.onClick.RemoveAllListeners();
                 btnNext.onClick.AddListener(OnNextClicked);
             }
+
+#if UNITY_EDITOR
+            // 设计者模式只在编辑器里开放：保存要写 Generated 资产
+            if (btnDesigner != null)
+            {
+                btnDesigner.gameObject.SetActive(true);
+                btnDesigner.onClick.RemoveAllListeners();
+                btnDesigner.onClick.AddListener(() => m_OnDesigner?.Invoke());
+            }
+#else
+            if (btnDesigner != null)
+            {
+                btnDesigner.gameObject.SetActive(false);
+            }
+#endif
         }
 
         // ---------------------------------------------------------------- 打开 / 恢复
@@ -114,10 +130,11 @@ namespace TurnCard.Game.UI
         /// 打开界面后由流程调用：恢复选择（从战斗回来时）或从空卡组开始。
         /// </summary>
         public void Configure(int[] deckIds, int[] enemyIds, int stage,
-            Action<int[], int[]> onConfirm, Action onBack)
+            Action<int[], int[]> onConfirm, Action onBack, Action onOpenDesigner)
         {
             m_Confirm = onConfirm;
             m_Back = onBack;
+            m_OnDesigner = onOpenDesigner;
 
             LoadContent();
 
@@ -144,6 +161,19 @@ namespace TurnCard.Game.UI
             BuildEnemyPool();
             BuildPickedEnemies();
             ShowStage(stage);
+        }
+
+        /// <summary>
+        /// 设计者模式保存后刷新：池子/卡组/敌人都是同一批 SO 引用，
+        /// 重建视图就能拿到新数值与新名字，不需要重新进入界面。
+        /// </summary>
+        public void ReloadContent()
+        {
+            BuildPool();
+            BuildDeck();
+            BuildEnemyPool();
+            BuildPickedEnemies();
+            ShowStage(m_Stage);
         }
 
         private void LoadContent()

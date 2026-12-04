@@ -4,6 +4,7 @@ using GameFramework.Procedure;
 using TurnCard.Game.Data;
 using TurnCard.Game.Run;
 using TurnCard.Game.UI;
+using UnityGameFramework.Runtime;
 using UnityEngine;
 using Window.BattleForm;
 
@@ -16,6 +17,7 @@ namespace TurnCard.Game.Procedure
     public sealed class ProcedureDeveloperMode : FlowProcedureBase
     {
         private IFsm<IProcedureManager> m_Owner;
+        private DevModeScreen m_Screen;
 
         protected override void OnEnter(IFsm<IProcedureManager> procedureOwner)
         {
@@ -39,9 +41,33 @@ namespace TurnCard.Game.Procedure
                 return;
             }
 
+            m_Screen = screen;
             screen.Configure(DeveloperModeSession.DeckIds.ToArray(),
                 DeveloperModeSession.EnemyIds.ToArray(),
-                DeveloperModeSession.LastStage, Confirm, ExitToMainMenu);
+                DeveloperModeSession.LastStage, Confirm, ExitToMainMenu, OpenDesigner);
+        }
+
+        /// <summary>右上角「设计者模式」：叠一个覆盖层，保存后刷新开发者界面的牌池与敌人列表。</summary>
+        private void OpenDesigner()
+        {
+#if UNITY_EDITOR
+            DesignerScreen designer = OpenOverlay<DesignerScreen>(DesignerScreen.ResourcePath);
+            if (designer == null)
+            {
+                Debug.LogError("[设计者模式] 界面打开失败：" + DesignerScreen.ResourcePath);
+                return;
+            }
+
+            designer.Configure(
+                () =>
+                {
+                    if (m_Screen != null)
+                    {
+                        m_Screen.ReloadContent();
+                    }
+                },
+                () => CloseOverlay(designer.GetComponent<UIForm>()));
+#endif
         }
 
         /// <summary>确认：把选择写进 RunState，指定阵容，直接切战斗。</summary>
