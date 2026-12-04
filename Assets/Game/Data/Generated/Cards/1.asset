@@ -18,11 +18,11 @@ MonoBehaviour:
   m_FrontName: "\u653B\u51FB"
   m_FrontCost: 1
   m_FrontType: 0
-  m_FrontDamage: 3
+  m_FrontDamage: 6
   m_FrontArmor: 0
   m_FrontDescription: "\u9020\u6210 {dmg} \u70B9\u4F24\u5BB3"
-  m_FrontEffects: damage:3
-  m_FrontParams: dmg=3
+  m_FrontEffects: damage:6
+  m_FrontParams: dmg=6
   m_FrontKeywords: 
   m_FrontArt: {fileID: 21300000, guid: a46b016435679974ba4c744fb6b2894b, type: 3}
   m_BackName: "\u9632\u5FA1"

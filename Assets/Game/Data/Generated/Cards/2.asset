@@ -28,10 +28,10 @@ MonoBehaviour:
   m_BackName: "\u5C04\u51FB"
   m_BackCost: 1
   m_BackType: 1
-  m_BackDamage: 18
+  m_BackDamage: 16
   m_BackArmor: 0
   m_BackDescription: "\u9020\u6210 {damage} \u70B9\u4F24\u5BB3"
-  m_BackEffects: damage:18
+  m_BackEffects: damage:16
   m_BackParams: 
   m_BackKeywords: 
   m_BackArt: {fileID: 21300000, guid: d1873c469ff6bad4d9072f14395465f9, type: 3}
