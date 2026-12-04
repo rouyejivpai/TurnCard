@@ -95,6 +95,7 @@ namespace TurnCard.Game.Run
                 }
 
                 RunState state = RunState.Restore(data);
+                EncounterDraw.ResetAll();
                 Debug.Log("[存档] 已读取：" + SavePath);
                 return state;
             }

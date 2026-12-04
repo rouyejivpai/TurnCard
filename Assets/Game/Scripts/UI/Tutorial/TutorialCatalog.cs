@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace TurnCard.Game.UI
 {
     /// <summary>两个教程的 id。顺序即优先级：战斗教程先于能力牌教程。</summary>
@@ -38,11 +40,13 @@ namespace TurnCard.Game.UI
     }
 
     /// <summary>
-    /// 新手教程的文案与步骤。文案只在这里改，视图和流程都不写死文字。
-    /// 改完跑一次 Tools/TurnCard/检查字体缺字。
+    /// 新手教程的步骤。文案优先读 <c>Resources/Config/TutorialTextConfig</c>，
+    /// 资源不存在或某项留空时退回这里的默认值。
     /// </summary>
     public static class TutorialCatalog
     {
+        private const string ConfigResourcePath = "Config/TutorialTextConfig";
+
         private static readonly TutorialStep[] s_BattleBasics =
         {
             new TutorialStep(
@@ -76,14 +80,42 @@ namespace TurnCard.Game.UI
                 "1 / 1", "知道了", TutorialFocus.SpecificCard),
         };
 
-        public static TutorialStep[] Steps(TutorialId id)
+        /// <summary>代码里的默认步骤；配置资源生成/重置时也用它。</summary>
+        public static TutorialStep[] DefaultSteps(TutorialId id)
         {
             return id == TutorialId.PowerCard ? s_PowerCard : s_BattleBasics;
+        }
+
+        public static TutorialStep[] Steps(TutorialId id)
+        {
+            TutorialTextConfig config = Resources.Load<TutorialTextConfig>(ConfigResourcePath);
+            if (config == null)
+            {
+                return DefaultSteps(id);
+            }
+
+            TutorialStep[] defaults = DefaultSteps(id);
+            if (id == TutorialId.PowerCard)
+            {
+                return new[] { Apply(config.powerStep, defaults[0]) };
+            }
+
+            return new[]
+            {
+                Apply(config.battleStep1, defaults[0]),
+                Apply(config.battleStep2, defaults[1]),
+                Apply(config.battleStep3, defaults[2]),
+            };
         }
 
         public static string DisplayName(TutorialId id)
         {
             return id == TutorialId.PowerCard ? "能力牌" : "战斗操作";
+        }
+
+        private static TutorialStep Apply(TutorialTextConfig.StepText text, TutorialStep fallback)
+        {
+            return text == null ? fallback : text.ApplyTo(fallback);
         }
     }
 }

@@ -27,6 +27,20 @@
 - 画面左上角显示**当前层数 / 本阶段总层数**（Q24）。
 - **玩家状态区（生命值与护甲）放在手牌区上方**（Q20）——需求原本没有这块位置，
   是 Q6 确认玩家有生命与护甲后补充的。
+- 生命条左侧是**能量牌**：一块像素底板 + 一个数字（`energy/imgEnergyBg` + `energy/txtStatus`），
+  显示「当前/上限」。底板 `Resources/Art/UI/battle/energy_bg.png`（48×16 设计像素 ×3 = 144×48，
+  左侧闪电），由 `Tools/ArtPipeline/ui/gen_energy_badge.py` 生成；数字用**像素字**
+  `ArkPixel24 Bitmap`（36 号）——位图字体、24 号栅格 ×1.5 显示，2560 宽下正好每格 4 个屏像素，
+  是硬边不是 SDF 的糊边。`BattleForm.EnsureFonts()` 在统一换字之后会把它补回像素字，
+  否则会被换成黑体。
+- **所有纯数字读数统一用这套像素字**（`UiFactory.PixelFont`）：玩家血 / 护甲 / 能量 / 抽·弃·消耗堆数量、
+  敌人血 / 护甲 / 意图数值、buff 层数、卡牌费用。规则写进 `UiFactory.EnsureFont()`：
+  **字体已经是像素字的 TMP 不会被统一换成黑体**，所以预制体里指定一次即可。
+  两个坑：
+  1. 这些数字原来带 `overflow = Truncate` + 负 margin，字号一变就会被裁成 0 个字（整块数字消失）；
+     换字时必须同时把 `enableWordWrapping` 关掉、`overflowMode` 设为 Overflow、margin 归零。
+  2. 卡牌费用的字体是 `CardView.ApplyFont()` 单独设置的，不走 `EnsureFont`，那里也要把 Cost
+     指到像素字（名字 / 描述 / 类型仍然是黑体）。
 
 ## 2. 卡牌
 

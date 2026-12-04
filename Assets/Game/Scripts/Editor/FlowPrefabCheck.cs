@@ -80,12 +80,20 @@ namespace TurnCard.EditorTools
                 {
                     "goPanel", "txtTitle", "txtSubtitle", "txtStatus", "btnTabCards", "btnTabEnemies",
                     "scrollList", "goListContent", "btnItemTemplate", "scrollEdit", "goEditContent",
-                    "goRowTemplate", "btnSave", "btnClose",
+                    "goRowTemplate", "btnSave", "btnClose", "btnTabPools", "btnAddGroup",
+                    "btnAddMember", "btnDeleteGroup", "goMemberTemplate", "btnTabDeck",
+                    "btnAddStarter", "btnDeleteStarter", "goStarterPanel", "txtStarterPoolHeader",
+                    "scrollStarterPool", "goStarterPoolContent", "txtStarterDeckHeader",
+                    "scrollStarterDeck", "goStarterDeckContent",
                 },
                 new[]
                 {
                     "goListContent", "btnItemTemplate", "goEditContent", "goRowTemplate", "btnSave",
-                    "btnClose",
+                    "btnClose", "btnTabPools", "btnAddGroup", "btnAddMember", "btnDeleteGroup",
+                    "goMemberTemplate", "btnTabDeck", "btnAddStarter", "btnDeleteStarter",
+                    "goStarterPanel", "txtStarterPoolHeader", "scrollStarterPool",
+                    "goStarterPoolContent", "txtStarterDeckHeader", "scrollStarterDeck",
+                    "goStarterDeckContent",
                 });
 
             CheckScreen<SettingsScreen>(SettingsScreen.ResourcePath, log, Check,

@@ -11,7 +11,7 @@ namespace TurnCard.Game.UI
     public partial class DesignerScreen
     {
         #region (禁止编辑)自动生成变量
-        // HashCode:1136
+        // HashCode:6405
         protected UnityEngine.RectTransform goPanel;
         protected TMPro.TextMeshProUGUI txtTitle;
         protected TMPro.TextMeshProUGUI txtSubtitle;
@@ -26,6 +26,21 @@ namespace TurnCard.Game.UI
         protected UnityEngine.RectTransform goRowTemplate;
         protected UnityEngine.UI.Button btnSave;
         protected UnityEngine.UI.Button btnClose;
+        protected UnityEngine.UI.Button btnTabPools;
+        protected UnityEngine.UI.Button btnAddGroup;
+        protected UnityEngine.UI.Button btnAddMember;
+        protected UnityEngine.UI.Button btnDeleteGroup;
+        protected UnityEngine.RectTransform goMemberTemplate;
+        protected UnityEngine.UI.Button btnTabDeck;
+        protected UnityEngine.UI.Button btnAddStarter;
+        protected UnityEngine.UI.Button btnDeleteStarter;
+        protected UnityEngine.RectTransform goStarterPanel;
+        protected TMPro.TextMeshProUGUI txtStarterPoolHeader;
+        protected UnityEngine.UI.ScrollRect scrollStarterPool;
+        protected UnityEngine.RectTransform goStarterPoolContent;
+        protected TMPro.TextMeshProUGUI txtStarterDeckHeader;
+        protected UnityEngine.UI.ScrollRect scrollStarterDeck;
+        protected UnityEngine.RectTransform goStarterDeckContent;
         #endregion (禁止编辑)自动生成变量
 
         protected override void OnCreate()
@@ -52,6 +67,21 @@ namespace TurnCard.Game.UI
             goRowTemplate = quickUI.UIObjectsArray[11] as UnityEngine.RectTransform;
             btnSave = quickUI.UIObjectsArray[12] as UnityEngine.UI.Button;
             btnClose = quickUI.UIObjectsArray[13] as UnityEngine.UI.Button;
+            btnTabPools = quickUI.UIObjectsArray[14] as UnityEngine.UI.Button;
+            btnAddGroup = quickUI.UIObjectsArray[15] as UnityEngine.UI.Button;
+            btnAddMember = quickUI.UIObjectsArray[16] as UnityEngine.UI.Button;
+            btnDeleteGroup = quickUI.UIObjectsArray[17] as UnityEngine.UI.Button;
+            goMemberTemplate = quickUI.UIObjectsArray[18] as UnityEngine.RectTransform;
+            btnTabDeck = quickUI.UIObjectsArray[19] as UnityEngine.UI.Button;
+            btnAddStarter = quickUI.UIObjectsArray[20] as UnityEngine.UI.Button;
+            btnDeleteStarter = quickUI.UIObjectsArray[21] as UnityEngine.UI.Button;
+            goStarterPanel = quickUI.UIObjectsArray[22] as UnityEngine.RectTransform;
+            txtStarterPoolHeader = quickUI.UIObjectsArray[23] as TMPro.TextMeshProUGUI;
+            scrollStarterPool = quickUI.UIObjectsArray[24] as UnityEngine.UI.ScrollRect;
+            goStarterPoolContent = quickUI.UIObjectsArray[25] as UnityEngine.RectTransform;
+            txtStarterDeckHeader = quickUI.UIObjectsArray[26] as TMPro.TextMeshProUGUI;
+            scrollStarterDeck = quickUI.UIObjectsArray[27] as UnityEngine.UI.ScrollRect;
+            goStarterDeckContent = quickUI.UIObjectsArray[28] as UnityEngine.RectTransform;
             #endregion (禁止编辑)自动生成绑定
         }
     }

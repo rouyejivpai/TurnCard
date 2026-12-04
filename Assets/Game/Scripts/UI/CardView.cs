@@ -419,18 +419,21 @@ namespace TurnCard.Game.UI
         private void EnsureFont()
         {
             TMP_FontAsset font = UiFactory.Font;
-            ApplyFont(m_FrontFace, font);
-            ApplyFont(m_BackFace, font);
+            TMP_FontAsset pixel = UiFactory.PixelFont;
+            ApplyFont(m_FrontFace, font, pixel);
+            ApplyFont(m_BackFace, font, pixel);
         }
 
-        private static void ApplyFont(FaceWidgets face, TMP_FontAsset font)
+        private static void ApplyFont(FaceWidgets face, TMP_FontAsset font, TMP_FontAsset pixel)
         {
             if (face == null)
             {
                 return;
             }
 
-            if (face.CostText != null && face.CostText.font != font) face.CostText.font = font;
+            // 费用是纯数字：用像素字，和 HUD 的数字统一
+            TMP_FontAsset costFont = pixel != null ? pixel : font;
+            if (face.CostText != null && face.CostText.font != costFont) face.CostText.font = costFont;
             if (face.NameText != null && face.NameText.font != font) face.NameText.font = font;
             if (face.TypeText != null && face.TypeText.font != font) face.TypeText.font = font;
             if (face.DescriptionText != null && face.DescriptionText.font != font)

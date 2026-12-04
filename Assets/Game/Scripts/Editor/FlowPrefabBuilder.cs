@@ -133,6 +133,21 @@ namespace TurnCard.EditorTools
             new Bind("goRowTemplate", typeof(RectTransform)),
             new Bind("btnSave", typeof(Button)),
             new Bind("btnClose", typeof(Button)),
+            new Bind("btnTabPools", typeof(Button)),
+            new Bind("btnAddGroup", typeof(Button)),
+            new Bind("btnAddMember", typeof(Button)),
+            new Bind("btnDeleteGroup", typeof(Button)),
+            new Bind("goMemberTemplate", typeof(RectTransform)),
+            new Bind("btnTabDeck", typeof(Button)),
+            new Bind("btnAddStarter", typeof(Button)),
+            new Bind("btnDeleteStarter", typeof(Button)),
+            new Bind("goStarterPanel", typeof(RectTransform)),
+            new Bind("txtStarterPoolHeader", typeof(TextMeshProUGUI)),
+            new Bind("scrollStarterPool", typeof(ScrollRect)),
+            new Bind("goStarterPoolContent", typeof(RectTransform)),
+            new Bind("txtStarterDeckHeader", typeof(TextMeshProUGUI)),
+            new Bind("scrollStarterDeck", typeof(ScrollRect)),
+            new Bind("goStarterDeckContent", typeof(RectTransform)),
         };
 
         [MenuItem("Tools/TurnCard/生成流程界面预制体", priority = 211)]
@@ -797,26 +812,73 @@ namespace TurnCard.EditorTools
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -120f), 24f);
             CreateFlatButton(panel, "btnTabEnemies", "敌人", new Vector2(220f, 50f),
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(260f, -120f), 24f);
+            CreateFlatButton(panel, "btnTabPools", "怪物池", new Vector2(220f, 50f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(492f, -120f), 24f);
+            CreateFlatButton(panel, "btnTabDeck", "初始卡组", new Vector2(220f, 50f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(724f, -120f), 24f);
 
             RectTransform listPanel = CreatePanel(panel, "goListPanel",
                 new Color(0.055f, 0.06f, 0.075f), new Vector2(440f, 640f),
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -186f));
             ScrollRect listScroll = CreateScrollArea(listPanel, "scrollList", "goListContent",
-                new Vector2(10f, 10f), new Vector2(-20f, -10f));
+                new Vector2(10f, 64f), new Vector2(-20f, -10f));
 
-            Button itemTemplate = CreateFlatButton((RectTransform)listScroll.content, "btnItemTemplate",
-                "Item", new Vector2(380f, 48f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                Vector2.zero, 22f);
+            CreateFlatButton(listPanel, "btnAddGroup", "新建组合", new Vector2(200f, 46f),
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(10f, 10f), 22f);
+            CreateFlatButton(listPanel, "btnAddStarter", "添加卡牌", new Vector2(200f, 46f),
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(10f, 10f), 22f);
+
+            Button itemTemplate = CreateDesignerListItem((RectTransform)listScroll.content);
             itemTemplate.gameObject.SetActive(false);
 
             RectTransform editPanel = CreatePanel(panel, "goEditPanel",
                 new Color(0.055f, 0.06f, 0.075f), new Vector2(1204f, 640f),
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(488f, -186f));
             ScrollRect editScroll = CreateScrollArea(editPanel, "scrollEdit", "goEditContent",
-                new Vector2(12f, 10f), new Vector2(-20f, -10f));
+                new Vector2(12f, 76f), new Vector2(-20f, -10f));
+
+            CreateFlatButton(editPanel, "btnAddMember", "添加成员", new Vector2(200f, 48f),
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(12f, 12f), 22f);
+            CreateFlatButton(editPanel, "btnDeleteGroup", "删除组合", new Vector2(200f, 48f),
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(224f, 12f), 22f);
+            CreateFlatButton(editPanel, "btnDeleteStarter", "删除条目", new Vector2(200f, 48f),
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(12f, 12f), 22f);
 
             RectTransform rowTemplate = CreateDesignerRow((RectTransform)editScroll.content);
             rowTemplate.gameObject.SetActive(false);
+
+            RectTransform memberTemplate = CreateDesignerMemberRow((RectTransform)editScroll.content);
+            memberTemplate.gameObject.SetActive(false);
+
+            // 初始卡组页：左边全牌池、右边卡组，布局对齐开发者模式的选牌界面
+            RectTransform starterPanel = CreatePanel(panel, "goStarterPanel",
+                new Color(0.05f, 0.055f, 0.07f), new Vector2(1664f, 640f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -186f));
+            starterPanel.gameObject.SetActive(false);
+
+            RectTransform starterPoolPanel = CreatePanel(starterPanel, "goStarterPoolPanel",
+                new Color(0.055f, 0.06f, 0.075f), new Vector2(812f, 640f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero);
+            RectTransform starterPoolHeader = UiFactory.CreateLabel(starterPoolPanel,
+                "txtStarterPoolHeader", "全牌池", 22f, new Color(0.86f, 0.89f, 0.95f),
+                new Vector2(760f, 34f), new Vector2(0f, 1f), Vector2.zero,
+                TextAlignmentOptions.Left).rectTransform;
+            Place(starterPoolHeader, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(12f, -10f), new Vector2(760f, 34f));
+            CreateScrollArea(starterPoolPanel, "scrollStarterPool", "goStarterPoolContent",
+                new Vector2(10f, 10f), new Vector2(-20f, -56f));
+
+            RectTransform starterDeckPanel = CreatePanel(starterPanel, "goStarterDeckPanel",
+                new Color(0.055f, 0.06f, 0.075f), new Vector2(812f, 640f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(852f, 0f));
+            RectTransform starterDeckHeader = UiFactory.CreateLabel(starterDeckPanel,
+                "txtStarterDeckHeader", "初始卡组", 22f, new Color(0.86f, 0.89f, 0.95f),
+                new Vector2(760f, 34f), new Vector2(0f, 1f), Vector2.zero,
+                TextAlignmentOptions.Left).rectTransform;
+            Place(starterDeckHeader, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(12f, -10f), new Vector2(760f, 34f));
+            CreateScrollArea(starterDeckPanel, "scrollStarterDeck", "goStarterDeckContent",
+                new Vector2(10f, 10f), new Vector2(-20f, -56f));
 
             RectTransform status = UiFactory.CreateLabel(panel, "txtStatus", string.Empty, 20f,
                 new Color(0.62f, 0.65f, 0.72f), new Vector2(1000f, 34f),
@@ -830,6 +892,78 @@ namespace TurnCard.EditorTools
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-28f, 24f), 26f);
 
             return root;
+        }
+
+        /// <summary>左侧列表项：卡图缩略图 + 名字。卡牌/敌人/怪物组合共用。</summary>
+        private static Button CreateDesignerListItem(RectTransform parent)
+        {
+            Button item = CreateFlatButton(parent, "btnItemTemplate", string.Empty,
+                new Vector2(380f, 84f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                Vector2.zero, 20f);
+
+            TextMeshProUGUI caption = item.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (caption != null)
+            {
+                caption.alignment = TextAlignmentOptions.MidlineLeft;
+                caption.enableWordWrapping = true;
+                caption.overflowMode = TextOverflowModes.Truncate;
+
+                RectTransform captionRect = caption.rectTransform;
+                captionRect.anchorMin = Vector2.zero;
+                captionRect.anchorMax = Vector2.one;
+                captionRect.offsetMin = new Vector2(86f, 6f);
+                captionRect.offsetMax = new Vector2(-8f, -6f);
+            }
+
+            RectTransform thumb = UiFactory.CreateRect((RectTransform)item.transform, "imgThumb");
+            thumb.anchorMin = new Vector2(0f, 0.5f);
+            thumb.anchorMax = new Vector2(0f, 0.5f);
+            thumb.pivot = new Vector2(0f, 0.5f);
+            thumb.anchoredPosition = new Vector2(10f, 0f);
+            thumb.sizeDelta = new Vector2(64f, 64f);
+
+            var image = thumb.gameObject.AddComponent<Image>();
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            image.color = new Color(0.18f, 0.20f, 0.24f, 1f);
+
+            return item;
+        }
+
+        /// <summary>怪物池成员行：标签 + 敌人下拉框 + 上移/下移/移除。</summary>
+        private static RectTransform CreateDesignerMemberRow(RectTransform parent)
+        {
+            RectTransform row = UiFactory.CreateRect(parent, "goMemberTemplate");
+            row.anchorMin = new Vector2(0.5f, 1f);
+            row.anchorMax = new Vector2(0.5f, 1f);
+            row.pivot = new Vector2(0.5f, 1f);
+            row.sizeDelta = new Vector2(1140f, 52f);
+
+            var background = row.gameObject.AddComponent<Image>();
+            background.color = new Color(0.06f, 0.065f, 0.08f, 0.85f);
+            background.raycastTarget = false;
+
+            RectTransform label = UiFactory.CreateLabel(row, "txtLabel", string.Empty, 21f,
+                new Color(0.84f, 0.87f, 0.94f), new Vector2(320f, 40f),
+                new Vector2(0f, 1f), Vector2.zero, TextAlignmentOptions.Left).rectTransform;
+            Place(label, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, -6f),
+                new Vector2(320f, 40f));
+
+            TMP_Dropdown dropdown = CreateDropdownField(row, "dropdown", new Vector2(600f, 40f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(340f, -6f));
+            if (dropdown != null)
+            {
+                dropdown.gameObject.SetActive(true);
+            }
+
+            CreateFlatButton(row, "btnUp", "上", new Vector2(52f, 40f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(950f, -6f), 18f);
+            CreateFlatButton(row, "btnDown", "下", new Vector2(52f, 40f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(1006f, -6f), 18f);
+            CreateFlatButton(row, "btnRemove", "删", new Vector2(52f, 40f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(1062f, -6f), 18f);
+
+            return row;
         }
 
         /// <summary>属性行模板：标签 + 输入框 + 减/加。运行时按字段类型隐藏加减或设为只读。</summary>

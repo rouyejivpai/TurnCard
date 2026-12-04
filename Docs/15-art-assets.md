@@ -65,6 +65,11 @@
 > 5 个节点剪影 **128×128**（普通战斗 / 精英战斗 / 首领 / 火堆 / 商店），
 > 放在 `Assets/Game/Resources/Art/UI/Route/`，由 `Tools/ArtPipeline/ui/gen_route_options.py` 生成，
 > 预制体 `Resources/UI/Stage/RouteOption.prefab`，说明见 `24-舞台流程.md` §7。
+>
+> **已交付（2026-12）**：战斗 HUD 的能量牌底板 —— `Resources/Art/UI/battle/energy_bg.png`，
+> 48×16 设计像素 ×3 = **144×48**（暗红底 + 金边 + 左侧闪电），
+> 由 `Tools/ArtPipeline/ui/gen_energy_badge.py` 生成；数字是 TMP 文本用像素字
+> `ArkPixel12 SDF` 叠在底板右半（见 `03-ui-and-interaction.md` §1）。
 
 ## 四、背景（P1）
 

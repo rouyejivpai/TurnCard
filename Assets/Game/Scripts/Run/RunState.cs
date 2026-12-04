@@ -90,6 +90,7 @@ namespace TurnCard.Game.Run
         /// <summary>开一局新的，返回新状态。</summary>
         public static RunState NewRun()
         {
+            EncounterDraw.ResetAll();
             var state = new RunState();
             state.BuildStarterDeck();
             state.BuildMap();

@@ -57,5 +57,12 @@ namespace TurnCard.Game.UI
             PlayerPrefs.DeleteKey(PowerCardKey);
             PlayerPrefs.Save();
         }
+
+        /// <summary>只清一个教程的标记，方便单独重测。</summary>
+        public static void Reset(TutorialId id)
+        {
+            PlayerPrefs.DeleteKey(id == TutorialId.PowerCard ? PowerCardKey : BattleBasicsKey);
+            PlayerPrefs.Save();
+        }
     }
 }

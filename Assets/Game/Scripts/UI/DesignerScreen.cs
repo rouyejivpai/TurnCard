@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using TMPro;
+using TurnCard.Game.Battle;
 using TurnCard.Game.Data;
+using TurnCard.Game.Run;
 using TurnCard.UIBind;
 using UnityEngine;
 using UnityEngine.UI;
@@ -30,7 +32,7 @@ namespace TurnCard.Game.UI
 
         private const float RowHeight = 52f;
         private const float RowGap = 6f;
-        private const float ListItemHeight = 48f;
+        private const float ListItemHeight = 84f;
         private const float ListItemGap = 6f;
 
 #if UNITY_EDITOR
@@ -70,6 +72,31 @@ namespace TurnCard.Game.UI
             public TMP_InputField Input;
             public TMP_Dropdown Dropdown;
             public GameObject Root;
+        }
+
+        /// <summary>一个怪物组合：同池同 group 的 EncounterEntry 行 + 当前编辑中的成员。</summary>
+        private sealed class PoolGroup
+        {
+            public EnemyPool Pool;
+            public int Group;
+            public bool IsNew;
+            public readonly List<EncounterEntry> Rows = new List<EncounterEntry>();
+            public readonly List<int> Members = new List<int>();
+        }
+
+        private sealed class MemberRow
+        {
+            public GameObject Root;
+            public TMP_Dropdown Dropdown;
+            public int Index;
+        }
+
+        /// <summary>初始卡组里的一条：卡牌 id + 张数。保存时对应一个 StarterDeckEntry 资产。</summary>
+        private sealed class StarterEntryEdit
+        {
+            public StarterDeckEntry Asset;
+            public int CardId;
+            public int Count;
         }
 
         private static readonly FieldDef[] CardFields =
@@ -127,14 +154,33 @@ namespace TurnCard.Game.UI
         private readonly List<EnemyDefinition> m_Enemies = new List<EnemyDefinition>();
         private readonly List<GameObject> m_ListItems = new List<GameObject>();
         private readonly List<Row> m_Rows = new List<Row>();
+        private readonly List<MemberRow> m_MemberRows = new List<MemberRow>();
+        private readonly List<GameObject> m_PoolFieldRows = new List<GameObject>();
         private readonly Dictionary<int, Pending> m_Pending = new Dictionary<int, Pending>();
+
+        private readonly List<PoolGroup> m_PoolGroups = new List<PoolGroup>();
+        private readonly List<EncounterEntry> m_DeletedRows = new List<EncounterEntry>();
+        private readonly List<StarterEntryEdit> m_StarterEntries = new List<StarterEntryEdit>();
+        private readonly List<StarterDeckEntry> m_DeletedStarter = new List<StarterDeckEntry>();
+        private readonly List<GameObject> m_StarterPoolCells = new List<GameObject>();
+        private readonly List<GameObject> m_StarterDeckCells = new List<GameObject>();
+        private RectTransform m_ListPanel;
+        private RectTransform m_EditPanel;
 
         private Action m_OnSaved;
         private Action m_OnClosed;
         private bool m_Wired;
         private bool m_ShowEnemies;
+        private bool m_ShowPools;
+        private bool m_ShowStarter;
         private int m_SelectedCard = -1;
         private int m_SelectedEnemy = -1;
+        private int m_SelectedGroup = -1;
+        private int m_SelectedStarter = -1;
+        private bool m_PoolsLoaded;
+        private bool m_PoolDirty;
+        private bool m_StarterLoaded;
+        private bool m_StarterDirty;
 
         private UnityEngine.Object m_CurrentAsset;
         private SerializedObject m_CurrentSo;
@@ -176,8 +222,12 @@ namespace TurnCard.Game.UI
             m_Cards.Sort((a, b) => a.Id.CompareTo(b.Id));
             m_Enemies.Sort((a, b) => a.Id.CompareTo(b.Id));
 
+            // 先把怪物池/初始卡组读进来，页签计数不会显示 0
+            LoadPoolGroups();
+            LoadStarterEntries();
+
             WireStatic();
-            ShowTab(false);
+            ShowTab(false, false, false);
         }
 
         private void WireStatic()
@@ -192,13 +242,55 @@ namespace TurnCard.Game.UI
             if (btnTabCards != null)
             {
                 btnTabCards.onClick.RemoveAllListeners();
-                btnTabCards.onClick.AddListener(() => ShowTab(false));
+                btnTabCards.onClick.AddListener(() => ShowTab(false, false, false));
             }
 
             if (btnTabEnemies != null)
             {
                 btnTabEnemies.onClick.RemoveAllListeners();
-                btnTabEnemies.onClick.AddListener(() => ShowTab(true));
+                btnTabEnemies.onClick.AddListener(() => ShowTab(true, false, false));
+            }
+
+            if (btnTabPools != null)
+            {
+                btnTabPools.onClick.RemoveAllListeners();
+                btnTabPools.onClick.AddListener(() => ShowTab(false, true, false));
+            }
+
+            if (btnTabDeck != null)
+            {
+                btnTabDeck.onClick.RemoveAllListeners();
+                btnTabDeck.onClick.AddListener(() => ShowTab(false, false, true));
+            }
+
+            if (btnAddStarter != null)
+            {
+                btnAddStarter.onClick.RemoveAllListeners();
+                btnAddStarter.onClick.AddListener(AddStarterEntry);
+            }
+
+            if (btnDeleteStarter != null)
+            {
+                btnDeleteStarter.onClick.RemoveAllListeners();
+                btnDeleteStarter.onClick.AddListener(DeleteStarterEntry);
+            }
+
+            if (btnAddGroup != null)
+            {
+                btnAddGroup.onClick.RemoveAllListeners();
+                btnAddGroup.onClick.AddListener(AddPoolGroup);
+            }
+
+            if (btnAddMember != null)
+            {
+                btnAddMember.onClick.RemoveAllListeners();
+                btnAddMember.onClick.AddListener(AddPoolMember);
+            }
+
+            if (btnDeleteGroup != null)
+            {
+                btnDeleteGroup.onClick.RemoveAllListeners();
+                btnDeleteGroup.onClick.AddListener(DeletePoolGroup);
             }
 
             if (btnSave != null)
@@ -224,14 +316,44 @@ namespace TurnCard.Game.UI
             }
         }
 
-        private void ShowTab(bool enemies)
+        private void ShowTab(bool enemies, bool pools, bool starter)
         {
             FlushRows();
             m_ShowEnemies = enemies;
+            m_ShowPools = pools;
+            m_ShowStarter = starter;
+
+            bool starterPage = starter && goStarterPanel != null;
+            if (goPanel != null)
+            {
+                if (m_ListPanel == null)
+                {
+                    m_ListPanel = goPanel.Find("goListPanel") as RectTransform;
+                }
+
+                if (m_EditPanel == null)
+                {
+                    m_EditPanel = goPanel.Find("goEditPanel") as RectTransform;
+                }
+            }
+
+            if (m_ListPanel != null) m_ListPanel.gameObject.SetActive(!starterPage);
+            if (m_EditPanel != null) m_EditPanel.gameObject.SetActive(!starterPage);
+            if (goStarterPanel != null) goStarterPanel.gameObject.SetActive(starterPage);
+
+            if (pools && !m_PoolsLoaded)
+            {
+                LoadPoolGroups();
+            }
+
+            if (starter && !m_StarterLoaded)
+            {
+                LoadStarterEntries();
+            }
 
             if (btnTabCards != null)
             {
-                SetButtonColor(btnTabCards, !enemies);
+                SetButtonColor(btnTabCards, !enemies && !pools && !starter);
                 SetButtonCaption(btnTabCards, "卡牌 " + m_Cards.Count);
             }
 
@@ -241,12 +363,63 @@ namespace TurnCard.Game.UI
                 SetButtonCaption(btnTabEnemies, "敌人 " + m_Enemies.Count);
             }
 
+            if (btnTabPools != null)
+            {
+                SetButtonColor(btnTabPools, pools);
+                SetButtonCaption(btnTabPools, "怪物池 " + m_PoolGroups.Count);
+            }
+
+            if (btnTabDeck != null)
+            {
+                SetButtonColor(btnTabDeck, starter);
+                SetButtonCaption(btnTabDeck, "初始卡组 " + StarterTotalCount());
+            }
+
+            if (btnAddGroup != null)
+            {
+                btnAddGroup.gameObject.SetActive(pools);
+            }
+
+            if (btnAddMember != null)
+            {
+                btnAddMember.gameObject.SetActive(pools);
+            }
+
+            if (btnDeleteGroup != null)
+            {
+                btnDeleteGroup.gameObject.SetActive(pools);
+            }
+
+            if (btnAddStarter != null)
+            {
+                btnAddStarter.gameObject.SetActive(false);
+            }
+
+            if (btnDeleteStarter != null)
+            {
+                btnDeleteStarter.gameObject.SetActive(false);
+            }
+
             BuildList();
-            Select(enemies ? m_SelectedEnemy : m_SelectedCard);
+            Select(starter
+                ? m_SelectedStarter
+                : pools ? m_SelectedGroup : enemies ? m_SelectedEnemy : m_SelectedCard);
         }
 
         private void BuildList()
         {
+            if (m_ShowPools)
+            {
+                BuildPoolList();
+                return;
+            }
+
+            if (m_ShowStarter)
+            {
+                // 初始卡组页自带左右两个网格，不走通用列表
+                return;
+            }
+
             foreach (GameObject item in m_ListItems)
             {
                 if (item != null)
@@ -280,6 +453,7 @@ namespace TurnCard.Game.UI
 
                 string caption = m_ShowEnemies ? DescribeEnemy(m_Enemies[i]) : DescribeCard(m_Cards[i]);
                 SetButtonCaption(item, caption);
+                SetListItemArt(item, m_ShowEnemies ? m_Enemies[i].Front.Art : m_Cards[i].Front.Art);
 
                 item.onClick.RemoveAllListeners();
                 item.onClick.AddListener(() =>
@@ -309,7 +483,11 @@ namespace TurnCard.Game.UI
 
         private void RefreshItemColors()
         {
-            int selected = m_ShowEnemies ? m_SelectedEnemy : m_SelectedCard;
+            int selected = m_ShowStarter
+                ? m_SelectedStarter
+                : m_ShowPools
+                    ? m_SelectedGroup
+                    : m_ShowEnemies ? m_SelectedEnemy : m_SelectedCard;
             for (int i = 0; i < m_ListItems.Count; i++)
             {
                 if (m_ListItems[i] == null)
@@ -327,6 +505,25 @@ namespace TurnCard.Game.UI
 
         private void Select(int index)
         {
+            if (m_ShowStarter)
+            {
+                BuildStarterPage();
+                return;
+            }
+
+            if (m_ShowPools)
+            {
+                if (index < 0 && m_PoolGroups.Count > 0)
+                {
+                    index = 0;
+                }
+
+                m_SelectedGroup = index >= 0 && index < m_PoolGroups.Count ? index : -1;
+                RefreshItemColors();
+                BuildFields();
+                return;
+            }
+
             if (m_ShowEnemies)
             {
                 if (index < 0 && m_Enemies.Count > 0)
@@ -353,6 +550,20 @@ namespace TurnCard.Game.UI
         private void BuildFields()
         {
             ClearRows();
+            ClearMemberRows();
+            ClearPoolFieldRows();
+
+            if (m_ShowPools)
+            {
+                BuildPoolFields();
+                return;
+            }
+
+            if (m_ShowStarter)
+            {
+                BuildStarterPage();
+                return;
+            }
 
             m_CurrentAsset = null;
             m_CurrentSo = null;
@@ -764,18 +975,1371 @@ namespace TurnCard.Game.UI
             m_Rows.Clear();
         }
 
+        private void ClearMemberRows()
+        {
+            foreach (MemberRow row in m_MemberRows)
+            {
+                if (row.Root != null)
+                {
+                    row.Root.SetActive(false);
+                    Destroy(row.Root);
+                }
+            }
+
+            m_MemberRows.Clear();
+        }
+
+        private void ClearPoolFieldRows()
+        {
+            foreach (GameObject row in m_PoolFieldRows)
+            {
+                if (row != null)
+                {
+                    row.SetActive(false);
+                    Destroy(row);
+                }
+            }
+
+            m_PoolFieldRows.Clear();
+        }
+
+        // ---------------------------------------------------------------- 怪物池
+
+        private void LoadPoolGroups()
+        {
+            m_PoolGroups.Clear();
+            m_DeletedRows.Clear();
+            m_PoolsLoaded = true;
+            m_PoolDirty = false;
+            m_SelectedGroup = -1;
+
+            var content = Resources.Load<BattleContent>("BattleContent");
+            if (content == null || content.Encounters == null)
+            {
+                return;
+            }
+
+            var map = new Dictionary<string, PoolGroup>();
+            foreach (EncounterEntry entry in content.Encounters)
+            {
+                if (entry == null)
+                {
+                    continue;
+                }
+
+                string key = (int)entry.Pool + ":" + entry.Group;
+                if (!map.TryGetValue(key, out PoolGroup group))
+                {
+                    group = new PoolGroup { Pool = entry.Pool, Group = entry.Group };
+                    map[key] = group;
+                }
+
+                group.Rows.Add(entry);
+            }
+
+            foreach (PoolGroup group in map.Values)
+            {
+                group.Rows.Sort((a, b) => a.Order.CompareTo(b.Order));
+                foreach (EncounterEntry row in group.Rows)
+                {
+                    group.Members.Add(row.EnemyId);
+                }
+
+                m_PoolGroups.Add(group);
+            }
+
+            SortPoolGroups();
+            m_SelectedGroup = m_PoolGroups.Count > 0 ? 0 : -1;
+
+            if (btnTabPools != null)
+            {
+                SetButtonCaption(btnTabPools, "怪物池 " + m_PoolGroups.Count);
+            }
+        }
+
+        private void SortPoolGroups()
+        {
+            m_PoolGroups.Sort((a, b) =>
+            {
+                int poolCompare = ((int)a.Pool).CompareTo((int)b.Pool);
+                return poolCompare != 0 ? poolCompare : a.Group.CompareTo(b.Group);
+            });
+        }
+
+        private void BuildPoolList()
+        {
+            foreach (GameObject item in m_ListItems)
+            {
+                if (item != null)
+                {
+                    item.SetActive(false);
+                    Destroy(item);
+                }
+            }
+
+            m_ListItems.Clear();
+
+            if (goListContent == null)
+            {
+                return;
+            }
+
+            Canvas.ForceUpdateCanvases();
+            float width = Mathf.Max(220f, goListContent.rect.width - 16f);
+            int count = m_PoolGroups.Count;
+
+            for (int i = 0; i < count; i++)
+            {
+                int index = i;
+                Button item = Instantiate(btnItemTemplate, goListContent, false);
+                item.gameObject.SetActive(true);
+                item.name = "Item_" + index;
+
+                var rect = (RectTransform)item.transform;
+                rect.sizeDelta = new Vector2(width, ListItemHeight);
+                rect.anchoredPosition = new Vector2(0f, -4f - index * (ListItemHeight + ListItemGap));
+
+                SetButtonCaption(item, DescribePoolGroup(m_PoolGroups[i]));
+                SetListItemArt(item, FirstMemberArt(m_PoolGroups[i]));
+
+                item.onClick.RemoveAllListeners();
+                item.onClick.AddListener(() =>
+                {
+                    m_SelectedGroup = index;
+                    BuildFields();
+                    RefreshItemColors();
+                });
+
+                m_ListItems.Add(item.gameObject);
+            }
+
+            goListContent.sizeDelta = new Vector2(0f,
+                8f + count * (ListItemHeight + ListItemGap));
+            RefreshItemColors();
+        }
+
+        private string DescribePoolGroup(PoolGroup group)
+        {
+            var members = new System.Text.StringBuilder();
+            for (int i = 0; i < group.Members.Count; i++)
+            {
+                if (i > 0)
+                {
+                    members.Append(" + ");
+                }
+
+                members.Append(EnemyName(group.Members[i]));
+            }
+
+            return PoolName(group.Pool) + " #" + group.Group + "  " +
+                   (members.Length > 0 ? members.ToString() : "(空)");
+        }
+
+        private string EnemyName(int id)
+        {
+            foreach (EnemyDefinition enemy in m_Enemies)
+            {
+                if (enemy.Id == id)
+                {
+                    return enemy.Front.DisplayName;
+                }
+            }
+
+            return "?" + id;
+        }
+
+        private int EnemyIndex(int id)
+        {
+            for (int i = 0; i < m_Enemies.Count; i++)
+            {
+                if (m_Enemies[i].Id == id)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private static string PoolName(EnemyPool pool)
+        {
+            return pool == EnemyPool.Elite ? "精英" :
+                pool == EnemyPool.Boss ? "首领" : "普通";
+        }
+
+        private void BuildPoolFields()
+        {
+            if (m_SelectedGroup < 0 || m_SelectedGroup >= m_PoolGroups.Count)
+            {
+                SetStatus("左侧选择一个怪物组合");
+                if (btnAddMember != null) btnAddMember.interactable = false;
+                if (btnDeleteGroup != null) btnDeleteGroup.interactable = false;
+                return;
+            }
+
+            PoolGroup group = m_PoolGroups[m_SelectedGroup];
+
+            CreatePoolEnumRow(group, 0);
+            CreatePoolInfoRow("#" + group.Group, 1);
+
+            for (int i = 0; i < group.Members.Count; i++)
+            {
+                CreatePoolMemberRow(group, i, 2 + i);
+            }
+
+            int rows = 2 + group.Members.Count;
+            if (goEditContent != null)
+            {
+                goEditContent.sizeDelta = new Vector2(0f, 8f + rows * (RowHeight + RowGap));
+            }
+
+            int poolCount = 0;
+            foreach (PoolGroup item in m_PoolGroups)
+            {
+                if (item.Pool == group.Pool)
+                {
+                    poolCount++;
+                }
+            }
+
+            SetStatus(PoolName(group.Pool) + "池 · " + poolCount + " 个组合 · 点「保存」写回 Encounters");
+            if (btnAddMember != null) btnAddMember.interactable = group.Members.Count < 3;
+            if (btnDeleteGroup != null) btnDeleteGroup.interactable = true;
+        }
+
+        private void CreatePoolEnumRow(PoolGroup group, int index)
+        {
+            GameObject go = Instantiate(goRowTemplate.gameObject, goEditContent, false);
+            go.SetActive(true);
+            go.name = "Row_" + index;
+            ((RectTransform)go.transform).anchoredPosition =
+                new Vector2(0f, -6f - index * (RowHeight + RowGap));
+
+            var label = go.transform.Find("txtLabel") != null
+                ? go.transform.Find("txtLabel").GetComponent<TextMeshProUGUI>() : null;
+            var input = go.transform.Find("inputField") != null
+                ? go.transform.Find("inputField").GetComponent<TMP_InputField>() : null;
+            var dropdown = go.transform.Find("dropdown") != null
+                ? go.transform.Find("dropdown").GetComponent<TMP_Dropdown>() : null;
+            var minus = go.transform.Find("btnMinus") != null
+                ? go.transform.Find("btnMinus").GetComponent<Button>() : null;
+            var plus = go.transform.Find("btnPlus") != null
+                ? go.transform.Find("btnPlus").GetComponent<Button>() : null;
+
+            if (label != null) label.text = "所属池子";
+            if (input != null) input.gameObject.SetActive(false);
+            if (minus != null) minus.gameObject.SetActive(false);
+            if (plus != null) plus.gameObject.SetActive(false);
+
+            m_PoolFieldRows.Add(go);
+
+            if (dropdown == null)
+            {
+                return;
+            }
+
+            dropdown.gameObject.SetActive(true);
+            dropdown.onValueChanged.RemoveAllListeners();
+            dropdown.ClearOptions();
+            dropdown.AddOptions(new List<string>
+            {
+                PoolName(EnemyPool.Normal),
+                PoolName(EnemyPool.Elite),
+                PoolName(EnemyPool.Boss),
+            });
+            dropdown.SetValueWithoutNotify((int)group.Pool);
+            dropdown.RefreshShownValue();
+            dropdown.onValueChanged.AddListener(value =>
+            {
+                group.Pool = (EnemyPool)value;
+                group.Group = NextGroupNumber(group.Pool, group);
+                m_PoolDirty = true;
+                SortPoolGroups();
+                m_SelectedGroup = m_PoolGroups.IndexOf(group);
+                // 销毁当前下拉框会打断 TMP 的事件，推迟到下一帧重建
+                Invoke(nameof(RebuildPoolView), 0f);
+            });
+        }
+
+        private void CreatePoolInfoRow(string text, int index)
+        {
+            GameObject go = Instantiate(goRowTemplate.gameObject, goEditContent, false);
+            go.SetActive(true);
+            go.name = "Row_" + index;
+            ((RectTransform)go.transform).anchoredPosition =
+                new Vector2(0f, -6f - index * (RowHeight + RowGap));
+
+            var label = go.transform.Find("txtLabel") != null
+                ? go.transform.Find("txtLabel").GetComponent<TextMeshProUGUI>() : null;
+            var input = go.transform.Find("inputField") != null
+                ? go.transform.Find("inputField").GetComponent<TMP_InputField>() : null;
+            var dropdown = go.transform.Find("dropdown");
+            var minus = go.transform.Find("btnMinus");
+            var plus = go.transform.Find("btnPlus");
+
+            if (label != null) label.text = "组合编号";
+            if (dropdown != null) dropdown.gameObject.SetActive(false);
+            if (minus != null) minus.gameObject.SetActive(false);
+            if (plus != null) plus.gameObject.SetActive(false);
+
+            m_PoolFieldRows.Add(go);
+
+            if (input != null)
+            {
+                input.gameObject.SetActive(true);
+                input.text = text;
+                input.readOnly = true;
+                input.contentType = TMP_InputField.ContentType.Standard;
+                input.onEndEdit.RemoveAllListeners();
+            }
+        }
+
+        private void CreatePoolMemberRow(PoolGroup group, int index, int rowIndex)
+        {
+            GameObject go = Instantiate(goMemberTemplate.gameObject, goEditContent, false);
+            go.SetActive(true);
+            go.name = "Member_" + index;
+            ((RectTransform)go.transform).anchoredPosition =
+                new Vector2(0f, -6f - rowIndex * (RowHeight + RowGap));
+
+            var label = go.transform.Find("txtLabel") != null
+                ? go.transform.Find("txtLabel").GetComponent<TextMeshProUGUI>() : null;
+            var dropdown = go.transform.Find("dropdown") != null
+                ? go.transform.Find("dropdown").GetComponent<TMP_Dropdown>() : null;
+            var up = go.transform.Find("btnUp") != null
+                ? go.transform.Find("btnUp").GetComponent<Button>() : null;
+            var down = go.transform.Find("btnDown") != null
+                ? go.transform.Find("btnDown").GetComponent<Button>() : null;
+            var remove = go.transform.Find("btnRemove") != null
+                ? go.transform.Find("btnRemove").GetComponent<Button>() : null;
+
+            if (label != null) label.text = "成员 " + (index + 1);
+
+            if (dropdown != null)
+            {
+                dropdown.onValueChanged.RemoveAllListeners();
+                dropdown.ClearOptions();
+                var options = new List<string>(m_Enemies.Count);
+                foreach (EnemyDefinition enemy in m_Enemies)
+                {
+                    options.Add(enemy.Id + "  " + enemy.Front.DisplayName);
+                }
+
+                dropdown.AddOptions(options);
+                int enemyIndex = EnemyIndex(group.Members[index]);
+                if (enemyIndex < 0 && m_Enemies.Count > 0)
+                {
+                    enemyIndex = 0;
+                    group.Members[index] = m_Enemies[0].Id;
+                }
+
+                dropdown.SetValueWithoutNotify(Mathf.Max(0, enemyIndex));
+                dropdown.RefreshShownValue();
+                dropdown.onValueChanged.AddListener(value =>
+                {
+                    if (value >= 0 && value < m_Enemies.Count)
+                    {
+                        group.Members[index] = m_Enemies[value].Id;
+                        m_PoolDirty = true;
+                    }
+                });
+            }
+
+            int captured = index;
+            if (up != null)
+            {
+                up.interactable = index > 0;
+                up.onClick.RemoveAllListeners();
+                up.onClick.AddListener(() => MovePoolMember(group, captured, -1));
+            }
+
+            if (down != null)
+            {
+                down.interactable = index < group.Members.Count - 1;
+                down.onClick.RemoveAllListeners();
+                down.onClick.AddListener(() => MovePoolMember(group, captured, 1));
+            }
+
+            if (remove != null)
+            {
+                remove.interactable = group.Members.Count > 1;
+                remove.onClick.RemoveAllListeners();
+                remove.onClick.AddListener(() => RemovePoolMember(group, captured));
+            }
+
+            m_MemberRows.Add(new MemberRow { Root = go, Dropdown = dropdown, Index = index });
+        }
+
+        private void RebuildPoolView()
+        {
+            if (!m_ShowPools)
+            {
+                return;
+            }
+
+            BuildList();
+            BuildFields();
+        }
+
+        private int NextGroupNumber(EnemyPool pool, PoolGroup except)
+        {
+            int max = 0;
+            foreach (PoolGroup group in m_PoolGroups)
+            {
+                if (ReferenceEquals(group, except) || group.Pool != pool)
+                {
+                    continue;
+                }
+
+                max = Mathf.Max(max, group.Group);
+            }
+
+            return max + 1;
+        }
+
+        private void AddPoolGroup()
+        {
+            PoolGroup current = m_SelectedGroup >= 0 && m_SelectedGroup < m_PoolGroups.Count
+                ? m_PoolGroups[m_SelectedGroup]
+                : null;
+            EnemyPool pool = current != null ? current.Pool : EnemyPool.Normal;
+
+            var group = new PoolGroup
+            {
+                Pool = pool,
+                Group = NextGroupNumber(pool, null),
+                IsNew = true,
+            };
+
+            if (m_Enemies.Count > 0)
+            {
+                group.Members.Add(m_Enemies[0].Id);
+            }
+
+            m_PoolGroups.Add(group);
+            SortPoolGroups();
+            m_SelectedGroup = m_PoolGroups.IndexOf(group);
+            m_PoolDirty = true;
+            BuildList();
+            BuildFields();
+        }
+
+        private void DeletePoolGroup()
+        {
+            if (m_SelectedGroup < 0 || m_SelectedGroup >= m_PoolGroups.Count)
+            {
+                return;
+            }
+
+            PoolGroup group = m_PoolGroups[m_SelectedGroup];
+            if (!group.IsNew)
+            {
+                m_DeletedRows.AddRange(group.Rows);
+            }
+
+            m_PoolGroups.RemoveAt(m_SelectedGroup);
+            m_SelectedGroup = m_PoolGroups.Count == 0
+                ? -1
+                : Mathf.Min(m_SelectedGroup, m_PoolGroups.Count - 1);
+            m_PoolDirty = true;
+            BuildList();
+            BuildFields();
+        }
+
+        private void AddPoolMember()
+        {
+            if (m_SelectedGroup < 0 || m_SelectedGroup >= m_PoolGroups.Count || m_Enemies.Count == 0)
+            {
+                return;
+            }
+
+            PoolGroup group = m_PoolGroups[m_SelectedGroup];
+            if (group.Members.Count >= 3)
+            {
+                SetStatus("一个组合最多 3 个敌人");
+                return;
+            }
+
+            group.Members.Add(m_Enemies[0].Id);
+            m_PoolDirty = true;
+            BuildFields();
+        }
+
+        private void RemovePoolMember(PoolGroup group, int index)
+        {
+            if (index < 0 || index >= group.Members.Count || group.Members.Count <= 1)
+            {
+                return;
+            }
+
+            group.Members.RemoveAt(index);
+            m_PoolDirty = true;
+            BuildFields();
+        }
+
+        private void MovePoolMember(PoolGroup group, int index, int delta)
+        {
+            int target = index + delta;
+            if (index < 0 || index >= group.Members.Count ||
+                target < 0 || target >= group.Members.Count)
+            {
+                return;
+            }
+
+            int temp = group.Members[index];
+            group.Members[index] = group.Members[target];
+            group.Members[target] = temp;
+            m_PoolDirty = true;
+            BuildFields();
+        }
+
         // ---------------------------------------------------------------- 保存
+
+        /// <summary>
+        /// 局部重建 BattleContent：设计者模式可能新增/删除了 EncounterEntry 资产，
+        /// 内容索引必须重新收集，否则战斗中还是旧阵容。
+        /// 这里不能调用 Editor 目录下的 DataTableImporter：运行时程序集引用不到编辑器程序集。
+        /// </summary>
+        private static void RefreshContentIndex()
+        {
+            var content = Resources.Load<BattleContent>("BattleContent");
+            if (content == null)
+            {
+                return;
+            }
+
+            // 只重收怪物池；卡牌/敌人等数组沿用原引用与原顺序。
+            // 怪物池也尽量沿用原顺序，只把被删的剔掉、新增的接在末尾，
+            // 避免每次保存都把 BattleContent 洗一遍。
+            var encounters = new List<EncounterEntry>();
+            var seen = new HashSet<EncounterEntry>();
+            if (content.Encounters != null)
+            {
+                foreach (EncounterEntry existing in content.Encounters)
+                {
+                    if (existing != null)
+                    {
+                        encounters.Add(existing);
+                        seen.Add(existing);
+                    }
+                }
+            }
+
+            EncounterEntry[] all = LoadAll<EncounterEntry>(
+                "Assets/Game/Data/Generated/Encounters");
+            Array.Sort(all, (a, b) =>
+            {
+                int compare = ((int)a.Pool).CompareTo((int)b.Pool);
+                if (compare != 0)
+                {
+                    return compare;
+                }
+
+                compare = a.Group.CompareTo(b.Group);
+                if (compare != 0)
+                {
+                    return compare;
+                }
+
+                compare = a.Order.CompareTo(b.Order);
+                return compare != 0
+                    ? compare
+                    : string.CompareOrdinal(AssetDatabase.GetAssetPath(a),
+                        AssetDatabase.GetAssetPath(b));
+            });
+
+            foreach (EncounterEntry entry in all)
+            {
+                if (!seen.Contains(entry))
+                {
+                    encounters.Add(entry);
+                }
+            }
+
+            content.SetContent(content.Cards, content.Enemies, content.Keywords,
+                content.StarterDeck, content.EnemyIntents, encounters.ToArray(), content.Buffs);
+
+            EditorUtility.SetDirty(content);
+            AssetDatabase.SaveAssets();
+        }
+
+        private static T[] LoadAll<T>(string folder) where T : ScriptableObject
+        {
+            var result = new List<T>();
+            foreach (string guid in AssetDatabase.FindAssets("t:" + typeof(T).Name, new[] { folder }))
+            {
+                T asset = AssetDatabase.LoadAssetAtPath<T>(AssetDatabase.GUIDToAssetPath(guid));
+                if (asset != null)
+                {
+                    result.Add(asset);
+                }
+            }
+
+            return result.ToArray();
+        }
+
+        // ---------------------------------------------------------------- 初始卡组
+
+        private void LoadStarterEntries()
+        {
+            m_StarterEntries.Clear();
+            m_DeletedStarter.Clear();
+            m_StarterLoaded = true;
+            m_StarterDirty = false;
+            m_SelectedStarter = -1;
+
+            var content = Resources.Load<BattleContent>("BattleContent");
+            if (content != null && content.StarterDeck != null)
+            {
+                foreach (StarterDeckEntry entry in content.StarterDeck)
+                {
+                    if (entry == null)
+                    {
+                        continue;
+                    }
+
+                    m_StarterEntries.Add(new StarterEntryEdit
+                    {
+                        Asset = entry,
+                        CardId = entry.CardId,
+                        Count = Mathf.Max(1, entry.Count),
+                    });
+                }
+            }
+
+            m_StarterEntries.Sort((a, b) => a.CardId.CompareTo(b.CardId));
+            m_SelectedStarter = m_StarterEntries.Count > 0 ? 0 : -1;
+            UpdateStarterTabCaption();
+        }
+
+        private int StarterTotalCount()
+        {
+            int total = 0;
+            foreach (StarterEntryEdit entry in m_StarterEntries)
+            {
+                total += Mathf.Max(0, entry.Count);
+            }
+
+            return total;
+        }
+
+        private void UpdateStarterTabCaption()
+        {
+            if (btnTabDeck != null)
+            {
+                SetButtonCaption(btnTabDeck, "初始卡组 " + StarterTotalCount());
+            }
+        }
+
+        private void BuildStarterPage()
+        {
+            if (goStarterPanel == null)
+            {
+                return;
+            }
+
+            BuildStarterPool();
+            BuildStarterDeck();
+            SetStatus("点左侧卡牌加入一张，点右侧卡牌移出一张 · 保存后下一局新游戏生效");
+        }
+
+        private void BuildStarterPool()
+        {
+            if (goStarterPoolContent == null)
+            {
+                return;
+            }
+
+            ClearStarterCells(m_StarterPoolCells, goStarterPoolContent);
+            foreach (CardDefinition card in m_Cards)
+            {
+                m_StarterPoolCells.Add(CreateStarterCardCell(goStarterPoolContent, card, false, 0));
+            }
+
+            LayoutStarterGrid(goStarterPoolContent, scrollStarterPool, m_StarterPoolCells);
+            if (txtStarterPoolHeader != null)
+            {
+                txtStarterPoolHeader.text = "全牌池 · " + m_Cards.Count + " 张";
+            }
+        }
+
+        private void BuildStarterDeck()
+        {
+            if (goStarterDeckContent == null)
+            {
+                return;
+            }
+
+            ClearStarterCells(m_StarterDeckCells, goStarterDeckContent);
+            foreach (StarterEntryEdit entry in m_StarterEntries)
+            {
+                CardDefinition card = FindCard(entry.CardId);
+                if (card != null)
+                {
+                    m_StarterDeckCells.Add(CreateStarterCardCell(goStarterDeckContent, card, true, entry.Count));
+                }
+            }
+
+            LayoutStarterGrid(goStarterDeckContent, scrollStarterDeck, m_StarterDeckCells);
+            if (txtStarterDeckHeader != null)
+            {
+                txtStarterDeckHeader.text = "初始卡组 · " + StarterTotalCount() + " 张";
+            }
+
+            UpdateStarterTabCaption();
+        }
+
+        private CardDefinition FindCard(int cardId)
+        {
+            foreach (CardDefinition card in m_Cards)
+            {
+                if (card.Id == cardId)
+                {
+                    return card;
+                }
+            }
+
+            return null;
+        }
+
+        private GameObject CreateStarterCardCell(RectTransform content, CardDefinition def,
+            bool inDeck, int count)
+        {
+            RectTransform cell = UiFactory.CreateRect(content,
+                "StarterCard_" + def.Id + "_" + (inDeck ? "D" : "P"));
+            cell.anchorMin = new Vector2(0.5f, 0.5f);
+            cell.anchorMax = new Vector2(0.5f, 0.5f);
+            cell.pivot = new Vector2(0.5f, 0.5f);
+            cell.sizeDelta = new Vector2(CardView.CardWidth, CardView.CardHeight);
+
+            CardView view = CardView.Create(cell, new CardInstance(def));
+            if (view != null)
+            {
+                view.Rect.anchoredPosition = Vector2.zero;
+                view.ChoiceMode = true;
+                view.Interactable = true;
+                view.Clicked += _ => OnStarterCardClicked(def.Id, inDeck);
+            }
+
+            if (count > 1)
+            {
+                AddStarterBadge(cell, "×" + count);
+            }
+
+            return cell.gameObject;
+        }
+
+        private void OnStarterCardClicked(int cardId, bool inDeck)
+        {
+            if (inDeck)
+            {
+                RemoveStarterCopy(cardId);
+            }
+            else
+            {
+                AddStarterCopy(cardId);
+            }
+        }
+
+        private void AddStarterCopy(int cardId)
+        {
+            StarterEntryEdit entry = FindStarterEntry(cardId);
+            if (entry == null)
+            {
+                entry = new StarterEntryEdit { CardId = cardId, Count = 1 };
+                m_StarterEntries.Add(entry);
+                m_StarterEntries.Sort((a, b) => a.CardId.CompareTo(b.CardId));
+            }
+            else
+            {
+                entry.Count++;
+            }
+
+            m_StarterDirty = true;
+            BuildStarterDeck();
+            SetStatus("共 " + StarterTotalCount() + " 张 · 保存后下一局新游戏生效");
+        }
+
+        private void RemoveStarterCopy(int cardId)
+        {
+            StarterEntryEdit entry = FindStarterEntry(cardId);
+            if (entry == null)
+            {
+                return;
+            }
+
+            entry.Count--;
+            if (entry.Count <= 0)
+            {
+                m_StarterEntries.Remove(entry);
+                if (entry.Asset != null)
+                {
+                    m_DeletedStarter.Add(entry.Asset);
+                }
+            }
+
+            m_StarterDirty = true;
+            BuildStarterDeck();
+            SetStatus("共 " + StarterTotalCount() + " 张 · 保存后下一局新游戏生效");
+        }
+
+        private StarterEntryEdit FindStarterEntry(int cardId)
+        {
+            foreach (StarterEntryEdit entry in m_StarterEntries)
+            {
+                if (entry.CardId == cardId)
+                {
+                    return entry;
+                }
+            }
+
+            return null;
+        }
+
+        private static void AddStarterBadge(RectTransform cell, string text)
+        {
+            RectTransform badge = UiFactory.CreateRect(cell, "goBadge_" + text);
+            badge.anchorMin = new Vector2(1f, 0f);
+            badge.anchorMax = new Vector2(1f, 0f);
+            badge.pivot = new Vector2(1f, 0f);
+            badge.anchoredPosition = new Vector2(-8f, 8f);
+            badge.sizeDelta = new Vector2(58f, 30f);
+
+            var image = badge.gameObject.AddComponent<Image>();
+            image.color = new Color(0f, 0f, 0f, 0.78f);
+            image.raycastTarget = false;
+
+            TextMeshProUGUI label = UiFactory.CreateLabel(badge, "txtBadge", text, 20f,
+                Color.white, badge.sizeDelta, new Vector2(0.5f, 0.5f), Vector2.zero);
+            label.raycastTarget = false;
+        }
+
+        private void LayoutStarterGrid(RectTransform content, ScrollRect scroll,
+            List<GameObject> cells)
+        {
+            const float padding = 20f;
+            const float gap = 20f;
+            if (content == null)
+            {
+                return;
+            }
+
+            if (cells.Count == 0)
+            {
+                content.sizeDelta = new Vector2(0f, padding * 2f);
+                return;
+            }
+
+            Canvas.ForceUpdateCanvases();
+            float width = scroll != null && scroll.viewport != null
+                ? scroll.viewport.rect.width
+                : 792f;
+            float cellWidth = CardView.CardWidth;
+            float cellHeight = CardView.CardHeight;
+            int columns = Mathf.FloorToInt((width + gap) / (cellWidth + gap));
+            columns = Mathf.Clamp(columns, 1, cells.Count);
+
+            int rows = Mathf.CeilToInt(cells.Count / (float)columns);
+            float contentHeight = padding * 2f + rows * cellHeight +
+                                  Mathf.Max(0, rows - 1) * gap;
+            content.sizeDelta = new Vector2(0f, contentHeight);
+
+            float centerY = contentHeight * 0.5f;
+            for (int i = 0; i < cells.Count; i++)
+            {
+                if (cells[i] == null)
+                {
+                    continue;
+                }
+
+                int row = i / columns;
+                int column = i % columns;
+                int inRow = Mathf.Min(columns, cells.Count - row * columns);
+                float rowWidth = inRow * cellWidth + (inRow - 1) * gap;
+                float left = -rowWidth * 0.5f + cellWidth * 0.5f;
+
+                ((RectTransform)cells[i].transform).anchoredPosition = new Vector2(
+                    left + column * (cellWidth + gap),
+                    centerY - padding - cellHeight * 0.5f - row * (cellHeight + gap));
+            }
+        }
+
+        private static void ClearStarterCells(List<GameObject> cells, RectTransform content)
+        {
+            foreach (GameObject cell in cells)
+            {
+                if (cell != null)
+                {
+                    cell.SetActive(false);
+                    Destroy(cell);
+                }
+            }
+
+            cells.Clear();
+        }
+
+        private void BuildStarterList()
+        {
+            foreach (GameObject item in m_ListItems)
+            {
+                if (item != null)
+                {
+                    item.SetActive(false);
+                    Destroy(item);
+                }
+            }
+
+            m_ListItems.Clear();
+
+            if (goListContent == null)
+            {
+                return;
+            }
+
+            Canvas.ForceUpdateCanvases();
+            float width = Mathf.Max(220f, goListContent.rect.width - 16f);
+            int count = m_StarterEntries.Count;
+
+            for (int i = 0; i < count; i++)
+            {
+                int index = i;
+                StarterEntryEdit entry = m_StarterEntries[i];
+                Button item = Instantiate(btnItemTemplate, goListContent, false);
+                item.gameObject.SetActive(true);
+                item.name = "Item_" + index;
+
+                var rect = (RectTransform)item.transform;
+                rect.sizeDelta = new Vector2(width, ListItemHeight);
+                rect.anchoredPosition = new Vector2(0f, -4f - index * (ListItemHeight + ListItemGap));
+
+                SetButtonCaption(item, CardName(entry.CardId) + "  ×" + entry.Count);
+                SetListItemArt(item, CardArt(entry.CardId));
+
+                item.onClick.RemoveAllListeners();
+                item.onClick.AddListener(() =>
+                {
+                    m_SelectedStarter = index;
+                    BuildFields();
+                    RefreshItemColors();
+                });
+
+                m_ListItems.Add(item.gameObject);
+            }
+
+            goListContent.sizeDelta = new Vector2(0f,
+                8f + count * (ListItemHeight + ListItemGap));
+            RefreshItemColors();
+        }
+
+        private string CardName(int id)
+        {
+            foreach (CardDefinition card in m_Cards)
+            {
+                if (card.Id == id)
+                {
+                    return card.Front.DisplayName;
+                }
+            }
+
+            return "?" + id;
+        }
+
+        private Sprite CardArt(int id)
+        {
+            foreach (CardDefinition card in m_Cards)
+            {
+                if (card.Id == id)
+                {
+                    return card.Front.Art;
+                }
+            }
+
+            return null;
+        }
+
+        private int CardIndex(int id)
+        {
+            for (int i = 0; i < m_Cards.Count; i++)
+            {
+                if (m_Cards[i].Id == id)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private void BuildStarterFields()
+        {
+            if (m_SelectedStarter < 0 || m_SelectedStarter >= m_StarterEntries.Count)
+            {
+                SetStatus("左侧选择一条初始卡牌；点「添加卡牌」新增");
+                if (btnDeleteStarter != null) btnDeleteStarter.interactable = false;
+                return;
+            }
+
+            StarterEntryEdit entry = m_StarterEntries[m_SelectedStarter];
+            CreateStarterCardRow(entry, 0);
+            CreateStarterCountRow(entry, 1);
+
+            if (goEditContent != null)
+            {
+                goEditContent.sizeDelta = new Vector2(0f, 8f + 2 * (RowHeight + RowGap));
+            }
+
+            SetStatus("共 " + StarterTotalCount() + " 张 · 保存后下一局新游戏生效");
+            if (btnDeleteStarter != null) btnDeleteStarter.interactable = true;
+        }
+
+        private void CreateStarterCardRow(StarterEntryEdit entry, int index)
+        {
+            GameObject go = Instantiate(goRowTemplate.gameObject, goEditContent, false);
+            go.SetActive(true);
+            go.name = "Row_" + index;
+            ((RectTransform)go.transform).anchoredPosition =
+                new Vector2(0f, -6f - index * (RowHeight + RowGap));
+            m_PoolFieldRows.Add(go);
+
+            var label = go.transform.Find("txtLabel") != null
+                ? go.transform.Find("txtLabel").GetComponent<TextMeshProUGUI>() : null;
+            var input = go.transform.Find("inputField") != null
+                ? go.transform.Find("inputField").GetComponent<TMP_InputField>() : null;
+            var dropdown = go.transform.Find("dropdown") != null
+                ? go.transform.Find("dropdown").GetComponent<TMP_Dropdown>() : null;
+            var minus = go.transform.Find("btnMinus");
+            var plus = go.transform.Find("btnPlus");
+
+            if (label != null) label.text = "卡牌";
+            if (input != null) input.gameObject.SetActive(false);
+            if (minus != null) minus.gameObject.SetActive(false);
+            if (plus != null) plus.gameObject.SetActive(false);
+
+            if (dropdown == null)
+            {
+                return;
+            }
+
+            dropdown.gameObject.SetActive(true);
+            dropdown.onValueChanged.RemoveAllListeners();
+            dropdown.ClearOptions();
+            var options = new List<string>(m_Cards.Count);
+            foreach (CardDefinition card in m_Cards)
+            {
+                options.Add(card.Id + "  " + card.Front.DisplayName);
+            }
+
+            dropdown.AddOptions(options);
+            dropdown.SetValueWithoutNotify(Mathf.Max(0, CardIndex(entry.CardId)));
+            dropdown.RefreshShownValue();
+            dropdown.onValueChanged.AddListener(value =>
+            {
+                if (value >= 0 && value < m_Cards.Count)
+                {
+                    entry.CardId = m_Cards[value].Id;
+                    m_StarterDirty = true;
+                    BuildList();
+                    UpdateStarterTabCaption();
+                }
+            });
+        }
+
+        private void CreateStarterCountRow(StarterEntryEdit entry, int index)
+        {
+            GameObject go = Instantiate(goRowTemplate.gameObject, goEditContent, false);
+            go.SetActive(true);
+            go.name = "Row_" + index;
+            ((RectTransform)go.transform).anchoredPosition =
+                new Vector2(0f, -6f - index * (RowHeight + RowGap));
+            m_PoolFieldRows.Add(go);
+
+            var label = go.transform.Find("txtLabel") != null
+                ? go.transform.Find("txtLabel").GetComponent<TextMeshProUGUI>() : null;
+            var input = go.transform.Find("inputField") != null
+                ? go.transform.Find("inputField").GetComponent<TMP_InputField>() : null;
+            var dropdown = go.transform.Find("dropdown");
+            var minus = go.transform.Find("btnMinus") != null
+                ? go.transform.Find("btnMinus").GetComponent<Button>() : null;
+            var plus = go.transform.Find("btnPlus") != null
+                ? go.transform.Find("btnPlus").GetComponent<Button>() : null;
+
+            if (label != null) label.text = "数量";
+            if (dropdown != null) dropdown.gameObject.SetActive(false);
+
+            if (input != null)
+            {
+                input.gameObject.SetActive(true);
+                input.contentType = TMP_InputField.ContentType.IntegerNumber;
+                input.characterLimit = 2;
+                input.SetTextWithoutNotify(entry.Count.ToString());
+                input.onValueChanged.RemoveAllListeners();
+                input.onValueChanged.AddListener(text =>
+                {
+                    if (int.TryParse(text, out int value) && value >= 1 && value <= 99)
+                    {
+                        entry.Count = value;
+                        m_StarterDirty = true;
+                        BuildList();
+                        UpdateStarterTabCaption();
+                        SetStatus("共 " + StarterTotalCount() + " 张 · 保存后下一局新游戏生效");
+                    }
+                });
+            }
+
+            if (minus != null)
+            {
+                minus.gameObject.SetActive(true);
+                minus.onClick.RemoveAllListeners();
+                minus.onClick.AddListener(() => SetStarterCount(entry, entry.Count - 1, input));
+            }
+
+            if (plus != null)
+            {
+                plus.gameObject.SetActive(true);
+                plus.onClick.RemoveAllListeners();
+                plus.onClick.AddListener(() => SetStarterCount(entry, entry.Count + 1, input));
+            }
+        }
+
+        private void SetStarterCount(StarterEntryEdit entry, int value, TMP_InputField input)
+        {
+            int clamped = Mathf.Clamp(value, 1, 99);
+            entry.Count = clamped;
+            m_StarterDirty = true;
+            if (input != null)
+            {
+                input.SetTextWithoutNotify(clamped.ToString());
+            }
+
+            BuildList();
+            UpdateStarterTabCaption();
+            SetStatus("共 " + StarterTotalCount() + " 张 · 保存后下一局新游戏生效");
+        }
+
+        private void AddStarterEntry()
+        {
+            if (m_Cards.Count == 0)
+            {
+                SetStatus("没有可用的卡牌");
+                return;
+            }
+
+            int cardId = m_Cards[0].Id;
+            foreach (CardDefinition card in m_Cards)
+            {
+                bool used = false;
+                foreach (StarterEntryEdit edit in m_StarterEntries)
+                {
+                    if (edit.CardId == card.Id)
+                    {
+                        used = true;
+                        break;
+                    }
+                }
+
+                if (!used)
+                {
+                    cardId = card.Id;
+                    break;
+                }
+            }
+
+            var entry = new StarterEntryEdit { CardId = cardId, Count = 1 };
+            m_StarterEntries.Add(entry);
+            m_StarterEntries.Sort((a, b) => a.CardId.CompareTo(b.CardId));
+            m_SelectedStarter = m_StarterEntries.IndexOf(entry);
+            m_StarterDirty = true;
+            BuildList();
+            BuildFields();
+            UpdateStarterTabCaption();
+        }
+
+        private void DeleteStarterEntry()
+        {
+            if (m_SelectedStarter < 0 || m_SelectedStarter >= m_StarterEntries.Count)
+            {
+                return;
+            }
+
+            StarterEntryEdit entry = m_StarterEntries[m_SelectedStarter];
+            if (entry.Asset != null)
+            {
+                m_DeletedStarter.Add(entry.Asset);
+            }
+
+            m_StarterEntries.RemoveAt(m_SelectedStarter);
+            m_SelectedStarter = m_StarterEntries.Count == 0
+                ? -1
+                : Mathf.Min(m_SelectedStarter, m_StarterEntries.Count - 1);
+            m_StarterDirty = true;
+            BuildList();
+            BuildFields();
+            UpdateStarterTabCaption();
+        }
+
+        private int ApplyStarterChanges()
+        {
+            int changed = 0;
+            foreach (StarterDeckEntry entry in m_DeletedStarter)
+            {
+                if (entry != null)
+                {
+                    string path = AssetDatabase.GetAssetPath(entry);
+                    if (!string.IsNullOrEmpty(path))
+                    {
+                        AssetDatabase.DeleteAsset(path);
+                        changed++;
+                    }
+                }
+            }
+
+            m_DeletedStarter.Clear();
+
+            int nextAssetId = NextStarterAssetId();
+            foreach (StarterEntryEdit edit in m_StarterEntries)
+            {
+                if (edit.Asset == null)
+                {
+                    edit.Asset = ScriptableObject.CreateInstance<StarterDeckEntry>();
+                    string path = "Assets/Game/Data/Generated/StarterDeck/" + nextAssetId + ".asset";
+                    nextAssetId++;
+                    AssetDatabase.CreateAsset(edit.Asset, path);
+                    AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                }
+
+                var serialized = new SerializedObject(edit.Asset);
+                SetIntProperty(serialized, "m_Id", edit.CardId);
+                SetIntProperty(serialized, "m_Count", Mathf.Max(1, edit.Count));
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(edit.Asset);
+                changed++;
+            }
+
+            m_StarterDirty = false;
+            return changed;
+        }
+
+        private static int NextStarterAssetId()
+        {
+            int max = 0;
+            foreach (string guid in AssetDatabase.FindAssets("t:StarterDeckEntry",
+                         new[] { "Assets/Game/Data/Generated/StarterDeck" }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                int slash = path.LastIndexOf('/');
+                string name = slash >= 0 ? path.Substring(slash + 1) : path;
+                if (name.EndsWith(".asset", StringComparison.Ordinal))
+                {
+                    name = name.Substring(0, name.Length - 6);
+                }
+
+                if (int.TryParse(name, NumberStyles.Integer, CultureInfo.InvariantCulture, out int id))
+                {
+                    max = Mathf.Max(max, id);
+                }
+            }
+
+            return max + 1;
+        }
+
+        /// <summary>只重收初始卡组数组；卡牌/敌人等数组沿用原引用与原顺序。</summary>
+        private static void RefreshStarterContent()
+        {
+            var content = Resources.Load<BattleContent>("BattleContent");
+            if (content == null)
+            {
+                return;
+            }
+
+            var entries = new List<StarterDeckEntry>();
+            var seen = new HashSet<StarterDeckEntry>();
+            if (content.StarterDeck != null)
+            {
+                foreach (StarterDeckEntry existing in content.StarterDeck)
+                {
+                    if (existing != null)
+                    {
+                        entries.Add(existing);
+                        seen.Add(existing);
+                    }
+                }
+            }
+
+            foreach (StarterDeckEntry entry in LoadAll<StarterDeckEntry>(
+                         "Assets/Game/Data/Generated/StarterDeck"))
+            {
+                if (!seen.Contains(entry))
+                {
+                    entries.Add(entry);
+                }
+            }
+
+            content.SetContent(content.Cards, content.Enemies, content.Keywords,
+                entries.ToArray(), content.EnemyIntents, content.Encounters, content.Buffs);
+
+            EditorUtility.SetDirty(content);
+            AssetDatabase.SaveAssets();
+        }
 
         private void Save()
         {
             FlushRows();
 
-            if (m_Pending.Count == 0)
+            bool poolsTouched = m_PoolDirty || m_DeletedRows.Count > 0;
+            bool starterTouched = m_StarterDirty || m_DeletedStarter.Count > 0;
+            int fieldChanges = ApplyPending();
+            int poolChanges = poolsTouched ? ApplyPoolChanges() : 0;
+            int starterChanges = starterTouched ? ApplyStarterChanges() : 0;
+
+            if (fieldChanges == 0 && poolChanges == 0 && starterChanges == 0)
             {
                 SetStatus("没有需要保存的修改");
                 return;
             }
 
+            AssetDatabase.SaveAssets();
+
+            if (poolsTouched)
+            {
+                // EncounterEntry 有新增/删除，内容索引必须重收一遍
+                RefreshContentIndex();
+                EncounterDraw.ResetAll();
+                m_PoolsLoaded = false;
+                LoadPoolGroups();
+            }
+
+            if (starterTouched)
+            {
+                RefreshStarterContent();
+                m_StarterLoaded = false;
+                LoadStarterEntries();
+            }
+
+            BuildList();
+            BuildFields();
+
+            if (poolsTouched || starterTouched)
+            {
+                m_OnSaved?.Invoke();
+            }
+
+            string message = "已保存 " + fieldChanges + " 个对象";
+            if (poolChanges > 0)
+            {
+                message += " / " + poolChanges + " 条怪物池记录";
+            }
+
+            if (starterChanges > 0)
+            {
+                message += " / " + starterChanges + " 条初始卡组";
+            }
+
+            SetStatus(message + "；立即生效");
+        }
+
+        /// <summary>把字段编辑写进对应资产，返回改动的对象数。</summary>
+        private int ApplyPending()
+        {
             int changed = 0;
             foreach (Pending pending in m_Pending.Values)
             {
@@ -802,12 +2366,160 @@ namespace TurnCard.Game.UI
             }
 
             m_Pending.Clear();
-            AssetDatabase.SaveAssets();
+            return changed;
+        }
 
-            BuildList();
-            BuildFields();
-            SetStatus("已保存 " + changed + " 个对象；效果串/参数已同步到 Generated 资产");
-            m_OnSaved?.Invoke();
+        /// <summary>
+        /// 怪物池改动落盘：删掉被删组合的行，按成员顺序更新/新建 EncounterEntry，
+        /// 多余的旧行删掉。返回写入的记录数。
+        /// </summary>
+        private int ApplyPoolChanges()
+        {
+            NormalizeGroupNumbers();
+
+            int changed = 0;
+            foreach (EncounterEntry row in m_DeletedRows)
+            {
+                if (row != null)
+                {
+                    string path = AssetDatabase.GetAssetPath(row);
+                    if (!string.IsNullOrEmpty(path))
+                    {
+                        AssetDatabase.DeleteAsset(path);
+                        changed++;
+                    }
+                }
+            }
+
+            m_DeletedRows.Clear();
+
+            int nextAssetId = NextEncounterAssetId();
+            foreach (PoolGroup group in m_PoolGroups)
+            {
+                if (group.Members.Count == 0)
+                {
+                    continue;
+                }
+
+                for (int i = group.Rows.Count - 1; i >= group.Members.Count; i--)
+                {
+                    EncounterEntry extra = group.Rows[i];
+                    group.Rows.RemoveAt(i);
+                    if (extra != null)
+                    {
+                        string path = AssetDatabase.GetAssetPath(extra);
+                        if (!string.IsNullOrEmpty(path))
+                        {
+                            AssetDatabase.DeleteAsset(path);
+                            changed++;
+                        }
+                    }
+                }
+
+                for (int i = 0; i < group.Members.Count; i++)
+                {
+                    EncounterEntry row;
+                    if (i < group.Rows.Count)
+                    {
+                        row = group.Rows[i];
+                    }
+                    else
+                    {
+                        row = ScriptableObject.CreateInstance<EncounterEntry>();
+                        string path = "Assets/Game/Data/Generated/Encounters/" + nextAssetId + ".asset";
+                        nextAssetId++;
+                        AssetDatabase.CreateAsset(row, path);
+                        // 新资产要先进资产库，否则紧接着的 SerializedObject 写入可能落空（字段全是 0）
+                        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                        group.Rows.Add(row);
+                    }
+
+                    var serialized = new SerializedObject(row);
+                    SetEnumProperty(serialized, "m_Pool", (int)group.Pool);
+                    SetIntProperty(serialized, "m_Group", group.Group);
+                    SetIntProperty(serialized, "m_Order", i);
+                    SetIntProperty(serialized, "m_EnemyId", group.Members[i]);
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(row);
+                    changed++;
+                }
+
+                group.IsNew = false;
+            }
+
+            m_PoolDirty = false;
+            return changed;
+        }
+
+        /// <summary>同池的组合编号去重/补号，避免保存后两个组合并成一组。</summary>
+        private void NormalizeGroupNumbers()
+        {
+            foreach (EnemyPool pool in (EnemyPool[])Enum.GetValues(typeof(EnemyPool)))
+            {
+                var used = new HashSet<int>();
+                int next = 1;
+                foreach (PoolGroup group in m_PoolGroups)
+                {
+                    if (group.Pool != pool)
+                    {
+                        continue;
+                    }
+
+                    if (group.Group <= 0 || used.Contains(group.Group))
+                    {
+                        while (used.Contains(next))
+                        {
+                            next++;
+                        }
+
+                        group.Group = next;
+                    }
+
+                    used.Add(group.Group);
+                    next = Mathf.Max(next, group.Group + 1);
+                }
+            }
+        }
+
+        private static int NextEncounterAssetId()
+        {
+            int max = 0;
+            foreach (string guid in AssetDatabase.FindAssets("t:EncounterEntry",
+                         new[] { "Assets/Game/Data/Generated/Encounters" }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                int slash = path.LastIndexOf('/');
+                string name = slash >= 0 ? path.Substring(slash + 1) : path;
+                if (name.EndsWith(".asset", StringComparison.Ordinal))
+                {
+                    name = name.Substring(0, name.Length - 6);
+                }
+
+                if (int.TryParse(name, NumberStyles.Integer, CultureInfo.InvariantCulture, out int id))
+                {
+                    max = Mathf.Max(max, id);
+                }
+            }
+
+            return max + 1;
+        }
+
+        private static void SetIntProperty(SerializedObject serialized, string path, int value)
+        {
+            SerializedProperty property = serialized.FindProperty(path);
+            if (property != null)
+            {
+                property.intValue = value;
+            }
+        }
+
+        private static void SetEnumProperty(SerializedObject serialized, string path, int value)
+        {
+            SerializedProperty property = serialized.FindProperty(path);
+            if (property != null)
+            {
+                property.enumValueIndex = value;
+            }
         }
 
         private static void WriteProperty(SerializedObject serialized, string path, object value)
@@ -983,13 +2695,51 @@ namespace TurnCard.Game.UI
         private static string DescribeCard(CardDefinition card)
         {
             string name = card.Front.DisplayName;
-            return card.Id + "  " + (string.IsNullOrEmpty(name) ? "(无名)" : name);
+            return string.IsNullOrEmpty(name) ? "(无名卡 " + card.Id + ")" : name;
         }
 
         private static string DescribeEnemy(EnemyDefinition enemy)
         {
             string name = enemy.Front.DisplayName;
-            return enemy.Id + "  " + (string.IsNullOrEmpty(name) ? "(无名)" : name);
+            return string.IsNullOrEmpty(name) ? "(无名敌人 " + enemy.Id + ")" : name;
+        }
+
+        private Sprite FirstMemberArt(PoolGroup group)
+        {
+            if (group.Members.Count == 0)
+            {
+                return null;
+            }
+
+            foreach (EnemyDefinition enemy in m_Enemies)
+            {
+                if (enemy.Id == group.Members[0])
+                {
+                    return enemy.Front.Art;
+                }
+            }
+
+            return null;
+        }
+
+        private static void SetListItemArt(Button button, Sprite art)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            Transform thumb = button.transform.Find("imgThumb");
+            var image = thumb != null ? thumb.GetComponent<Image>() : null;
+            if (image == null)
+            {
+                return;
+            }
+
+            image.sprite = art;
+            image.color = art != null
+                ? Color.white
+                : new Color(0.18f, 0.20f, 0.24f, 1f);
         }
 
         private static void SetButtonCaption(Button button, string caption)

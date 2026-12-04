@@ -416,8 +416,8 @@ namespace TurnCard.Game.UI.DebugTools
         /// <summary>
         /// 新手教程调试：
         ///   tutorial            看已读标记
-        ///   tutorial reset      清除两个标记
-        ///   tutorial show battle|power  在当前战斗里强制演示（不写已读）
+        ///   tutorial reset [battle|power]  清除全部 / 只清一个标记
+        ///   tutorial show battle|power     在当前战斗里强制演示（不写已读）
         /// </summary>
         private static void Tutorial(string[] parts, DebugConsole console)
         {
@@ -435,8 +435,29 @@ namespace TurnCard.Game.UI.DebugTools
 
             if (action == "reset")
             {
+                if (parts.Length > 2)
+                {
+                    string which = parts[2].ToLowerInvariant();
+                    if (which == "power")
+                    {
+                        TutorialFlags.Reset(TutorialId.PowerCard);
+                        console.Write("已清除能力牌教程标记");
+                        return;
+                    }
+
+                    if (which == "battle" || which == "basics")
+                    {
+                        TutorialFlags.Reset(TutorialId.BattleBasics);
+                        console.Write("已清除战斗教程标记");
+                        return;
+                    }
+
+                    console.Write("用法：tutorial reset [battle|power]");
+                    return;
+                }
+
                 TutorialFlags.ResetAll();
-                console.Write("已清除新手教程标记，下一场战斗会重新触发");
+                console.Write("已清除新手教程标记（战斗 + 能力牌）");
                 return;
             }
 
@@ -466,7 +487,7 @@ namespace TurnCard.Game.UI.DebugTools
                 return;
             }
 
-            console.Write("用法：tutorial / tutorial reset / tutorial show battle|power");
+            console.Write("用法：tutorial / tutorial reset [battle|power] / tutorial show battle|power");
         }
 
         private static string TutorialFlagsText()

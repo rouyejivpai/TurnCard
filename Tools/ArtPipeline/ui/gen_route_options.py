@@ -62,49 +62,89 @@ def save(im, name):
 
 
 # ----------------------------------------------------------------- playbill
+CARD_EDGE = (58, 38, 26, 255)
+CARD_EDGE_HI = (96, 64, 40, 255)
+CARD_EDGE_DK = (30, 19, 13, 255)
+PAGE_HI = (247, 226, 177, 255)
+PAGE_DK = (176, 146, 96, 255)
+FRAME_SHADOW = (150, 120, 76, 255)
+
+
 def draw_playbill():
-    im = Image.new("RGBA", (BG_W, BG_H), PAPER)
+    # 背景透明：右侧/下侧留 3px 给「卡纸厚度 + 投影」，看起来像一张厚剧本卡
+    im = Image.new("RGBA", (BG_W, BG_H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
 
-    # ruled script paper
-    for y in range(38, BG_H - 2, 5):
-        d.line((3, y, BG_W - 4, y), fill=PAPER_LINE)
+    page_r, page_b = BG_W - 4, BG_H - 4          # 136, 161
+    back_r, back_b = BG_W - 1, BG_H - 1          # 139, 164
 
-    # --- outer frame: ink -> gold -> ink
-    d.rectangle((0, 0, BG_W - 1, BG_H - 1), outline=INK)
-    d.rectangle((1, 1, BG_W - 2, BG_H - 2), outline=GOLD_DK)
-    d.rectangle((2, 2, BG_W - 3, BG_H - 3), outline=GOLD)
+    # --- 背后卡纸：先垫一层暗色厚卡，右/下露出 3px
+    d.rectangle((3, 3, back_r, back_b), fill=CARD_EDGE)
+    d.rectangle((3, 3, back_r, back_b), outline=CARD_EDGE_DK)
+    # 纸边压在卡纸上的受光缝
+    d.line((page_r + 1, 4, page_r + 1, back_b - 1), fill=CARD_EDGE_HI)
+    d.line((4, page_b + 1, back_r - 1, page_b + 1), fill=CARD_EDGE_HI)
+
+    # --- 纸面
+    d.rectangle((0, 0, page_r, page_b), fill=PAPER)
+
+    # 外缘斜角：上/左受光，下/右背光
+    d.line((0, 0, page_r, 0), fill=PAGE_HI)
+    d.line((0, 0, 0, page_b), fill=PAGE_HI)
+    d.line((0, page_b, page_r, page_b), fill=PAGE_DK)
+    d.line((page_r, 0, page_r, page_b), fill=PAGE_DK)
+
+    # ink -> gold -> paper（金色线也做受光/背光）
+    d.rectangle((1, 1, page_r - 1, page_b - 1), outline=INK)
+    d.line((2, 2, page_r - 2, 2), fill=GOLD_HI)
+    d.line((2, 2, 2, page_b - 2), fill=GOLD_HI)
+    d.line((2, page_b - 2, page_r - 2, page_b - 2), fill=GOLD_DK)
+    d.line((page_r - 2, 2, page_r - 2, page_b - 2), fill=GOLD_DK)
+
+    # 纸面靠近边框的一圈暗边，避免纸和框黏在一起
+    d.rectangle((3, 3, page_r - 3, page_b - 3), outline=(214, 186, 134, 255))
+
+    # ruled script paper
+    for y in range(38, page_b - 2, 5):
+        d.line((4, y, page_r - 4, y), fill=PAPER_LINE)
 
     # corner studs
-    for x, y in ((1, 1), (BG_W - 3, 1), (1, BG_H - 3), (BG_W - 3, BG_H - 3)):
+    for x, y in ((2, 2), (page_r - 2, 2), (2, page_b - 2), (page_r - 2, page_b - 2)):
         d.rectangle((x, y, x + 1, y + 1), fill=GOLD_HI)
 
-    # --- red header band
-    d.rectangle((3, 3, BG_W - 4, 33), fill=MAROON)
-    d.line((3, 3, BG_W - 4, 3), fill=MAROON_DARK)
-    d.line((3, 4, BG_W - 4, 4), fill=RED_LIGHT)
-    d.line((3, 33, BG_W - 4, 33), fill=GOLD_DK)
-    d.line((3, 34, BG_W - 4, 34), fill=GOLD)
+    # --- red header band（顶部亮、底部暗，下面再压一道纸面阴影）
+    d.rectangle((3, 3, page_r - 3, 33), fill=MAROON)
+    d.line((3, 3, page_r - 3, 3), fill=MAROON_DARK)
+    d.line((3, 4, page_r - 3, 4), fill=RED_LIGHT)
+    d.line((3, 33, page_r - 3, 33), fill=MAROON_DARK)
+    d.line((3, 34, page_r - 3, 34), fill=GOLD_DK)
+    d.line((3, 35, page_r - 3, 35), fill=GOLD)
+    d.line((4, 36, page_r - 4, 36), fill=FRAME_SHADOW)
 
     # header ornaments: small gold diamonds + hairline
-    for cx in (8, BG_W - 8):
+    for cx in (8, page_r - 8):
         d.polygon((cx - 2, 18, cx, 16, cx + 2, 18, cx, 20), fill=GOLD)
     d.line((4, 29, 16, 29), fill=GOLD_DK)
-    d.line((BG_W - 17, 29, BG_W - 5, 29), fill=GOLD_DK)
+    d.line((page_r - 17, 29, page_r - 5, 29), fill=GOLD_DK)
 
-    # --- illustration window
-    fx0, fy0, fx1, fy1 = 10, 40, BG_W - 11, 128
+    # --- illustration window（内凹：外圈投影 + 内侧上/左暗、下/右亮）
+    fx0, fy0, fx1, fy1 = 10, 40, page_r - 10, 128
+    d.rectangle((fx0 + 1, fy0 + 1, fx1 + 1, fy1 + 1), fill=(196, 166, 116, 255))
     d.rectangle((fx0, fy0, fx1, fy1), fill=PAPER_DARK)
     d.rectangle((fx0, fy0, fx1, fy1), outline=INK)
     d.rectangle((fx0 + 1, fy0 + 1, fx1 - 1, fy1 - 1), outline=GOLD_DK)
-    d.rectangle((fx0 + 2, fy0 + 2, fx1 - 2, fy1 - 2), outline=INK)
+    d.line((fx0 + 2, fy0 + 2, fx1 - 2, fy0 + 2), fill=(120, 90, 54, 255))
+    d.line((fx0 + 2, fy0 + 2, fx0 + 2, fy1 - 2), fill=(120, 90, 54, 255))
+    d.line((fx0 + 2, fy1 - 2, fx1 - 2, fy1 - 2), fill=GOLD_HI)
+    d.line((fx1 - 2, fy0 + 2, fx1 - 2, fy1 - 2), fill=GOLD_HI)
+    d.rectangle((fx0 + 3, fy0 + 3, fx1 - 3, fy1 - 3), outline=INK)
 
     # inner stage floor
-    d.rectangle((fx0 + 3, fy1 - 8, fx1 - 3, fy1 - 3), fill=(188, 158, 108, 255))
-    d.line((fx0 + 3, fy1 - 8, fx1 - 3, fy1 - 8), fill=(168, 138, 92, 255))
+    d.rectangle((fx0 + 4, fy1 - 8, fx1 - 4, fy1 - 4), fill=(188, 158, 108, 255))
+    d.line((fx0 + 4, fy1 - 8, fx1 - 4, fy1 - 8), fill=(168, 138, 92, 255))
 
     # spotlight: dithered radial glow behind the silhouette
-    cx, cy = BG_W // 2, 84
+    cx, cy = (fx0 + fx1) // 2, 84
     for y in range(fy0 + 3, fy1 - 3):
         for x in range(fx0 + 3, fx1 - 3):
             dx = (x - cx) / 46.0
@@ -129,10 +169,14 @@ def draw_playbill():
                  (fx0 + 1, fy1 - 1), (fx1 - 1, fy1 - 1)):
         im.putpixel((x, y), GOLD_HI)
 
-    # --- footer
-    d.line((8, 133, BG_W - 9, 133), fill=GOLD_DK)
-    d.line((8, 134, BG_W - 9, 134), fill=GOLD)
-    d.line((8, 135, BG_W - 9, 135), fill=GOLD_DK)
+    # --- footer（画框下的投影，再压一条金色细线）
+    d.line((8, 129, page_r - 8, 129), fill=FRAME_SHADOW)
+    d.line((8, 133, page_r - 8, 133), fill=GOLD_DK)
+    d.line((8, 134, page_r - 8, 134), fill=GOLD)
+    d.line((8, 135, page_r - 8, 135), fill=GOLD_DK)
+
+    # 蜡封不烘焙阴影：运行时蜡封是独立的 Image，底色阴影会变成一个黑洞，
+    # 厚度感已经由卡纸层 / 斜角 / 画框内阴影提供。
 
     # two ink flecks in the footer (script stains)
     im.putpixel((104, 151), INK_SOFT)

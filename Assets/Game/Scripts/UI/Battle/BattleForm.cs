@@ -366,6 +366,7 @@ namespace Window.BattleForm
 
         private void EnsureFonts()
         {
+            // 预制体里标成像素字的数字（血量 / 护甲 / 牌堆数 / 能量）会被 EnsureFont 跳过
             UiFactory.EnsureFont(transform);
         }
 
@@ -453,7 +454,14 @@ namespace Window.BattleForm
             if (groups.Count > 0)
             {
                 var keys = new List<int>(groups.Keys);
-                int picked = keys[UnityEngine.Random.Range(0, keys.Count)];
+
+                // 抽完重洗：同一轮里组合不重复，抽空后才重新洗牌
+                int picked = TurnCard.Game.Run.EncounterDraw.Draw(pool, keys);
+                if (picked < 0 || !groups.ContainsKey(picked))
+                {
+                    picked = keys[UnityEngine.Random.Range(0, keys.Count)];
+                }
+
                 var members = groups[picked];
                 members.Sort((a, b) => a.Order.CompareTo(b.Order));
 
@@ -934,7 +942,7 @@ namespace Window.BattleForm
 
             if (txtStatus != null)
             {
-                txtStatus.text = $"能量 {m_Vm.Energy}/{m_Vm.MaxEnergy}";
+                txtStatus.text = $"{m_Vm.Energy}/{m_Vm.MaxEnergy}";
             }
 
             if (txtDrawCount != null)

@@ -67,8 +67,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: +1
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: ac478b1946a27c74c8de3575baf9b0cd, type: 2}
-  m_sharedMaterial: {fileID: 5369114384202353252, guid: ac478b1946a27c74c8de3575baf9b0cd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 087948f66a941b54aab1ab90545f94c6, type: 2}
+  m_sharedMaterial: {fileID: 7279195498693152435, guid: 087948f66a941b54aab1ab90545f94c6, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -92,8 +92,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 17
-  m_fontSizeBase: 17
+  m_fontSize: 18
+  m_fontSizeBase: 18
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -108,7 +108,7 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 1
+  m_enableWordWrapping: 0
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
@@ -201,8 +201,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: ac478b1946a27c74c8de3575baf9b0cd, type: 2}
-  m_sharedMaterial: {fileID: 5369114384202353252, guid: ac478b1946a27c74c8de3575baf9b0cd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 087948f66a941b54aab1ab90545f94c6, type: 2}
+  m_sharedMaterial: {fileID: 7279195498693152435, guid: 087948f66a941b54aab1ab90545f94c6, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -226,8 +226,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 30
-  m_fontSizeBase: 30
+  m_fontSize: 28
+  m_fontSizeBase: 28
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -242,9 +242,9 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 1
+  m_enableWordWrapping: 0
   m_wordWrappingRatios: 0.4
-  m_overflowMode: 3
+  m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
@@ -413,8 +413,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 0/0
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: ac478b1946a27c74c8de3575baf9b0cd, type: 2}
-  m_sharedMaterial: {fileID: 5369114384202353252, guid: ac478b1946a27c74c8de3575baf9b0cd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 087948f66a941b54aab1ab90545f94c6, type: 2}
+  m_sharedMaterial: {fileID: 7279195498693152435, guid: 087948f66a941b54aab1ab90545f94c6, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -438,8 +438,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 17
-  m_fontSizeBase: 17
+  m_fontSize: 18
+  m_fontSizeBase: 18
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -454,9 +454,9 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 1
+  m_enableWordWrapping: 0
   m_wordWrappingRatios: 0.4
-  m_overflowMode: 3
+  m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
@@ -1535,8 +1535,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 0
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: ac478b1946a27c74c8de3575baf9b0cd, type: 2}
-  m_sharedMaterial: {fileID: 5369114384202353252, guid: ac478b1946a27c74c8de3575baf9b0cd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 087948f66a941b54aab1ab90545f94c6, type: 2}
+  m_sharedMaterial: {fileID: 7279195498693152435, guid: 087948f66a941b54aab1ab90545f94c6, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -1576,9 +1576,9 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 1
+  m_enableWordWrapping: 0
   m_wordWrappingRatios: 0.4
-  m_overflowMode: 3
+  m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1

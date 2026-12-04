@@ -18,6 +18,11 @@ namespace TurnCard.Game.UI
 
         private static TMP_FontAsset s_Font;
 
+        /// <summary>像素字体（位图版）：数字类文本用，按 12px 设计、24px 采样。</summary>
+        private const string PixelFontResourcePath = "Fonts/ArkPixel24 Bitmap";
+
+        private static TMP_FontAsset s_PixelFont;
+
         /// <summary>全局字体：优先用工程内的中文字体资产，退回 TMP 默认字体。</summary>
         public static TMP_FontAsset Font
         {
@@ -33,6 +38,20 @@ namespace TurnCard.Game.UI
                 }
 
                 return s_Font;
+            }
+        }
+
+        /// <summary>像素字体：数字类文本（血量 / 护甲 / 牌堆数 / 层数 / 费用）用它，统一换字时不会被覆盖。</summary>
+        public static TMP_FontAsset PixelFont
+        {
+            get
+            {
+                if (s_PixelFont == null)
+                {
+                    s_PixelFont = Resources.Load<TMP_FontAsset>(PixelFontResourcePath);
+                }
+
+                return s_PixelFont;
             }
         }
 
@@ -94,12 +113,19 @@ namespace TurnCard.Game.UI
             return button;
         }
 
-        /// <summary>给界面里所有 TMP 文本统一成工程字体。</summary>
+        /// <summary>给界面里所有 TMP 文本统一成工程字体；特意用像素字的数字保留。</summary>
         public static void EnsureFont(Transform root)
         {
             TMP_FontAsset font = Font;
+            TMP_FontAsset pixel = PixelFont;
             foreach (TextMeshProUGUI text in root.GetComponentsInChildren<TextMeshProUGUI>(true))
             {
+                // 预制体里特意用的像素字（血量 / 护甲 / 牌堆数…）不要换成黑体
+                if (pixel != null && text.font == pixel)
+                {
+                    continue;
+                }
+
                 // TMP 会把 null 字体自动补成默认字体，所以这里不能只判空
                 if (text.font != font)
                 {
