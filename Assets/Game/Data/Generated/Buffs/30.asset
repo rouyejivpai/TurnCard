@@ -17,7 +17,7 @@ MonoBehaviour:
   m_DisplayName: "\u529B\u91CF\u6D41\u5931"
   m_Description: "\u653B\u51FB\u529B -1\uFF08\u5438\u6536\u53CD\u566C\u9020\u6210\uFF0C1
     \u56DE\u5408\u540E\u6062\u590D\uFF09"
-  m_Icon: buff_weak
+  m_Icon: buff_strength_down
   m_StackRule: 0
   m_Consume: 0
   m_MaxStacks: 99

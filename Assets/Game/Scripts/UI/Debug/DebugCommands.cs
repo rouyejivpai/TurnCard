@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TurnCard.Game.Data;
 using TurnCard.Game.Run;
+using TurnCard.Game.UI;
 using UnityEngine;
 using Window.BattleForm;
 
@@ -90,6 +91,10 @@ namespace TurnCard.Game.UI.DebugTools
                     KillAll(console);
                     break;
 
+                case "tutorial":
+                    Tutorial(parts, console);
+                    break;
+
                 case "clear":
                     console.SetVisible(false);
                     console.SetVisible(true);
@@ -118,6 +123,7 @@ namespace TurnCard.Game.UI.DebugTools
             console.Write("intents <敌人id>     看某只怪的招式表");
             console.Write("hp <n> / energy <n> / gold <n>   改数值");
             console.Write("kill                秒掉所有敌人");
+            console.Write("tutorial            看教程已读状态 / reset 重置 / show battle|power 演示");
             console.Write("clear / close       清屏 / 关闭");
         }
 
@@ -405,6 +411,68 @@ namespace TurnCard.Game.UI.DebugTools
             }
 
             console.Write(form.DebugKillAll() ? "已清空敌人" : "没有可杀的敌人");
+        }
+
+        /// <summary>
+        /// 新手教程调试：
+        ///   tutorial            看已读标记
+        ///   tutorial reset      清除两个标记
+        ///   tutorial show battle|power  在当前战斗里强制演示（不写已读）
+        /// </summary>
+        private static void Tutorial(string[] parts, DebugConsole console)
+        {
+            BattleForm form = Object.FindObjectOfType<BattleForm>();
+
+            if (parts.Length <= 1 || string.Equals(parts[1], "status", System.StringComparison.OrdinalIgnoreCase))
+            {
+                console.Write(form != null
+                    ? form.DebugTutorialStatus()
+                    : "不在战斗里；标记：" + TutorialFlagsText());
+                return;
+            }
+
+            string action = parts[1].ToLowerInvariant();
+
+            if (action == "reset")
+            {
+                TutorialFlags.ResetAll();
+                console.Write("已清除新手教程标记，下一场战斗会重新触发");
+                return;
+            }
+
+            if (action == "show")
+            {
+                if (form == null)
+                {
+                    console.Write("不在战斗里，无法演示");
+                    return;
+                }
+
+                bool power = parts.Length > 2 &&
+                             string.Equals(parts[2], "power", System.StringComparison.OrdinalIgnoreCase);
+                TutorialId id = power ? TutorialId.PowerCard : TutorialId.BattleBasics;
+
+                if (form.DebugShowTutorial(id))
+                {
+                    console.Write("已播放教程：" + TutorialCatalog.DisplayName(id));
+                }
+                else
+                {
+                    console.Write(power
+                        ? "播放失败：当前手牌里没有朝上的能力牌"
+                        : "播放失败：当前不在战斗中");
+                }
+
+                return;
+            }
+
+            console.Write("用法：tutorial / tutorial reset / tutorial show battle|power");
+        }
+
+        private static string TutorialFlagsText()
+        {
+            return "战斗=" + (TutorialFlags.BattleBasicsSeen ? "已读" : "未读")
+                + "，能力牌=" + (TutorialFlags.PowerCardSeen ? "已读" : "未读");
         }
 
         private static EnemyDefinition FindEnemy(int id)

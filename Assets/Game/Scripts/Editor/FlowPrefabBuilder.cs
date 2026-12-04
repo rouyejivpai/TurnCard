@@ -36,6 +36,16 @@ namespace TurnCard.EditorTools
         private const string MenuPrefabPath = PrefabFolder + "/MenuScreenWindow.prefab";
         private const string CardGridPrefabPath = PrefabFolder + "/CardGridScreenWindow.prefab";
         private const string CardListPrefabPath = PrefabFolder + "/CardListViewScreenWindow.prefab";
+        private const string DevModePrefabPath = PrefabFolder + "/DevModeScreenWindow.prefab";
+        private const string SettingsPrefabPath = PrefabFolder + "/SettingsScreenWindow.prefab";
+
+        private static readonly Bind[] SettingsBinds =
+        {
+            new Bind("txtTitle", typeof(TextMeshProUGUI)),
+            new Bind("txtSubtitle", typeof(TextMeshProUGUI)),
+            new Bind("goButtons", typeof(RectTransform)),
+            new Bind("btnTemplate", typeof(Button)),
+        };
 
         private static readonly Bind[] MenuBinds =
         {
@@ -66,6 +76,41 @@ namespace TurnCard.EditorTools
             new Bind("goContent", typeof(RectTransform)),
         };
 
+        /// <summary>
+        /// 开发者模式：两阶段（卡组构建 / 敌人选择），每阶段左右两列。
+        /// 卡牌与敌人的摆放坐标在运行时算，这里只提供容器与六个滚动区。
+        /// </summary>
+        private static readonly Bind[] DevModeBinds =
+        {
+            new Bind("txtTitle", typeof(TextMeshProUGUI)),
+            new Bind("txtSubtitle", typeof(TextMeshProUGUI)),
+            new Bind("txtStepDeck", typeof(TextMeshProUGUI)),
+            new Bind("txtStepEnemy", typeof(TextMeshProUGUI)),
+            new Bind("goStageDeck", typeof(RectTransform)),
+            new Bind("goStageEnemy", typeof(RectTransform)),
+            new Bind("goPoolPanel", typeof(RectTransform)),
+            new Bind("txtPoolHeader", typeof(TextMeshProUGUI)),
+            new Bind("scrollPool", typeof(ScrollRect)),
+            new Bind("goPoolContent", typeof(RectTransform)),
+            new Bind("goDeckPanel", typeof(RectTransform)),
+            new Bind("txtDeckHeader", typeof(TextMeshProUGUI)),
+            new Bind("scrollDeck", typeof(ScrollRect)),
+            new Bind("goDeckContent", typeof(RectTransform)),
+            new Bind("goEnemyPanel", typeof(RectTransform)),
+            new Bind("txtEnemyHeader", typeof(TextMeshProUGUI)),
+            new Bind("scrollEnemy", typeof(ScrollRect)),
+            new Bind("goEnemyContent", typeof(RectTransform)),
+            new Bind("goPickPanel", typeof(RectTransform)),
+            new Bind("txtPickHeader", typeof(TextMeshProUGUI)),
+            new Bind("scrollPick", typeof(ScrollRect)),
+            new Bind("goPickContent", typeof(RectTransform)),
+            new Bind("btnBack", typeof(Button)),
+            new Bind("btnPrev", typeof(Button)),
+            new Bind("btnNext", typeof(Button)),
+            new Bind("txtHint", typeof(TextMeshProUGUI)),
+            new Bind("goDragLayer", typeof(RectTransform)),
+        };
+
         [MenuItem("Tools/TurnCard/生成流程界面预制体", priority = 211)]
         public static void BuildAll()
         {
@@ -88,6 +133,8 @@ namespace TurnCard.EditorTools
                 EnsurePrefab(MenuPrefabPath, "MenuScreen", BuildMenuHierarchy, MenuBinds),
                 EnsurePrefab(CardGridPrefabPath, "CardGridScreen", BuildCardGridHierarchy, CardGridBinds),
                 EnsurePrefab(CardListPrefabPath, "CardListViewScreen", BuildCardListHierarchy, CardListBinds),
+                EnsurePrefab(DevModePrefabPath, "DevModeScreen", BuildDevModeHierarchy, DevModeBinds),
+                EnsurePrefab(SettingsPrefabPath, "SettingsScreen", BuildSettingsHierarchy, SettingsBinds),
             };
 
             var report = new StringBuilder();
@@ -406,6 +453,47 @@ namespace TurnCard.EditorTools
             return root;
         }
 
+        // ------------------------------------------------------------ 设置
+
+        /// <summary>模态设置窗：半透明遮罩 + 居中面板 + 一列按钮（保存/退出/返回）。</summary>
+        private static GameObject BuildSettingsHierarchy()
+        {
+            // 全屏遮罩：挡住后面界面的点击
+            var root = CreateRoot("SettingsScreenWindow", new Color(0f, 0f, 0f, 0.62f));
+
+            // 暗金外框 + 深色面板
+            UiFactory.CreateBox(root.transform, "goFrame", new Color(0.34f, 0.26f, 0.15f, 1f),
+                new Vector2(844f, 664f), new Vector2(0.5f, 0.5f), Vector2.zero);
+
+            RectTransform panel = UiFactory.CreateBox(root.transform, "goPanel",
+                new Color(0.09f, 0.095f, 0.12f, 1f), new Vector2(820f, 640f),
+                new Vector2(0.5f, 0.5f), Vector2.zero);
+
+            UiFactory.CreateLabel(panel, "txtTitle", string.Empty, 52f, Color.white,
+                new Vector2(700f, 70f), new Vector2(0.5f, 1f), new Vector2(0f, -66f));
+
+            UiFactory.CreateLabel(panel, "txtSubtitle", string.Empty, 22f,
+                new Color(0.72f, 0.75f, 0.82f), new Vector2(720f, 40f),
+                new Vector2(0.5f, 1f), new Vector2(0f, -132f));
+
+            RectTransform buttons = UiFactory.CreateRect(panel, "goButtons");
+            buttons.anchorMin = new Vector2(0.5f, 0.5f);
+            buttons.anchorMax = new Vector2(0.5f, 0.5f);
+            buttons.sizeDelta = new Vector2(680f, 420f);
+            buttons.anchoredPosition = new Vector2(0f, -46f);
+
+            var layout = buttons.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = 16f;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = true;
+            layout.childControlHeight = false;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+
+            CreateButtonTemplate(buttons, 620f, 68f, 28f).gameObject.SetActive(false);
+            return root;
+        }
+
         // ------------------------------------------------------------ 卡牌网格
 
         /// <summary>标题 + 卡牌区 + 底部按钮条 + 提示。奖励三选一 / 商店货架都用它。</summary>
@@ -451,7 +539,7 @@ namespace TurnCard.EditorTools
 
         // ------------------------------------------------------------ 卡牌列表
 
-        /// <summary>遮罩 + 面板 + 标题 + 关闭 + 滚动区。牌组 / 删牌 / 牌堆都用它。</summary>
+        /// <summary>遮罩 + 面板 + 标题 + 退出按钮 + 滚动区。牌组 / 删牌 / 牌堆都用它。</summary>
         private static GameObject BuildCardListHierarchy()
         {
             var root = new GameObject("CardListViewScreenWindow", typeof(RectTransform));
@@ -478,20 +566,55 @@ namespace TurnCard.EditorTools
             blocker.targetGraphic = panel.GetComponent<Image>();
 
             UiFactory.CreateLabel(panel, "txtTitle", string.Empty, 42f, Color.white,
-                new Vector2(900f, 60f), new Vector2(0f, 1f), new Vector2(30f, -42f),
+                new Vector2(1200f, 56f), new Vector2(0f, 1f), new Vector2(256f, -36f),
                 TextAlignmentOptions.Left);
 
             UiFactory.CreateLabel(panel, "txtSubtitle", string.Empty, 22f,
-                new Color(0.72f, 0.75f, 0.82f), new Vector2(900f, 34f),
-                new Vector2(0f, 1f), new Vector2(30f, -86f), TextAlignmentOptions.Left);
+                new Color(0.72f, 0.75f, 0.82f), new Vector2(1200f, 30f),
+                new Vector2(0f, 1f), new Vector2(256f, -96f), TextAlignmentOptions.Left);
 
-            RectTransform close = UiFactory.CreateBox(panel, "btnClose",
-                new Color(0.18f, 0.22f, 0.30f), new Vector2(120f, 52f),
-                new Vector2(1f, 1f), new Vector2(-80f, -46f));
+            // 退出：像素木板 + 叉号图标，钉在面板左上角（替换原来右上角的纯文字「关闭」）。
+            // 尺寸与预制体保持一致：美术 58x18 @3x = 174x54，九宫格边 3。
+            RectTransform close = UiFactory.CreateBox(panel, "btnClose", Color.white,
+                new Vector2(174f, 54f), new Vector2(0f, 1f), new Vector2(56f, -35f));
+            close.pivot = new Vector2(0f, 1f);
+
+            var closeImage = close.GetComponent<Image>();
+            closeImage.sprite = LoadUiSprite("btn_exit");
+            closeImage.type = Image.Type.Sliced;
+
             var closeButton = close.gameObject.AddComponent<Button>();
-            closeButton.targetGraphic = close.GetComponent<Image>();
-            UiFactory.CreateLabel(close, "txtCaption", "关闭", 24f, Color.white,
-                new Vector2(120f, 52f), new Vector2(0.5f, 0.5f), Vector2.zero);
+            closeButton.targetGraphic = closeImage;
+            closeButton.colors = new ColorBlock
+            {
+                normalColor = Color.white,
+                highlightedColor = new Color(1.12f, 1.06f, 0.95f),
+                pressedColor = new Color(0.92f, 0.88f, 0.82f),
+                selectedColor = new Color(1.12f, 1.06f, 0.95f),
+                disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.6f),
+                colorMultiplier = 1f,
+                fadeDuration = 0.08f,
+            };
+            closeButton.spriteState = new SpriteState
+            {
+                pressedSprite = LoadUiSprite("btn_exit_pressed"),
+            };
+
+            RectTransform icon = UiFactory.CreateRect(close, "imgIcon");
+            icon.anchorMin = new Vector2(0f, 0.5f);
+            icon.anchorMax = new Vector2(0f, 0.5f);
+            icon.pivot = new Vector2(0f, 0.5f);
+            icon.anchoredPosition = new Vector2(40.5f, 0f);
+            icon.sizeDelta = new Vector2(30f, 30f);
+            var iconImage = icon.gameObject.AddComponent<Image>();
+            iconImage.sprite = LoadUiSprite("icon_exit_x");
+            iconImage.raycastTarget = false;
+
+            var caption = UiFactory.CreateLabel(close, "txtCaption", "退出", 24f,
+                new Color(0.996f, 0.949f, 0.82f), new Vector2(62f, 36f),
+                new Vector2(0f, 0.5f), new Vector2(85.5f, 0f), TextAlignmentOptions.Left);
+            caption.rectTransform.pivot = new Vector2(0f, 0.5f);
+            caption.enableWordWrapping = false;
 
             RectTransform viewport = UiFactory.CreateRect(panel, "scrollList");
             viewport.anchorMin = new Vector2(0f, 0f);
@@ -522,7 +645,224 @@ namespace TurnCard.EditorTools
             return root;
         }
 
+        // ------------------------------------------------------------ 开发者模式
+
+        /// <summary>
+        /// 两阶段界面：① 卡组构建（左全牌池 / 右卡组），② 敌人选择（左全部 / 右已选）。
+        /// 卡牌与敌人按数量在运行时摆，这里只给容器、滚动区和底部按钮。
+        /// </summary>
+        private static GameObject BuildDevModeHierarchy()
+        {
+            GameObject root = CreateRoot("DevModeScreenWindow", new Color(0.055f, 0.06f, 0.075f));
+
+            RectTransform title = UiFactory.CreateLabel(root.transform, "txtTitle", "开发者模式", 52f,
+                Color.white, new Vector2(640f, 64f), new Vector2(0f, 1f), Vector2.zero,
+                TextAlignmentOptions.Left).rectTransform;
+            Place(title, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(56f, -30f),
+                new Vector2(640f, 64f));
+
+            RectTransform subtitle = UiFactory.CreateLabel(root.transform, "txtSubtitle",
+                "先搭卡组，再选敌人；确认后直接进入战斗", 24f, new Color(0.66f, 0.70f, 0.78f),
+                new Vector2(900f, 36f), new Vector2(0f, 1f), Vector2.zero,
+                TextAlignmentOptions.Left).rectTransform;
+            Place(subtitle, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(56f, -98f),
+                new Vector2(900f, 36f));
+
+            RectTransform stepDeck = UiFactory.CreateLabel(root.transform, "txtStepDeck", "① 卡组构建",
+                28f, Color.white, new Vector2(260f, 44f), new Vector2(1f, 1f), Vector2.zero).rectTransform;
+            Place(stepDeck, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-340f, -54f),
+                new Vector2(260f, 44f));
+
+            RectTransform stepEnemy = UiFactory.CreateLabel(root.transform, "txtStepEnemy", "② 敌人选择",
+                28f, new Color(0.48f, 0.51f, 0.58f), new Vector2(260f, 44f),
+                new Vector2(1f, 1f), Vector2.zero).rectTransform;
+            Place(stepEnemy, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-80f, -54f),
+                new Vector2(260f, 44f));
+
+            // ① 卡组构建
+            RectTransform stageDeck = UiFactory.CreateRect(root.transform, "goStageDeck");
+            Stretch(stageDeck);
+
+            RectTransform poolPanel = CreatePanel(stageDeck, "goPoolPanel",
+                new Color(0.085f, 0.09f, 0.115f), new Vector2(1200f, 748f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -150f));
+            CreatePanelHeader(poolPanel, "txtPoolHeader", "全牌池");
+            CreateScrollPanel(poolPanel, "scrollPool", "goPoolContent");
+
+            RectTransform deckPanel = CreatePanel(stageDeck, "goDeckPanel",
+                new Color(0.085f, 0.09f, 0.115f), new Vector2(640f, 748f),
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -150f));
+            CreatePanelHeader(deckPanel, "txtDeckHeader", "卡组 · 0 张");
+            CreateScrollPanel(deckPanel, "scrollDeck", "goDeckContent");
+
+            // ② 敌人选择
+            RectTransform stageEnemy = UiFactory.CreateRect(root.transform, "goStageEnemy");
+            Stretch(stageEnemy);
+
+            RectTransform enemyPanel = CreatePanel(stageEnemy, "goEnemyPanel",
+                new Color(0.085f, 0.09f, 0.115f), new Vector2(1200f, 748f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -150f));
+            CreatePanelHeader(enemyPanel, "txtEnemyHeader", "全部敌人");
+            CreateScrollPanel(enemyPanel, "scrollEnemy", "goEnemyContent");
+
+            RectTransform pickPanel = CreatePanel(stageEnemy, "goPickPanel",
+                new Color(0.085f, 0.09f, 0.115f), new Vector2(640f, 748f),
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -150f));
+            CreatePanelHeader(pickPanel, "txtPickHeader", "已选敌人 · 0/3");
+            CreateScrollPanel(pickPanel, "scrollPick", "goPickContent");
+
+            stageEnemy.gameObject.SetActive(false);
+
+            // 底部按钮与提示
+            CreateFlatButton(root.transform, "btnBack", "返回主菜单", new Vector2(280f, 64f),
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(56f, 46f), 26f);
+
+            Button prev = CreateFlatButton(root.transform, "btnPrev", "上一步", new Vector2(300f, 68f),
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-210f, 46f), 28f);
+            prev.gameObject.SetActive(false);
+
+            CreateFlatButton(root.transform, "btnNext", "下一步：选择敌人", new Vector2(400f, 68f),
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(190f, 46f), 28f);
+
+            RectTransform hint = UiFactory.CreateLabel(root.transform, "txtHint", string.Empty, 22f,
+                new Color(0.62f, 0.65f, 0.72f), new Vector2(1500f, 36f),
+                new Vector2(0.5f, 0f), Vector2.zero).rectTransform;
+            Place(hint, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 132f),
+                new Vector2(1500f, 36f));
+
+            // 拖拽层：放最后，保证拖起来的卡盖在所有面板之上
+            RectTransform dragLayer = UiFactory.CreateRect(root.transform, "goDragLayer");
+            Stretch(dragLayer);
+
+            return root;
+        }
+
         // ------------------------------------------------------------ 公共部件
+
+        /// <summary>按「锚点 + 轴心 + 位置 + 尺寸」摆一个矩形（锚点与轴心相同，位置就是那个角）。</summary>
+        private static RectTransform Place(RectTransform rect, Vector2 anchor, Vector2 pivot,
+            Vector2 position, Vector2 size)
+        {
+            rect.anchorMin = anchor;
+            rect.anchorMax = anchor;
+            rect.pivot = pivot;
+            rect.sizeDelta = size;
+            rect.anchoredPosition = position;
+            return rect;
+        }
+
+        private static RectTransform CreatePanel(RectTransform parent, string name, Color color,
+            Vector2 size, Vector2 anchor, Vector2 pivot, Vector2 position)
+        {
+            RectTransform panel = UiFactory.CreateBox(parent, name, color, size, anchor, Vector2.zero);
+            return Place(panel, anchor, pivot, position, size);
+        }
+
+        private static void CreatePanelHeader(RectTransform panel, string name, string text)
+        {
+            float width = panel.sizeDelta.x - 48f;
+            RectTransform label = UiFactory.CreateLabel(panel, name, text, 26f,
+                new Color(0.86f, 0.89f, 0.96f), new Vector2(width, 44f),
+                new Vector2(0f, 1f), Vector2.zero, TextAlignmentOptions.Left).rectTransform;
+            Place(label, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -14f),
+                new Vector2(width, 44f));
+        }
+
+        /// <summary>面板里的滚动区：viewport（RectMask2D）+ content + 右侧纯色滚动条。</summary>
+        private static ScrollRect CreateScrollPanel(RectTransform panel, string scrollName,
+            string contentName)
+        {
+            RectTransform viewport = UiFactory.CreateRect(panel, scrollName);
+            viewport.anchorMin = new Vector2(0f, 0f);
+            viewport.anchorMax = new Vector2(1f, 1f);
+            viewport.offsetMin = new Vector2(18f, 16f);
+            viewport.offsetMax = new Vector2(-32f, -64f);
+            viewport.gameObject.AddComponent<RectMask2D>();
+
+            RectTransform content = UiFactory.CreateRect(viewport, contentName);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.anchoredPosition = Vector2.zero;
+            content.sizeDelta = new Vector2(0f, 0f);
+
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.content = content;
+            scroll.viewport = viewport;
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Elastic;
+            scroll.elasticity = 0.1f;
+            scroll.scrollSensitivity = 40f;
+
+            // 滚动条：没有贴图，纯色块；内容不足一屏时 AutoHide 自动收起
+            RectTransform bar = UiFactory.CreateRect(panel, "goScrollbar");
+            Place(bar, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-10f, -64f),
+                new Vector2(10f, panel.sizeDelta.y - 80f));
+
+            var barImage = bar.gameObject.AddComponent<Image>();
+            barImage.color = new Color(0.07f, 0.075f, 0.09f, 0.9f);
+
+            RectTransform sliding = UiFactory.CreateRect(bar, "goSlidingArea");
+            Stretch(sliding);
+
+            RectTransform handle = UiFactory.CreateRect(sliding, "goHandle");
+            handle.anchorMin = Vector2.zero;
+            handle.anchorMax = Vector2.one;
+            handle.offsetMin = Vector2.zero;
+            handle.offsetMax = Vector2.zero;
+
+            var handleImage = handle.gameObject.AddComponent<Image>();
+            handleImage.color = new Color(0.46f, 0.49f, 0.58f, 0.9f);
+
+            var scrollbar = bar.gameObject.AddComponent<Scrollbar>();
+            scrollbar.handleRect = handle;
+            scrollbar.targetGraphic = handleImage;
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+            scrollbar.navigation = new Navigation { mode = Navigation.Mode.None };
+
+            scroll.verticalScrollbar = scrollbar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            return scroll;
+        }
+
+        private static Button CreateFlatButton(Transform parent, string name, string caption,
+            Vector2 size, Vector2 anchor, Vector2 pivot, Vector2 position, float fontSize)
+        {
+            RectTransform box = UiFactory.CreateBox(parent, name, new Color(0.16f, 0.20f, 0.28f),
+                size, anchor, Vector2.zero);
+            Place(box, anchor, pivot, position, size);
+
+            var button = box.gameObject.AddComponent<Button>();
+            button.targetGraphic = box.GetComponent<Image>();
+
+            ColorBlock colors = button.colors;
+            colors.highlightedColor = new Color(0.22f, 0.28f, 0.38f);
+            colors.pressedColor = new Color(0.12f, 0.16f, 0.22f);
+            colors.disabledColor = new Color(0.10f, 0.11f, 0.14f, 0.7f);
+            button.colors = colors;
+
+            TextMeshProUGUI label = UiFactory.CreateLabel(box, "txtCaption", caption, fontSize,
+                Color.white, size, new Vector2(0.5f, 0.5f), Vector2.zero);
+            label.raycastTarget = false;
+            return button;
+        }
+
+        /// <summary>
+        /// 读取 UI 美术贴图。导入参数（Point、无压缩、PPU=100/3、九宫格边）
+        /// 已经写在 png 的 .meta 里，这里只负责按路径取 Sprite。
+        /// </summary>
+        private static Sprite LoadUiSprite(string file)
+        {
+            string path = "Assets/Game/Art/UI/buttons/" + file + ".png";
+            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite == null)
+            {
+                Debug.LogError("[流程预制体] 找不到 UI 贴图 " + path);
+            }
+
+            return sprite;
+        }
 
         private static GameObject CreateRoot(string name, Color background)
         {

@@ -1,0 +1,315 @@
+{
+ "cell": 16,
+ "icon": 10,
+ "columns": 7,
+ "icons": [
+  {
+   "index": 1,
+   "cell": {
+    "col": 0,
+    "row": 0
+   },
+   "buffId": 1,
+   "buffName": "Vulnerable",
+   "displayName": "易伤",
+   "iconName": "buff_vulnerable"
+  },
+  {
+   "index": 2,
+   "cell": {
+    "col": 1,
+    "row": 0
+   },
+   "buffId": 2,
+   "buffName": "Strength",
+   "displayName": "力量",
+   "iconName": "buff_strength"
+  },
+  {
+   "index": 3,
+   "cell": {
+    "col": 2,
+    "row": 0
+   },
+   "buffId": 3,
+   "buffName": "Weak",
+   "displayName": "虚弱",
+   "iconName": "buff_weak"
+  },
+  {
+   "index": 4,
+   "cell": {
+    "col": 3,
+    "row": 0
+   },
+   "buffId": 4,
+   "buffName": "Thorns",
+   "displayName": "荆棘",
+   "iconName": "buff_thorns"
+  },
+  {
+   "index": 5,
+   "cell": {
+    "col": 4,
+    "row": 0
+   },
+   "buffId": 5,
+   "buffName": "Bulwark",
+   "displayName": "壁垒",
+   "iconName": "buff_bulwark"
+  },
+  {
+   "index": 6,
+   "cell": {
+    "col": 5,
+    "row": 0
+   },
+   "buffId": 6,
+   "buffName": "Stun",
+   "displayName": "晕眩",
+   "iconName": "buff_stun"
+  },
+  {
+   "index": 7,
+   "cell": {
+    "col": 6,
+    "row": 0
+   },
+   "buffId": 7,
+   "buffName": "FlipOnHit3",
+   "displayName": "受击翻面",
+   "iconName": "buff_flip_hit"
+  },
+  {
+   "index": 8,
+   "cell": {
+    "col": 0,
+    "row": 1
+   },
+   "buffId": 8,
+   "buffName": "FlipOnArmorBreak",
+   "displayName": "破甲翻面",
+   "iconName": "buff_flip_armor"
+  },
+  {
+   "index": 9,
+   "cell": {
+    "col": 1,
+    "row": 1
+   },
+   "buffId": 9,
+   "buffName": "FlipOnWhiff",
+   "displayName": "空挥翻面",
+   "iconName": "buff_flip_whiff"
+  },
+  {
+   "index": 10,
+   "cell": {
+    "col": 2,
+    "row": 1
+   },
+   "buffId": 10,
+   "buffName": "Absorb",
+   "displayName": "吸收",
+   "iconName": "buff_absorb"
+  },
+  {
+   "index": 11,
+   "cell": {
+    "col": 3,
+    "row": 1
+   },
+   "buffId": 11,
+   "buffName": "Enrage",
+   "displayName": "激怒",
+   "iconName": "buff_enrage"
+  },
+  {
+   "index": 12,
+   "cell": {
+    "col": 4,
+    "row": 1
+   },
+   "buffId": 12,
+   "buffName": "FlipOnDamaged",
+   "displayName": "受击惊醒",
+   "iconName": "buff_wake"
+  },
+  {
+   "index": 13,
+   "cell": {
+    "col": 5,
+    "row": 1
+   },
+   "buffId": 13,
+   "buffName": "FlipOnTurn2",
+   "displayName": "久睡翻面",
+   "iconName": "buff_sleep_flip"
+  },
+  {
+   "index": 14,
+   "cell": {
+    "col": 6,
+    "row": 1
+   },
+   "buffId": 20,
+   "buffName": "Frenzy",
+   "displayName": "疯狂",
+   "iconName": "buff_frenzy"
+  },
+  {
+   "index": 15,
+   "cell": {
+    "col": 0,
+    "row": 2
+   },
+   "buffId": 21,
+   "buffName": "Bloodthirst",
+   "displayName": "嗜血·兽",
+   "iconName": "buff_bloodthirst"
+  },
+  {
+   "index": 16,
+   "cell": {
+    "col": 1,
+    "row": 2
+   },
+   "buffId": 22,
+   "buffName": "Bond",
+   "displayName": "羁绊",
+   "iconName": "buff_bond"
+  },
+  {
+   "index": 17,
+   "cell": {
+    "col": 2,
+    "row": 2
+   },
+   "buffId": 23,
+   "buffName": "Inspiration",
+   "displayName": "灵感",
+   "iconName": "buff_inspiration"
+  },
+  {
+   "index": 18,
+   "cell": {
+    "col": 3,
+    "row": 2
+   },
+   "buffId": 24,
+   "buffName": "WhiffStunFlip",
+   "displayName": "空挥晕眩翻面",
+   "iconName": "buff_whiff_stun"
+  },
+  {
+   "index": 19,
+   "cell": {
+    "col": 4,
+    "row": 2
+   },
+   "buffId": 25,
+   "buffName": "Regenerate",
+   "displayName": "自愈",
+   "iconName": "buff_regen"
+  },
+  {
+   "index": 20,
+   "cell": {
+    "col": 5,
+    "row": 2
+   },
+   "buffId": 26,
+   "buffName": "BloodThirstRegen",
+   "displayName": "嗜血·再生",
+   "iconName": "buff_blood_regen"
+  },
+  {
+   "index": 21,
+   "cell": {
+    "col": 6,
+    "row": 2
+   },
+   "buffId": 27,
+   "buffName": "Greed",
+   "displayName": "贪婪",
+   "iconName": "buff_greed"
+  },
+  {
+   "index": 22,
+   "cell": {
+    "col": 0,
+    "row": 3
+   },
+   "buffId": 28,
+   "buffName": "Price",
+   "displayName": "代价",
+   "iconName": "buff_price"
+  },
+  {
+   "index": 23,
+   "cell": {
+    "col": 1,
+    "row": 3
+   },
+   "buffId": 29,
+   "buffName": "AbsorbBacklash",
+   "displayName": "吸收反噬",
+   "iconName": "buff_backlash"
+  },
+  {
+   "index": 24,
+   "cell": {
+    "col": 2,
+    "row": 3
+   },
+   "buffId": 30,
+   "buffName": "StrengthDown",
+   "displayName": "力量流失",
+   "iconName": "buff_strength_down"
+  },
+  {
+   "index": 25,
+   "cell": {
+    "col": 3,
+    "row": 3
+   },
+   "buffId": 31,
+   "buffName": "FreeHand",
+   "displayName": "费用归零",
+   "iconName": "buff_free"
+  },
+  {
+   "index": 26,
+   "cell": {
+    "col": 4,
+    "row": 3
+   },
+   "buffId": 32,
+   "buffName": "TempStrength",
+   "displayName": "临时力量",
+   "iconName": "buff_temp_strength"
+  },
+  {
+   "index": 27,
+   "cell": {
+    "col": 5,
+    "row": 3
+   },
+   "buffId": 37,
+   "buffName": "Grief",
+   "displayName": "悲怆",
+   "iconName": "buff_grief"
+  },
+  {
+   "index": 28,
+   "cell": {
+    "col": 6,
+    "row": 3
+   },
+   "buffId": 39,
+   "buffName": "Loan",
+   "displayName": "放贷",
+   "iconName": "buff_loan"
+  }
+ ]
+}

@@ -28,6 +28,9 @@ namespace TurnCard.Game.UI.DebugTools
         private string m_Buffer = string.Empty;
         private bool m_Visible;
 
+        /// <summary>面板是否展开（设置界面的 Esc 热键要避开它）。</summary>
+        public bool IsVisible => m_Visible;
+
         /// <summary>进游戏后自动挂一个，不需要改场景。</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()

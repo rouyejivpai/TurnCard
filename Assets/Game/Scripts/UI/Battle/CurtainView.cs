@@ -41,6 +41,23 @@ namespace TurnCard.Game.UI
 
         public bool IsClosed => m_Closed;
 
+        /// <summary>场上是否还有幕布正在播（教程要等开幕完全结束）。</summary>
+        public static bool AnyPlaying
+        {
+            get
+            {
+                for (int i = 0; i < s_Instances.Count; i++)
+                {
+                    if (s_Instances[i] != null && s_Instances[i].IsPlaying)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
         private void Awake()
         {
             if (m_Image == null)

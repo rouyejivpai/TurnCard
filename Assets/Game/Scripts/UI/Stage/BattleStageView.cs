@@ -143,10 +143,13 @@ namespace TurnCard.Game.UI
 
                 TurnCard.Game.Run.MapNode node = nodes[i];
                 option.gameObject.SetActive(true);
-                option.Bind(i, node.Label, AccentFor(node.Type), onPick);
+                option.Bind(i, node.Label, node.Type, AccentFor(node.Type), onPick);
 
                 var rect = (RectTransform)option.transform;
-                rect.anchoredPosition = new Vector2((i - (count - 1) * 0.5f) * 380f, 0f);
+                // 剧本页 280 宽、3 张刚好落在 900 宽的舞台区里。
+                // y 抬高 50：舞台前景的底框会盖住卡片页脚，抬高后整页落在画框开口内。
+                rect.anchoredPosition = new Vector2(
+                    (i - (count - 1) * 0.5f) * 300f, 50f);
 
                 m_Routes.Add(option);
 
@@ -162,7 +165,7 @@ namespace TurnCard.Game.UI
             }
         }
 
-        /// <summary>不同节点类型给个颜色区分（美术图到位后可以换成图标）。</summary>
+        /// <summary>不同节点类型给个颜色区分：只染蜡封与标题下划线，主标题保持米白。</summary>
         private static Color AccentFor(TurnCard.Game.Run.MapNodeType type)
         {
             switch (type)

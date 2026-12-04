@@ -18,7 +18,7 @@ MonoBehaviour:
   m_Description: "\u4F60\u6BCF\u82B1\u8D39 1 \u70B9\u8D39\u7528\u83B7\u5F97\u4E00\u5C42\uFF1B\u6EE1
     12 \u5C42\u65F6\u590F\u6D1B\u514B\u8FDE\u672C\u5E26\u5229\uFF0C\u6536\u8D70\u653E\u8D37\u5E76\u6362
     2 \u70B9\u529B\u91CF"
-  m_Icon: buff_strength
+  m_Icon: buff_loan
   m_StackRule: 0
   m_Consume: 2
   m_MaxStacks: 12

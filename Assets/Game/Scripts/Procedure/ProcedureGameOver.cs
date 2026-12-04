@@ -12,6 +12,9 @@ namespace TurnCard.Game.Procedure
         {
             base.OnEnter(procedureOwner);
 
+            // 一局已经结束，存档没有继续的意义
+            SaveSystem.DeleteSave();
+
             MenuScreen screen = Open<MenuScreen>(MenuScreen.ResourcePath);
             screen.SetTitle(Run.IsVictory ? "通关" : "失败");
             screen.SetSubtitle($"到达第 {Run.NodeIndex + 1} 个节点    金币 {Run.Gold}    " +

@@ -18,5 +18,7 @@ MonoBehaviour:
   m_ImpactHold: 0.08
   m_FlipDuration: 0.35
   m_StepGap: 0.15
-  m_DiscardDuration: 0.55
-  m_DiscardArc: 240
+  m_DiscardDuration: 0.35
+  m_DiscardArc: 80
+  m_DiscardPop: 8
+  m_DiscardStagger: 0.04

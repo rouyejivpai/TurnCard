@@ -16,7 +16,7 @@ MonoBehaviour:
   m_BuffName: FlipOnTurn2
   m_DisplayName: "\u4E45\u7761\u7FFB\u9762"
   m_Description: "\u7ECF\u8FC7 2 \u56DE\u5408\u540E\u7FFB\u9762"
-  m_Icon: buff_flip
+  m_Icon: buff_sleep_flip
   m_StackRule: 0
   m_Consume: 2
   m_MaxStacks: 1

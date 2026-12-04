@@ -59,6 +59,26 @@ namespace TurnCard.EditorTools
                     "goContent",
                 });
 
+            CheckScreen<DevModeScreen>(DevModeScreen.ResourcePath, log, Check,
+                new[]
+                {
+                    "txtTitle", "txtSubtitle", "txtStepDeck", "txtStepEnemy", "goStageDeck",
+                    "goStageEnemy", "goPoolPanel", "txtPoolHeader", "scrollPool", "goPoolContent",
+                    "goDeckPanel", "txtDeckHeader", "scrollDeck", "goDeckContent", "goEnemyPanel",
+                    "txtEnemyHeader", "scrollEnemy", "goEnemyContent", "goPickPanel", "txtPickHeader",
+                    "scrollPick", "goPickContent", "btnBack", "btnPrev", "btnNext", "txtHint",
+                    "goDragLayer",
+                },
+                new[]
+                {
+                    "goStageDeck", "goStageEnemy", "goPoolContent", "goDeckContent", "goEnemyContent",
+                    "goPickContent", "goDragLayer",
+                });
+
+            CheckScreen<SettingsScreen>(SettingsScreen.ResourcePath, log, Check,
+                new[] { "txtTitle", "txtSubtitle", "goButtons", "btnTemplate" },
+                new[] { "txtTitle", "txtSubtitle", "goButtons", "btnTemplate" });
+
             log.AppendLine(failed == 0 ? "== 全部通过 ==" : "== 失败 " + failed + " 项 ==");
             return "[FlowPrefabCheck]\n" + log;
         }

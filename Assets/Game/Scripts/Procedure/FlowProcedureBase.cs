@@ -21,6 +21,15 @@ namespace TurnCard.Game.Procedure
 
         protected static FormHost Host => UIHost.Shared;
 
+        protected override void OnEnter(IFsm<IProcedureManager> procedureOwner)
+        {
+            base.OnEnter(procedureOwner);
+
+            // 设置界面这类「流程外的代码」也能请求回主菜单
+            ProcedureRouter.RegisterReturnToMainMenu(procedureOwner,
+                owner => ChangeState<ProcedureMainMenu>(owner));
+        }
+
         /// <summary>把牌组 id 列表解析成卡牌定义（跳过找不到的 id）。</summary>
         protected System.Collections.Generic.List<TurnCard.Game.Data.CardDefinition> BuildDeckCards()
         {
@@ -115,6 +124,10 @@ namespace TurnCard.Game.Procedure
         {
             CloseOverlays();
             CloseScreen();
+
+            // 流程切走时顺手收掉全局模态界面，避免它盖在新界面上
+            SettingsOverlay.Close();
+
             base.OnLeave(procedureOwner, isShutdown);
         }
 

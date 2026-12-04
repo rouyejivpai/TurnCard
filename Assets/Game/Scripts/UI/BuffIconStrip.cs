@@ -1,9 +1,7 @@
 using System.Collections.Generic;
-using TMPro;
 using TurnCard.Game.Battle;
 using TurnCard.Game.Data;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace TurnCard.Game.UI
 {
@@ -15,7 +13,7 @@ namespace TurnCard.Game.UI
     /// </summary>
     public sealed class BuffIconStrip : MonoBehaviour
     {
-        private const float IconSize = 26f;
+        private const float IconSize = 30f;
         private const float Spacing = 4f;
 
         private RectTransform m_Root;
@@ -147,36 +145,46 @@ namespace TurnCard.Game.UI
 
         private void CreateIcon(BuffDefinition definition, int stacks, int index)
         {
-            var go = new GameObject("Buff_" + definition.Name, typeof(RectTransform), typeof(Image));
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(m_Root, false);
+            BuffIconView prefab = Prefab;
+            if (prefab == null)
+            {
+                Debug.LogError("[buff] 找不到预制体 Resources/UI/Battle/BuffIcon，buff 图标无法显示");
+                return;
+            }
+
+            // 图标节点结构一律来自预制体，这里只摆位置、填数据
+            BuffIconView view = Instantiate(prefab, m_Root, false);
+            view.name = "Buff_" + definition.Name;
+
+            RectTransform rect = view.Rect;
             rect.anchorMin = new Vector2(0f, 0.5f);
             rect.anchorMax = new Vector2(0f, 0.5f);
             rect.pivot = new Vector2(0f, 0.5f);
             rect.sizeDelta = new Vector2(IconSize, IconSize);
             rect.anchoredPosition = new Vector2(index * (IconSize + Spacing), 0f);
+            rect.gameObject.SetActive(true);
 
-            var image = go.GetComponent<Image>();
-            image.raycastTarget = true;   // 要能接收悬浮事件
-            image.preserveAspect = true;
-            image.sprite = LoadIcon(definition.Icon);
-
-            if (image.sprite == null)
-            {
-                // 没有图标素材时的兜底：底色块 + 首字
-                image.color = ColorFor(definition.Name);
-            }
-
-            // 层数
-            TextMeshProUGUI label = UiFactory.CreateLabel(rect, "Stacks", stacks.ToString(), 14,
-                Color.white, new Vector2(IconSize, 14f), new Vector2(1f, 0f), new Vector2(2f, -2f));
-            label.alignment = TextAlignmentOptions.BottomRight;
-            label.raycastTarget = false;
+            view.Bind(LoadIcon(definition.Icon), stacks, ColorFor(definition.Name));
 
             // 悬浮弹说明，复用关键词提示面板（容器可能为空：VM 驱动时只按 id 取定义）
-            BuffIconHover.Attach(go, rect, m_Container, definition.Id);
+            BuffIconHover.Attach(view.gameObject, rect, m_Container, definition.Id);
 
-            m_Icons.Add(go);
+            m_Icons.Add(view.gameObject);
+        }
+
+        private static BuffIconView s_Prefab;
+
+        private static BuffIconView Prefab
+        {
+            get
+            {
+                if (s_Prefab == null)
+                {
+                    s_Prefab = Resources.Load<BuffIconView>("UI/Battle/BuffIcon");
+                }
+
+                return s_Prefab;
+            }
         }
 
         private static Color ColorFor(string buffName)

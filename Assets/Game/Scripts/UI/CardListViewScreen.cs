@@ -17,7 +17,8 @@ namespace TurnCard.Game.UI
     /// <code>
     /// btnOverlay（整屏遮罩，点击关闭）
     /// goPanel（整屏容器，吃点击）
-    ///   ├─ txtTitle / txtSubtitle / btnClose
+    ///   ├─ btnClose（左上角像素「退出」按钮：✕ 图标 + 文字，点它同样关闭）
+    ///   ├─ txtTitle / txtSubtitle
     ///   └─ scrollList（RectMask2D + ScrollRect，铺满标题以下区域）
     ///        └─ goContent（按行摆放卡牌）
     /// </code>

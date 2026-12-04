@@ -49,6 +49,15 @@ namespace TurnCard.Game.Run
             }
         }
 
+        /// <summary>是否有正在进行的一局（存在且没结束）。设置界面按它决定要不要显示「保存」。</summary>
+        public static bool HasRun => s_Current != null && !s_Current.IsOver;
+
+        /// <summary>把当前局从内存里丢掉（回主菜单后靠磁盘存档继续）。</summary>
+        public static void ClearCurrent()
+        {
+            s_Current = null;
+        }
+
         public int MaxHp { get; private set; } = StartingHp;
         public int Hp { get; private set; } = StartingHp;
         public int Gold { get; private set; } = StartingGold;
@@ -292,6 +301,36 @@ namespace TurnCard.Game.Run
             return true;
         }
 
+        /// <summary>
+        /// 整副替换牌组（开发者模式用）。会发一次 DeckChanged，
+        /// 不走「一张张 AddCard」——那会把事件发成牌组张数次。
+        /// </summary>
+        public void SetDeck(IEnumerable<int> cardIds)
+        {
+            Deck.Clear();
+            if (cardIds != null)
+            {
+                foreach (int id in cardIds)
+                {
+                    Deck.Add(id);
+                }
+            }
+
+            DeckChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// 开发者模式开战前复位：满血，并清掉上一场留下的胜负标记。
+        /// 正常的 NewRun 仍然走 BuildStarterDeck，不受影响。
+        /// </summary>
+        public void ResetForDeveloperMode()
+        {
+            Hp = MaxHp;
+            IsDefeat = false;
+            IsVictory = false;
+            HpChanged?.Invoke(Hp);
+        }
+
         public void AddCard(int cardId)
         {
             Deck.Add(cardId);
@@ -312,6 +351,48 @@ namespace TurnCard.Game.Run
         public void MarkVictory()
         {
             IsVictory = true;
+        }
+
+        /// <summary>导出成存档数据。</summary>
+        public RunSaveData ExportSave()
+        {
+            return new RunSaveData
+            {
+                MaxHp = MaxHp,
+                Hp = Hp,
+                Gold = Gold,
+                Deck = Deck.ToArray(),
+                NodeIndex = NodeIndex,
+                RouteStep = RouteStep,
+            };
+        }
+
+        /// <summary>从存档恢复一局（不重建牌组/地图），并设为当前局。</summary>
+        public static RunState Restore(RunSaveData data)
+        {
+            var state = new RunState
+            {
+                MaxHp = System.Math.Max(1, data.MaxHp),
+                Gold = System.Math.Max(0, data.Gold),
+                NodeIndex = data.NodeIndex,
+                RouteStep = data.RouteStep,
+            };
+
+            state.Hp = System.Math.Max(0, System.Math.Min(state.MaxHp, data.Hp));
+
+            state.Deck.Clear();
+            if (data.Deck != null)
+            {
+                foreach (int id in data.Deck)
+                {
+                    state.Deck.Add(id);
+                }
+            }
+
+            state.IsVictory = false;
+            state.IsDefeat = false;
+            s_Current = state;
+            return state;
         }
 
         /// <summary>把牌组 id 列表换成定义（找不到的 id 会被跳过）。</summary>

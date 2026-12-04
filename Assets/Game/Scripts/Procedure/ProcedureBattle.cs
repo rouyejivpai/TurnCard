@@ -23,6 +23,9 @@ namespace TurnCard.Game.Procedure
             m_Owner = procedureOwner;
             Log.Info("[流程] 进入战斗流程。");
 
+            ProcedureRouter.RegisterReturnToMainMenu(procedureOwner,
+                owner => ChangeState<ProcedureMainMenu>(owner));
+
             EventBus.Subscribe<BattleFinishedEvent>(OnBattleFinished);
 
             Log.Info("[战斗] A 准备打开界面");
@@ -61,6 +64,14 @@ namespace TurnCard.Game.Procedure
         {
             if (m_Owner == null)
             {
+                return;
+            }
+
+            // 开发者模式开的战斗：不写回整局血量，也不进奖励/结算，直接回开发者界面
+            if (DeveloperModeSession.ReturnAfterBattle)
+            {
+                Log.Info("[流程] 开发者模式战斗结束，返回开发者模式。");
+                ChangeState<ProcedureDeveloperMode>(m_Owner);
                 return;
             }
 

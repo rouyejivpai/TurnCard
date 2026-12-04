@@ -76,6 +76,7 @@ namespace TurnCard.Game.Battle
                 { "damage_per_attack", new DamagePerAttackCardsEffect() },
                 { "armor_per_skill", new ArmorPerSkillCardsEffect() },
                 { "choose_flip", new ChooseFlipEffect() },
+                { "choose_discard", new ChooseDiscardEffect() },
                 { "choose_retain_status", new ChooseRetainEffect() },
                 { "pick_draw_pile", new PickFromDrawPileEffect() },
                 { "pick_discard_pile", new PickFromDiscardPileEffect() },
@@ -541,7 +542,22 @@ namespace TurnCard.Game.Battle
                     return;
                 }
 
-                context.State.BeginChoice(ChoiceKind.FlipHandCard);
+                context.State.BeginChoice(ChoiceKind.FlipHandCard, context.Card);
+                context.Suspended = true;
+            }
+        }
+
+        /// <summary>选一张手牌丢弃（本能反应）。</summary>
+        private sealed class ChooseDiscardEffect : ICardEffect
+        {
+            public void Apply(CardEffectContext context, string[] args)
+            {
+                if (context.State.IsForcedPlaying)
+                {
+                    return;
+                }
+
+                context.State.BeginChoice(ChoiceKind.DiscardHandCard, context.Card);
                 context.Suspended = true;
             }
         }

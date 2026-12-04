@@ -40,10 +40,31 @@
 | --- | --- | --- | --- |
 | 7 | 按钮九宫格 ×4 态 | 240×80，九宫格边距 12 | P0 |
 | 8 | 面板/窗口九宫格 | 720×480，九宫格边距 24 | P0 |
-| 9 | 地图节点图标 ×5 | 96×96 | P0 |
+| 9 | 选关节点剪影 ×5 | 128×128 | P0（已交付 2026-12，剧本页内置） |
 | 10 | 抽牌堆 / 弃牌堆图标 | 120×120 | P1 |
 | 11 | 能量球 / 能量图标 | 96×96 | P1 |
 | 12 | 图标集（金币/生命/护甲/攻击/抽牌/关闭/返回/跳过） | 48×48 | P1 |
+
+> **已交付（2026-12）**：列表界面的「退出」像素按钮 —— `btn_exit.png` 58×18 美术像素
+> （3× 显示 = 174×54，九宫格边 3）、按下态 `btn_exit_pressed.png`、叉号 `icon_exit_x.png` 10×10。
+> 放在 `Assets/Game/Art/UI/buttons/`，由 `Tools/ArtPipeline/ui/gen_ui_buttons.py` 生成，
+> 配色沿用主菜单按钮（`menu_btn.png`）的 橄榄边 / 金线 / 暗红面。
+>
+> **已交付（2026-12）**：buff 专属图标表 —— `Assets/Game/Art/UI/buff_icons_sheet.png`，
+> 7 列 × 4 行（28 个：24 个原先缺图的 + 易伤/力量/虚弱/荆棘 的彩色版），每格 **16×16**、
+> 图形 **10×10**（居中留 3px 边），**彩色**像素图标（暖金色系为主，2–3 个色阶 + 高光）。
+> 格位 ↔ buff 对照见同目录 `buff_icons_sheet.json`；生成脚本 `Tools/ArtPipeline/ui/gen_buff_icons.py`，
+> 每个图标就是一段 10×10 字符画，改颜色/形状直接改脚本重跑。
+> 运行时单图在同脚本里切出：**10×10 图形 ×3 最近邻 = 30×30**，正好 1:1 铺满
+> `BuffIconStrip` 的 30px 图标格（图集里的 3px 透明边不进 runtime，否则图标只有 16px 显得很小）。
+> 单图放 `Resources/Art/UI/buffs/<icon>`，Buffs 表的 `icon` 列指向它们。
+> 图标节点是预制体 `Resources/UI/Battle/BuffIcon.prefab`（图标 + 右下角层数，层数带深色描边），
+> `BuffIconStrip` 克隆它，玩家 HUD 与敌人卡共用。
+>
+> **已交付（2026-12）**：选关选项「像素剧本」—— 280×330 羊皮纸页 + 红幕头 + 金框 + 舞台聚光；
+> 5 个节点剪影 **128×128**（普通战斗 / 精英战斗 / 首领 / 火堆 / 商店），
+> 放在 `Assets/Game/Resources/Art/UI/Route/`，由 `Tools/ArtPipeline/ui/gen_route_options.py` 生成，
+> 预制体 `Resources/UI/Stage/RouteOption.prefab`，说明见 `24-舞台流程.md` §7。
 
 ## 四、背景（P1）
 

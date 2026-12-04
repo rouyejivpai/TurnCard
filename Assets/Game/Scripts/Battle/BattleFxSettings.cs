@@ -36,6 +36,12 @@ namespace TurnCard.Game.Battle
         [Tooltip("弃牌飞行的弧线高度（像素）")]
         [SerializeField] private float m_DiscardArc = 240f;
 
+        [Tooltip("弃牌前向上弹起的高度（像素）")]
+        [SerializeField] private float m_DiscardPop = 8f;
+
+        [Tooltip("多张牌一起弃时的错峰间隔（秒），形成「扫走」的节奏")]
+        [SerializeField] private float m_DiscardStagger = 0.04f;
+
         public float ArrowFlight => Mathf.Max(0.05f, m_ArrowFlight);
         public float CannonFlight => Mathf.Max(0.05f, m_CannonFlight);
         public float HitInterval => Mathf.Max(0f, m_HitInterval);
@@ -44,6 +50,8 @@ namespace TurnCard.Game.Battle
         public float StepGap => Mathf.Max(0f, m_StepGap);
         public float DiscardDuration => Mathf.Max(0.1f, m_DiscardDuration);
         public float DiscardArc => Mathf.Max(10f, m_DiscardArc);
+        public float DiscardPop => Mathf.Max(0f, m_DiscardPop);
+        public float DiscardStagger => Mathf.Max(0f, m_DiscardStagger);
 
         /// <summary>按卡牌类型取飞行时间。</summary>
         public float FlightFor(bool cannon)

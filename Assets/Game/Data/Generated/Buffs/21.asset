@@ -17,7 +17,7 @@ MonoBehaviour:
   m_DisplayName: "\u55DC\u8840\xB7\u517D"
   m_Description: "\u9020\u6210\u672A\u683C\u6321\u4F24\u5BB3\u540E\uFF1A\u6062\u590D
     2 \u70B9\u751F\u547D\uFF0C\u4E0B\u4E00\u6B21\u653B\u51FB\u6BB5\u6570 +1"
-  m_Icon: buff_thorns
+  m_Icon: buff_bloodthirst
   m_StackRule: 1
   m_Consume: 2
   m_MaxStacks: 1

@@ -16,7 +16,7 @@ MonoBehaviour:
   m_BuffName: TempStrength
   m_DisplayName: "\u4E34\u65F6\u529B\u91CF"
   m_Description: "\u672C\u56DE\u5408\u653B\u51FB\u529B +1\uFF0C\u56DE\u5408\u7ED3\u675F\u65F6\u6D88\u5931"
-  m_Icon: buff_strength
+  m_Icon: buff_temp_strength
   m_StackRule: 0
   m_Consume: 2
   m_MaxStacks: 99

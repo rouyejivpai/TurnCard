@@ -333,8 +333,11 @@ namespace TurnCard.Game.Battle
     {
         None,
 
-        /// <summary>选一张手牌翻面（条件反射）。</summary>
+        /// <summary>选一张手牌翻面（条件反射的背面 / 旧正面）。</summary>
         FlipHandCard,
+
+        /// <summary>选一张手牌丢弃（本能反应）。</summary>
+        DiscardHandCard,
 
         /// <summary>选一张手牌（状态牌）获得「保留到打出为止」（深吸 / 剑盾）。</summary>
         RetainHandCard,
@@ -1096,6 +1099,7 @@ namespace TurnCard.Game.Battle
             m_LastInstantFlip = null;
             PendingChoice = ChoiceKind.None;
             SelectedForChoice = null;
+            ChoiceSource = null;
             m_PlaysThisTurn = 0;
             InstantCountThisTurn = 0;
             TurnNumber = 0;
@@ -1171,6 +1175,7 @@ namespace TurnCard.Game.Battle
             m_PlayTarget = null;
             PendingChoice = ChoiceKind.None;
             SelectedForChoice = null;
+            ChoiceSource = null;
 
             RaiseChanged();
         }
@@ -1443,11 +1448,15 @@ namespace TurnCard.Game.Battle
 
         public ChoiceKind PendingChoice { get; private set; }
 
-        /// <summary>进入「选一张手牌」状态。</summary>
-        public void BeginChoice(ChoiceKind kind)
+        /// <summary>进入「选一张手牌」状态；<paramref name="source"/> 是发起这次选择的牌，选它时会被排除。</summary>
+        public void BeginChoice(ChoiceKind kind, CardInstance source = null)
         {
             PendingChoice = kind;
+            ChoiceSource = source;
         }
+
+        /// <summary>发起这次选择的牌（正在结算的那张，不能选它自己）。</summary>
+        public CardInstance ChoiceSource { get; private set; }
 
         /// <summary>当前被选中的那张手牌（还没确认）。</summary>
         public CardInstance SelectedForChoice { get; private set; }
@@ -1481,7 +1490,11 @@ namespace TurnCard.Game.Battle
             {
                 case ChoiceKind.FlipHandCard:
                     // 手牌里任意一张（翻面它）
-                    return m_Hand.Contains(card);
+                    return m_Hand.Contains(card) && !ReferenceEquals(card, ChoiceSource);
+
+                case ChoiceKind.DiscardHandCard:
+                    // 手牌里任意一张，但不能把正在结算的这张自己丢掉
+                    return m_Hand.Contains(card) && !ReferenceEquals(card, ChoiceSource);
 
                 case ChoiceKind.RetainHandCard:
                     // 只能是状态牌
@@ -1511,11 +1524,16 @@ namespace TurnCard.Game.Battle
 
             PendingChoice = ChoiceKind.None;
             SelectedForChoice = null;
+            ChoiceSource = null;
 
             switch (kind)
             {
                 case ChoiceKind.FlipHandCard:
                     RequestFlip(card, FlipSource.Effect);
+                    break;
+
+                case ChoiceKind.DiscardHandCard:
+                    DiscardCard(card);
                     break;
 
                 case ChoiceKind.RetainHandCard:
@@ -1550,6 +1568,7 @@ namespace TurnCard.Game.Battle
         {
             PendingChoice = ChoiceKind.None;
             SelectedForChoice = null;
+            ChoiceSource = null;
         }
 
         /// <summary>玩家身上的 buff。</summary>
@@ -2166,6 +2185,7 @@ namespace TurnCard.Game.Battle
             InstantCountThisTurn = 0;
             PendingChoice = ChoiceKind.None;
             SelectedForChoice = null;
+            ChoiceSource = null;
             m_PlaysThisTurn = 0;
             m_MoonsFrozen.Clear();
             TurnNumber++;

@@ -135,10 +135,16 @@ namespace TurnCard.Game.UI
         private static CardView s_Prefab;
 
         private RectTransform m_Rect;
+
+        /// <summary>卡牌根节点的 RectTransform（外部做坐标换算时用）。</summary>
+        public RectTransform Rect => m_Rect;
         private Canvas m_Canvas;
         private Vector2 m_HomePosition;
         private bool m_IsDragging;
         private bool m_ChoiceSelected;
+        private bool m_ChoiceFocused;
+        private Transform m_ChoiceReturnParent;
+        private int m_ChoiceReturnSibling;
         private bool m_IsPlayingOut;
         private float m_BaseScale = 1f;
         private Tween m_FlipTween;
@@ -509,18 +515,17 @@ namespace TurnCard.Game.UI
                 return;
             }
 
-            ApplyGlowMaterial(m_FrontFace, playable);
-            ApplyGlowMaterial(m_BackFace, playable);
+            ApplyGlowMaterial(m_FrontFace, playable ? s_GlowMaterial : null);
+            ApplyGlowMaterial(m_BackFace, playable ? s_GlowMaterial : null);
         }
 
-        private static void ApplyGlowMaterial(FaceWidgets face, bool playable)
+        private static void ApplyGlowMaterial(FaceWidgets face, Material material)
         {
             if (face == null || face.Background == null)
             {
                 return;
             }
 
-            Material material = playable ? s_GlowMaterial : null;
             if (face.Background.material == material)
             {
                 return;
@@ -1088,10 +1093,10 @@ namespace TurnCard.Game.UI
             m_Rect.anchoredPosition = m_HomePosition;
         }
 
-        /// <summary>抬起 / 放下：位置与轻微放大都用补间，手感比瞬移好。</summary>
         /// <summary>
-        /// 选择态高亮：把这张牌抬到空中一点并放大，表示「当前选中的是它」。
-        /// 参考杀戮尖塔的选择界面。
+        /// 选择态：只切换「选中」外观（金色像素边框）。
+        /// 抬到画面中央由 <see cref="FocusForChoice"/> 负责，两者分开，
+        /// 这样「选中但还没飞出去」的瞬间不会和补间打架。
         /// </summary>
         public void SetChoiceSelected(bool selected)
         {
@@ -1101,40 +1106,127 @@ namespace TurnCard.Game.UI
                 DismissInspect();
             }
 
-            m_Rect.DOKill();
-            m_Rect.DOScale(m_BaseScale * (selected ? 1.18f : 1f), 0.12f).SetEase(Ease.OutQuad);
-
-            Vector2 target = selected ? m_HomePosition + new Vector2(0f, 84f) : m_HomePosition;
-            m_Rect.DOAnchorPos(target, 0.14f).SetEase(Ease.OutQuad);
-
-            // 选中要跟「可打出」区分开：加一层金色底光
             SetChoiceGlow(selected);
         }
 
-        private Image m_ChoiceGlow;
+        /// <summary>选牌聚焦：把这张牌从手牌区挪到 <paramref name="focusLayer"/> 的指定位置并放大。</summary>
+        /// <param name="focusLayer">遮罩之上的选牌层（全屏，坐标原点即屏幕中心）。</param>
+        /// <param name="anchoredPosition">相对该层的目标坐标，Vector2.zero = 屏幕正中。</param>
+        public void FocusForChoice(RectTransform focusLayer, Vector2 anchoredPosition,
+            float scale = 1.25f, float duration = 0.2f)
+        {
+            if (m_Rect == null || focusLayer == null)
+            {
+                return;
+            }
 
-        /// <summary>选牌模式下的金色底光（选中时亮起，其余时候关掉）。</summary>
+            if (!m_ChoiceFocused)
+            {
+                m_ChoiceReturnParent = m_Rect.parent;
+                m_ChoiceReturnSibling = m_Rect.GetSiblingIndex();
+                m_ChoiceFocused = true;
+            }
+
+            // 悬停/浮动的补间会和聚焦抢同一张牌，先停掉
+            CancelHover();
+            KillFloat();
+            m_Rect.DOKill();
+            m_Rect.SetParent(focusLayer, true);
+            m_Rect.SetAsLastSibling();
+            m_Rect.DOAnchorPos(anchoredPosition, duration).SetEase(Ease.OutCubic);
+            m_Rect.DOScale(m_BaseScale * scale, duration).SetEase(Ease.OutCubic);
+        }
+
+        /// <summary>
+        /// 结束聚焦但停在原地：给「确认后立刻被丢弃」的牌用。
+        /// 只把层级挂回手牌容器（世界位置不变），让随后的弃牌飞行动画仍然可见，
+        /// 不会被选牌层的淡出一起藏掉。
+        /// </summary>
+        public void DetachChoiceFocus()
+        {
+            if (!m_ChoiceFocused || m_Rect == null)
+            {
+                return;
+            }
+
+            m_ChoiceFocused = false;
+            if (m_ChoiceReturnParent != null)
+            {
+                m_Rect.SetParent(m_ChoiceReturnParent, true);
+                int maxIndex = Mathf.Max(0, m_Rect.parent.childCount - 1);
+                m_Rect.SetSiblingIndex(Mathf.Clamp(m_ChoiceReturnSibling, 0, maxIndex));
+            }
+        }
+
+        /// <summary>把聚焦的牌放回手牌原位；duration 为 0 时直接归位。</summary>
+        public void UnfocusFromChoice(float duration = 0f)
+        {
+            if (!m_ChoiceFocused || m_Rect == null)
+            {
+                return;
+            }
+
+            m_ChoiceFocused = false;
+            m_Rect.DOKill();
+            if (m_ChoiceReturnParent != null)
+            {
+                m_Rect.SetParent(m_ChoiceReturnParent, true);
+                int maxIndex = Mathf.Max(0, m_Rect.parent.childCount - 1);
+                m_Rect.SetSiblingIndex(Mathf.Clamp(m_ChoiceReturnSibling, 0, maxIndex));
+            }
+
+            if (duration <= 0f)
+            {
+                m_Rect.anchoredPosition = m_HomePosition;
+                m_Rect.localScale = Vector3.one * m_BaseScale;
+            }
+            else
+            {
+                m_Rect.DOAnchorPos(m_HomePosition, duration).SetEase(Ease.OutCubic);
+                m_Rect.DOScale(m_BaseScale, duration).SetEase(Ease.OutCubic);
+            }
+        }
+
+        private static Material s_ChoiceGlowMaterial;
+
+        /// <summary>
+        /// 选牌模式下的选中高亮：用卡牌描边 shader 在卡框轮廓外圈画一层暖金色光。
+        /// 比「垫一张框」更像边缘发光，也不会像实心底那样从卡面透明留白里露出来。
+        /// </summary>
         public void SetChoiceGlow(bool on)
         {
-            if (on)
+            EnsureChoiceGlowMaterial();
+            if (s_ChoiceGlowMaterial == null)
             {
-                if (m_ChoiceGlow == null)
-                {
-                    RectTransform glow = UiFactory.CreateBox(m_Rect, "goChoiceGlow",
-                        new Color(1f, 0.83f, 0.28f, 0.90f),
-                        new Vector2(CardWidth + 16f, CardHeight + 16f),
-                        new Vector2(0.5f, 0.5f), Vector2.zero);
-                    m_ChoiceGlow = glow.GetComponent<Image>();
-                    m_ChoiceGlow.raycastTarget = false;
-                    glow.SetAsFirstSibling();
-                }
+                return;
+            }
 
-                m_ChoiceGlow.gameObject.SetActive(true);
-            }
-            else if (m_ChoiceGlow != null)
+            ApplyGlowMaterial(m_FrontFace, on ? s_ChoiceGlowMaterial : null);
+            ApplyGlowMaterial(m_BackFace, on ? s_ChoiceGlowMaterial : null);
+        }
+
+        /// <summary>选中光的材质：同一条描边 shader，比「可打出」更亮更软，且没有呼吸波。</summary>
+        private void EnsureChoiceGlowMaterial()
+        {
+            if (s_ChoiceGlowMaterial != null)
             {
-                m_ChoiceGlow.gameObject.SetActive(false);
+                return;
             }
+
+            EnsureGlowMaterial();
+            if (s_GlowMaterial == null)
+            {
+                return;
+            }
+
+            s_ChoiceGlowMaterial = new Material(s_GlowMaterial);
+            s_ChoiceGlowMaterial.SetColor("_Color", new Color(1f, 0.80f, 0.34f, 1f));
+            s_ChoiceGlowMaterial.SetColor("_PaleColor", new Color(1f, 0.96f, 0.82f, 1f));
+            s_ChoiceGlowMaterial.SetFloat("_OuterAlpha", 0.55f);
+            s_ChoiceGlowMaterial.SetFloat("_Width", 7f / CardWidth);
+            s_ChoiceGlowMaterial.SetFloat("_Intensity", 1.35f);
+            s_ChoiceGlowMaterial.SetFloat("_Softness", 0.55f);
+            s_ChoiceGlowMaterial.SetFloat("_WaveStrength", 0f);
         }
 
         /// <summary>选牌模式下把不可选的牌压暗（可打出的高亮是另一套，别混用）。</summary>
@@ -1187,7 +1279,8 @@ namespace TurnCard.Game.UI
 
         /// <summary>打出后飞出：朝目标位置缩小并淡出，结束后销毁自身。</summary>
         public void PlayOut(Vector2 targetPosition, Action onCompleted = null,
-            float duration = 0.25f, float arcHeight = 110f)
+            float duration = 0.25f, float arcHeight = 110f, float popHeight = 26f,
+            float delay = 0f)
         {
             m_IsPlayingOut = true;
             CancelHover();
@@ -1200,43 +1293,36 @@ namespace TurnCard.Game.UI
             m_Rect.DOKill();
             group.DOKill();
 
-            // 两段式：先原地向上「弹一下」表示这张牌被触发了，
-            // 再沿二次贝塞尔弧线飞向牌堆。弹起单独一段，飞行才看得清起点。
+            // 飞行期间提到最上层，避免穿过其余手牌时被压住
+            m_Rect.SetAsLastSibling();
+
+            // 参考成熟卡牌游戏的做法：不做大弧线抛掷，而是「快速收走」——
+            // 位移、缩小、淡出三件事并行，缓动用 InCubic（越接近牌堆越快）。
             Vector2 start = m_Rect.anchoredPosition;
-            float popHeight = 26f;
-            float popTime = duration * 0.22f;
-            float flyTime = duration - popTime;
+            float baseScale = m_Rect.localScale.x;
 
+            Vector2 lifted = start + new Vector2(0f, Mathf.Max(0f, popHeight));
             Vector2 control = new Vector2(
-                Mathf.Lerp(start.x, targetPosition.x, 0.5f),
-                Mathf.Max(start.y, targetPosition.y) + Mathf.Max(10f, arcHeight));
+                Mathf.Lerp(start.x, targetPosition.x, 0.35f),
+                Mathf.Max(lifted.y, targetPosition.y) + Mathf.Max(0f, arcHeight));
 
-            Sequence seq = DOTween.Sequence();
+            // 不做淡出：让整段飞行完整可见，落到牌堆后直接消失。
+            group.alpha = 1f;
 
-            // ① 向上弹一下（顺便轻微放大，像被顶起来）
-            seq.Append(DOTween.To(() => 0f, t =>
-            {
-                m_Rect.anchoredPosition = start + new Vector2(0f, popHeight * t);
-            }, 1f, popTime).SetEase(Ease.OutQuad));
-
-            // ② 从弹起后的位置划弧飞入牌堆
-            Vector2 launched = start + new Vector2(0f, popHeight);
-            seq.Append(DOTween.To(() => 0f, t =>
+            DOTween.To(() => 0f, t =>
             {
                 float u = 1f - t;
-                m_Rect.anchoredPosition = u * u * launched + 2f * u * t * control + t * t * targetPosition;
-            }, 1f, flyTime).SetEase(Ease.InQuad));
-
-            // 缩小与淡出只发生在后半程，前半程保持原样
-            float shrinkDelay = duration * 0.55f;
-            float shrinkTime = duration - shrinkDelay;
-            m_Rect.DOScale(0.25f, shrinkTime).SetDelay(shrinkDelay).SetEase(Ease.InCubic);
-            group.DOFade(0f, shrinkTime).SetDelay(shrinkDelay).SetEase(Ease.InQuad)
+                m_Rect.anchoredPosition = u * u * lifted + 2f * u * t * control + t * t * targetPosition;
+            }, 1f, duration).SetDelay(delay).SetEase(Ease.OutCubic)
                 .OnComplete(() =>
                 {
                     onCompleted?.Invoke();
                     Destroy(gameObject);
                 });
+
+            // 只保留轻微缩小，作为「收进牌堆」的暗示
+            m_Rect.DOScale(baseScale * 0.6f, duration).SetDelay(delay)
+                .SetEase(Ease.InQuad);
         }
 
         private CanvasGroup EnsureCanvasGroup()
@@ -1363,6 +1449,12 @@ namespace TurnCard.Game.UI
                 return;
             }
 
+            // 选中的牌正由聚焦补间摆在屏幕中央，悬停的放大/浮动会跟它抢位置
+            if (m_ChoiceSelected)
+            {
+                return;
+            }
+
             if (m_HoverRoutine != null)
             {
                 StopCoroutine(m_HoverRoutine);
@@ -1379,6 +1471,12 @@ namespace TurnCard.Game.UI
 
         public void OnPointerExit(PointerEventData eventData)
         {
+            // 选中后由选牌层负责摆位与缩放，悬停退出不能再把它缩回手牌尺寸
+            if (m_ChoiceSelected)
+            {
+                return;
+            }
+
             CancelHover();
             HideKeywordTips();
             if (!m_IsDragging)
@@ -1660,6 +1758,12 @@ namespace TurnCard.Game.UI
 
         public void OnBeginDrag(PointerEventData eventData)
         {
+            // 选牌流程里点一下就是「选它」，不许拖出去
+            if (m_ChoiceSelected || ChoiceMode)
+            {
+                return;
+            }
+
             if (Card == null || !Interactable || !Card.Face.NeedsTarget)
             {
                 return;

@@ -17,7 +17,7 @@ MonoBehaviour:
   m_DisplayName: "\u8D2A\u5A6A"
   m_Description: "\u4F60\u6BCF\u56DE\u5408\u6253\u51FA\u7684\u524D N \u5F20\u724C\u8D39\u7528\u4E3A
     0\uFF08N=\u5C42\u6570\uFF09"
-  m_Icon: buff_vulnerable
+  m_Icon: buff_greed
   m_StackRule: 0
   m_Consume: 2
   m_MaxStacks: 5

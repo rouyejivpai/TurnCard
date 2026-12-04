@@ -16,7 +16,7 @@ MonoBehaviour:
   m_BuffName: FlipOnHit3
   m_DisplayName: "\u53D7\u51FB\u7FFB\u9762"
   m_Description: "\u7D2F\u8BA1\u53D7\u5230 3 \u6B21\u4F24\u5BB3\u540E\u7FFB\u9762"
-  m_Icon: buff_flip
+  m_Icon: buff_flip_hit
   m_StackRule: 0
   m_Consume: 2
   m_MaxStacks: 1

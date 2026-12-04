@@ -68,7 +68,7 @@ Assets/Game/Scripts/
   UI/CardView.cs               卡牌视图（预制体驱动）：翻面动画、原地上浮拖拽、右键/悬停
   UI/CardInspectService.cs     所有卡牌共用的背面查看服务
   UI/EnemyView.cs              敌人卡视图、意图、翻面动画
-  UI/BezierArrow.cs            二次贝塞尔曲线箭头（自定义 Graphic 生成网格）
+  UI/BezierArrow.cs            二次贝塞尔像素箭头（自定义 Graphic 生成网格）
   UI/CardInspectPanel.cs       右上角背面信息面板
   UI/PilePanel.cs              抽牌堆 / 弃牌堆查看面板
   UI/UiFactory.cs              运行时构建 UGUI 的小工具

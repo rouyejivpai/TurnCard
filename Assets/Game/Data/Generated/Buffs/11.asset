@@ -16,7 +16,7 @@ MonoBehaviour:
   m_BuffName: Enrage
   m_DisplayName: "\u6FC0\u6012"
   m_Description: "\u6BCF\u6B21\u53D7\u5230\u4F24\u5BB3\u83B7\u5F97 1 \u70B9\u529B\u91CF"
-  m_Icon: buff_strength
+  m_Icon: buff_enrage
   m_StackRule: 0
   m_Consume: 2
   m_MaxStacks: 99

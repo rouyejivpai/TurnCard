@@ -16,7 +16,7 @@ MonoBehaviour:
   m_BuffName: FlipOnDamaged
   m_DisplayName: "\u53D7\u51FB\u60CA\u9192"
   m_Description: "\u53D7\u5230\u4F24\u5BB3\u540E\u7FFB\u9762"
-  m_Icon: buff_flip
+  m_Icon: buff_wake
   m_StackRule: 0
   m_Consume: 2
   m_MaxStacks: 1

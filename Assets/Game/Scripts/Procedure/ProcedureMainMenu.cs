@@ -14,10 +14,38 @@ namespace TurnCard.Game.Procedure
 
             MenuScreen screen = Open<MenuScreen>(MenuScreen.ResourcePath);
             screen.SetTitle("回合牌");
-            screen.SetSubtitle("一张牌，两面都是它");
+
+            RunSaveData save = SaveSystem.Peek();
+            if (save != null)
+            {
+                int deckCount = save.Deck != null ? save.Deck.Length : 0;
+                screen.SetSubtitle($"存档：生命 {save.Hp}/{save.MaxHp}    金币 {save.Gold}    牌组 {deckCount} 张");
+            }
+            else
+            {
+                screen.SetSubtitle("一张牌，两面都是它");
+            }
+
+            if (save != null)
+            {
+                screen.AddButton("继续游戏", () =>
+                {
+                    RunState run = SaveSystem.LoadRun();
+                    if (run == null)
+                    {
+                        // 存档读不出来就留在菜单，别带着空局进战斗
+                        return;
+                    }
+
+                    Window.BattleForm.BattleForm.PendingRouteSelect = true;
+                    ChangeState<ProcedureBattle>(procedureOwner);
+                });
+            }
 
             screen.AddButton("开始新游戏", () =>
             {
+                // 新开一局：旧存档作废，避免「继续游戏」读到上一局
+                SaveSystem.DeleteSave();
                 RunState.NewRun();
 
                 // 选关不再用独立的地图界面：直接进战斗界面，先显示路线选项
@@ -26,6 +54,15 @@ namespace TurnCard.Game.Procedure
             });
 
             screen.AddButton("卡牌图鉴", OpenCodex);
+
+            // 开发者模式：自选卡组 + 自选敌人，确认后直接开打（详见 Docs/39-开发者模式.md）
+            screen.AddButton("开发者模式", () =>
+            {
+                DeveloperModeSession.Reset();
+                ChangeState<ProcedureDeveloperMode>(procedureOwner);
+            });
+
+            screen.AddButton("设置", () => SettingsOverlay.Open(false));
 
             screen.AddButton("退出", UnityEngine.Application.Quit);
         }

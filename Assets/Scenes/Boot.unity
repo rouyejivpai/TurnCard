@@ -338,6 +338,7 @@ MonoBehaviour:
   - TurnCard.Game.Procedure.ProcedureReward
   - TurnCard.Game.Procedure.ProcedureRest
   - TurnCard.Game.Procedure.ProcedureShop
+  - TurnCard.Game.Procedure.ProcedureDeveloperMode
   - TurnCard.Game.Procedure.ProcedureGameOver
   m_EntranceProcedureTypeName: TurnCard.Game.Procedure.ProcedureBoot
 --- !u!1660057539 &9223372036854775807

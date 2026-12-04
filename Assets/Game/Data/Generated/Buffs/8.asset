@@ -16,7 +16,7 @@ MonoBehaviour:
   m_BuffName: FlipOnArmorBreak
   m_DisplayName: "\u7834\u7532\u7FFB\u9762"
   m_Description: "\u62A4\u7532\u88AB\u6253\u7A7A\u65F6\u7FFB\u9762"
-  m_Icon: buff_flip
+  m_Icon: buff_flip_armor
   m_StackRule: 0
   m_Consume: 2
   m_MaxStacks: 1

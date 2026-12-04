@@ -115,6 +115,24 @@ namespace Window.BattleForm
         private Button m_BtnConfirmChoice;
         private CardView m_ChoiceView;
 
+        /// <summary>选牌层：提示 + 勾按钮，被选中的牌临时挂到它上面（永远在最上层）。</summary>
+        private RectTransform m_ChoiceLayer;
+        private CanvasGroup m_ChoiceGroup;
+
+        /// <summary>选牌遮罩：单独一层，插到手牌前面，只压暗战场 / 敌人 / HUD。</summary>
+        private RectTransform m_ChoiceScrimRect;
+        private Image m_ChoiceScrim;
+        private CanvasGroup m_ChoiceScrimGroup;
+
+        private TextMeshProUGUI m_ChoiceHint;
+        private CanvasGroup m_ChoiceButtonGroup;
+
+        /// <summary>选中的牌飞回手牌的时长（秒）。</summary>
+        private const float ChoiceReturnSeconds = 0.16f;
+
+        /// <summary>选中的牌在屏幕中央的放大倍率。</summary>
+        private const float ChoiceFocusScale = 1.25f;
+
         private CardListViewScreen m_ListView;
         private AudioSource m_Audio;
         private readonly List<CardView> m_HandViews = new List<CardView>();
@@ -317,6 +335,9 @@ namespace Window.BattleForm
                 m_State.Clear();
                 m_State = null;
             }
+
+            // 教程协程已被 StopAllCoroutines 终止，这里只清引用
+            ReleaseTutorial();
         }
 
         protected override void OnShow()
@@ -369,7 +390,8 @@ namespace Window.BattleForm
             arrowRect.offsetMin = Vector2.zero;
             arrowRect.offsetMax = Vector2.zero;
             m_Arrow = arrowGo.GetComponent<BezierArrow>();
-            m_Arrow.color = new Color(1f, 0.85f, 0.35f, 0.95f);
+            // 像素色板在 BezierArrow 里；这里给白色，表示不做整体染色
+            m_Arrow.color = Color.white;
             arrowGo.SetActive(false);
 
 
@@ -377,6 +399,7 @@ namespace Window.BattleForm
             m_Audio = gameObject.AddComponent<AudioSource>();
             m_Audio.playOnAwake = false;
 
+            BuildChoiceLayer();
             BuildChoiceButton();
 
             btnEndTurn.onClick.AddListener(OnEndTurnClicked);
@@ -385,6 +408,9 @@ namespace Window.BattleForm
             HookExhaustPileButton();
 
             BuildDeckSign();
+
+            // 新手教程：独立预制体，挂在窗口最上层，开局后按需显示
+            EnsureTutorialOverlay();
         }
 
         /// <summary>右上角挂一块「牌组」木牌，点开就是玩家的牌组。</summary>
@@ -658,6 +684,20 @@ namespace Window.BattleForm
 
             // 4) 开幕
             CurtainView.PlayAll();
+
+            // 5) 等幕布真正拉开再判定新手教程：
+            //    教程盖在最上层，提前显示会压在关着的幕布上。
+            //    幕布状态异常时最多等 3 秒，避免开场卡死。
+            float curtainWait = 0f;
+            while (CurtainView.AnyPlaying && curtainWait < 3f)
+            {
+                curtainWait += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            yield return new WaitForSecondsRealtime(0.15f);
+            NotifyTutorialIntroFinished();
+
             m_BattleIntro = null;
         }
 
@@ -817,6 +857,9 @@ namespace Window.BattleForm
             m_RewardPicked = false;
             m_VictoryHandled = false;
             m_CostFreeShown = false;
+
+            // 新一场：收起上一场可能还开着的教程，等这次的幕布拉开再判定
+            ResetTutorialForBattle();
         }
 
         private void Update()
@@ -1135,6 +1178,7 @@ namespace Window.BattleForm
             {
                 ConsumeHandEvents();
                 m_HandDirty = false;
+                EvaluateTutorialTriggers();
                 return;
             }
 
@@ -1148,6 +1192,7 @@ namespace Window.BattleForm
             //    diff 非空说明事件流有缺口，必须修事件，而不是靠它修画面。
             if (!m_HandDirty)
             {
+                EvaluateTutorialTriggers();
                 return;
             }
 
@@ -1157,6 +1202,9 @@ namespace Window.BattleForm
                 ReportHandGapIfAny("兜底对账");
                 BuildHand();
             }
+
+            // 手牌视图已经同步完，这是触发「初次见到能力牌」的安全点
+            EvaluateTutorialTriggers();
         }
 
         /// <summary>演出队列：所有动画按序播放，队列空才算静默点。</summary>
@@ -1640,11 +1688,17 @@ namespace Window.BattleForm
             m_HandDirty = true;
 
             Vector2 target = btnDiscardPile != null
-                ? HandLocalOf(btnDiscardPile.transform.position)
+                ? LocalTargetForView(view, btnDiscardPile.transform.position)
                 : new Vector2(820f, -130f);
 
+            Debug.Log($"[弃牌追踪] 卡={card?.Definition.Id} 当前={view.Rect.anchoredPosition}"
+                + $" 目标={target}"
+                + $" 弃牌堆世界={(btnDiscardPile != null ? btnDiscardPile.transform.position.ToString() : "null")}"
+                + $" 根pivot={m_HandRoot.pivot} 根尺寸={m_HandRoot.rect.size}"
+                + $" 卡pivot={view.Rect.pivot} 卡锚点={view.Rect.anchorMin}");
+
             // 0.55s + 240 的弧高：够慢能看清「抛出去 → 划一道弧 → 落进弃牌堆」
-            view.PlayOut(target, null, BattleFxSettings.Current.DiscardDuration, BattleFxSettings.Current.DiscardArc);
+            view.PlayOut(target, null, BattleFxSettings.Current.DiscardDuration, BattleFxSettings.Current.DiscardArc, BattleFxSettings.Current.DiscardPop);
         }
 
         /// <summary>
@@ -1693,14 +1747,19 @@ namespace Window.BattleForm
                 RememberCardPosition(view.Card);
             }
 
-            Vector2 discardLocal = btnDiscardPile != null
-                ? HandLocalOf(btnDiscardPile.transform.position)
-                : new Vector2(820f, -130f);
-
+            BattleFxSettings fx = BattleFxSettings.Current;
+            int scatterIndex = 0;
             foreach (CardView view in scatter)
             {
                 view.Interactable = false;
-                view.PlayOut(discardLocal, null, BattleFxSettings.Current.DiscardDuration, BattleFxSettings.Current.DiscardArc);
+                Vector2 discardLocal = btnDiscardPile != null
+                    ? LocalTargetForView(view, btnDiscardPile.transform.position)
+                    : new Vector2(820f, -130f);
+
+                // 每张错峰一点，形成「刷一下收走」的扫动感
+                view.PlayOut(discardLocal, null, fx.DiscardDuration, fx.DiscardArc,
+                    fx.DiscardPop, scatterIndex * fx.DiscardStagger);
+                scatterIndex++;
             }
         }
 
@@ -1722,7 +1781,7 @@ namespace Window.BattleForm
             StartCoroutine(PlayCardRoutine(view, null));
         }
 
-        /// <summary>选择模式：点一张手牌把它抬起来（还没确认）。</summary>
+        /// <summary>选择模式：点一张手牌把它挪到屏幕中央（还没确认）。</summary>
         private void SelectCardForChoice(CardView view)
         {
             if (view == null || view.Card == null || m_State == null)
@@ -1738,15 +1797,14 @@ namespace Window.BattleForm
             if (m_ChoiceView != null && !ReferenceEquals(m_ChoiceView, view))
             {
                 m_ChoiceView.SetChoiceSelected(false);
+                m_ChoiceView.UnfocusFromChoice(ChoiceReturnSeconds);
             }
 
             m_ChoiceView = view;
             view.SetChoiceSelected(true);
+            view.FocusForChoice(m_ChoiceLayer, Vector2.zero, ChoiceFocusScale);
 
-            if (m_BtnConfirmChoice != null)
-            {
-                m_BtnConfirmChoice.interactable = true;
-            }
+            SetConfirmState(true);
 
             TurnCard.Game.Audio.Sfx.Flip(view.Card.Side == CardFaceSide.Back);
         }
@@ -1757,6 +1815,13 @@ namespace Window.BattleForm
             if (!m_ChoiceMode || m_State == null)
             {
                 return;
+            }
+
+            // 丢弃类选择：被选中的牌会从画面中央飞进弃牌堆，先把它挂回手牌层级，
+            // 否则选牌层淡出时会把飞行动画一起藏掉
+            if (m_State.PendingChoice == ChoiceKind.DiscardHandCard && m_ChoiceView != null)
+            {
+                m_ChoiceView.DetachChoiceFocus();
             }
 
             if (!m_State.ConfirmChoice())
@@ -1812,6 +1877,14 @@ namespace Window.BattleForm
                 yield return null;
             }
 
+            // 先把选中的牌送回手牌，再进入结算：翻面从手牌位置开始，不会和归位补间抢同一张牌
+            if (m_ChoiceView != null)
+            {
+                m_ChoiceView.SetChoiceSelected(false);
+                m_ChoiceView.UnfocusFromChoice(ChoiceReturnSeconds);
+                yield return new WaitForSeconds(ChoiceReturnSeconds);
+            }
+
             ExitChoiceMode();
         }
 
@@ -1839,7 +1912,7 @@ namespace Window.BattleForm
             BuildHand();
         }
 
-        /// <summary>进入选择模式：弹出勾按钮、提示文案。</summary>
+        /// <summary>进入选择模式：压暗战场、弹出提示与勾按钮。</summary>
         private void EnterChoiceMode()
         {
             if (m_ChoiceMode)
@@ -1861,15 +1934,30 @@ namespace Window.BattleForm
                 return;
             }
 
+            ShowChoiceLayer(true);
+
+            if (m_ChoiceHint != null)
+            {
+                switch (m_State.PendingChoice)
+                {
+                    case ChoiceKind.RetainHandCard:
+                        m_ChoiceHint.text = "选择一张状态牌，让它获得【保留】";
+                        break;
+                    case ChoiceKind.DiscardHandCard:
+                        m_ChoiceHint.text = "选择一张手牌丢弃";
+                        break;
+                    default:
+                        m_ChoiceHint.text = "选择一张手牌翻面";
+                        break;
+                }
+            }
+
             if (m_BtnConfirmChoice != null)
             {
                 m_BtnConfirmChoice.gameObject.SetActive(true);
-                m_BtnConfirmChoice.interactable = false;
+                SetConfirmState(false);
             }
 
-            ShowHint(m_State.PendingChoice == ChoiceKind.RetainHandCard
-                ? "选择一张状态牌，让它获得【保留】，然后点勾确认"
-                : "选择一张手牌翻面，然后点勾确认");
             RefreshInteractivity();
         }
 
@@ -1923,31 +2011,192 @@ namespace Window.BattleForm
             m_ChoiceMode = false;
             CardInspectService.DismissAll();
 
+            if (m_ChoiceView != null)
+            {
+                m_ChoiceView.SetChoiceSelected(false);
+                m_ChoiceView.UnfocusFromChoice(0f);
+                m_ChoiceView = null;
+            }
+
             if (m_BtnConfirmChoice != null)
             {
                 m_BtnConfirmChoice.gameObject.SetActive(false);
             }
 
-            if (m_ChoiceView != null)
+            ShowChoiceLayer(false);
+            RefreshInteractivity();
+        }
+
+        /// <summary>
+        /// 选牌层：压暗战场 + 居中提示 + 勾按钮。
+        /// 遮罩单独放在「手牌下面」，所以手牌始终是亮的、看上去就能点；
+        /// 被选中的牌会临时挂到最上层的 ChoiceLayer 里飞到屏幕中央。
+        /// </summary>
+        private void BuildChoiceLayer()
+        {
+            // 遮罩：只压暗战场 / 敌人 / HUD，手牌在它上面
+            m_ChoiceScrimRect = UiFactory.CreateRect(m_FormRect, "ChoiceScrim");
+            m_ChoiceScrimRect.anchorMin = Vector2.zero;
+            m_ChoiceScrimRect.anchorMax = Vector2.one;
+            m_ChoiceScrimRect.offsetMin = Vector2.zero;
+            m_ChoiceScrimRect.offsetMax = Vector2.zero;
+            m_ChoiceScrim = m_ChoiceScrimRect.gameObject.AddComponent<Image>();
+            m_ChoiceScrim.color = new Color(0f, 0f, 0f, 0.62f);
+            // 挡掉遮罩下面的一切点击（战场、敌人、HUD、牌堆按钮、牌组木牌）；
+            // 手牌和选牌层在遮罩上面，不受影响
+            m_ChoiceScrim.raycastTarget = true;
+            m_ChoiceScrimGroup = m_ChoiceScrimRect.gameObject.AddComponent<CanvasGroup>();
+            m_ChoiceScrimRect.gameObject.SetActive(false);
+
+            m_ChoiceLayer = UiFactory.CreateRect(m_FormRect, "ChoiceLayer");
+            m_ChoiceLayer.anchorMin = Vector2.zero;
+            m_ChoiceLayer.anchorMax = Vector2.one;
+            m_ChoiceLayer.offsetMin = Vector2.zero;
+            m_ChoiceLayer.offsetMax = Vector2.zero;
+            m_ChoiceGroup = m_ChoiceLayer.gameObject.AddComponent<CanvasGroup>();
+
+            // 提示条：顶部装饰很亮，加一层很淡的暗底保证字看得清
+            RectTransform hintBg = UiFactory.CreateRect(m_ChoiceLayer, "ChoiceHintBg");
+            hintBg.anchorMin = new Vector2(0.5f, 1f);
+            hintBg.anchorMax = new Vector2(0.5f, 1f);
+            hintBg.pivot = new Vector2(0.5f, 0.5f);
+            hintBg.anchoredPosition = new Vector2(0f, -86f);
+            hintBg.sizeDelta = new Vector2(640f, 54f);
+            var hintBgImage = hintBg.gameObject.AddComponent<Image>();
+            hintBgImage.color = new Color(0f, 0f, 0f, 0.38f);
+            hintBgImage.raycastTarget = false;
+
+            m_ChoiceHint = UiFactory.CreateLabel(m_ChoiceLayer, "ChoiceHint", string.Empty, 34f,
+                new Color(0.98f, 0.94f, 0.84f), new Vector2(1100f, 54f),
+                new Vector2(0.5f, 1f), new Vector2(0f, -86f), TextAlignmentOptions.Center);
+            m_ChoiceHint.fontStyle = FontStyles.Bold;
+
+            m_ChoiceLayer.gameObject.SetActive(false);
+        }
+
+        private void ShowChoiceLayer(bool show)
+        {
+            if (m_ChoiceLayer == null || m_ChoiceGroup == null || m_ChoiceScrimRect == null)
             {
-                m_ChoiceView.SetChoiceSelected(false);
+                return;
+            }
+
+            m_ChoiceGroup.DOKill();
+            m_ChoiceScrimGroup.DOKill();
+
+            if (show)
+            {
+                // 遮罩插到手牌前面：它之后（手牌、选牌层）画在上面，手牌不会被压暗。
+                // SetSiblingIndex 用的是「移除之后」的最终下标，所以当遮罩原本就在手牌前面时，
+                // 要再减 1，否则会插到手牌后面（卡牌会被压暗）。
+                if (m_HandRoot != null)
+                {
+                    int handIndex = m_HandRoot.GetSiblingIndex();
+                    int scrimIndex = m_ChoiceScrimRect.GetSiblingIndex();
+                    int target = scrimIndex < handIndex ? handIndex - 1 : handIndex;
+                    m_ChoiceScrimRect.SetSiblingIndex(Mathf.Max(0, target));
+                }
+
+                m_ChoiceScrimRect.gameObject.SetActive(true);
+                m_ChoiceScrimGroup.alpha = 0f;
+                m_ChoiceScrimGroup.DOFade(1f, 0.15f).SetEase(Ease.OutQuad);
+
+                // 选牌层永远盖在最上面：牌组木牌、结束回合、手牌都在它下面
+                m_ChoiceLayer.SetAsLastSibling();
+                m_ChoiceLayer.gameObject.SetActive(true);
+                m_ChoiceGroup.alpha = 0f;
+                m_ChoiceGroup.DOFade(1f, 0.15f).SetEase(Ease.OutQuad);
+            }
+            else
+            {
+                if (m_ChoiceScrimRect.gameObject.activeSelf)
+                {
+                    m_ChoiceScrimGroup.DOFade(0f, 0.12f).SetEase(Ease.InQuad).OnComplete(() =>
+                    {
+                        if (m_ChoiceScrimRect != null)
+                        {
+                            m_ChoiceScrimRect.gameObject.SetActive(false);
+                        }
+                    });
+                }
+
+                if (m_ChoiceLayer.gameObject.activeSelf)
+                {
+                    m_ChoiceGroup.DOFade(0f, 0.12f).SetEase(Ease.InQuad).OnComplete(() =>
+                    {
+                        if (m_ChoiceLayer != null)
+                        {
+                            m_ChoiceLayer.gameObject.SetActive(false);
+                        }
+                    });
+                }
             }
         }
 
-        /// <summary>勾按钮：右下角，样式跟「结束回合」一致。</summary>
+        /// <summary>勾按钮的可用态：还没选牌时整体压暗。</summary>
+        private void SetConfirmState(bool enabled)
+        {
+            if (m_BtnConfirmChoice != null)
+            {
+                m_BtnConfirmChoice.interactable = enabled;
+            }
+
+            if (m_ChoiceButtonGroup != null)
+            {
+                m_ChoiceButtonGroup.alpha = enabled ? 1f : 0.55f;
+            }
+        }
+
+        /// <summary>勾按钮：屏幕右侧的像素确认键（金色边框 + 绿色勾），参考杀戮尖塔。</summary>
         private void BuildChoiceButton()
         {
-            RectTransform box = UiFactory.CreateBox(m_FormRect, "BtnConfirmChoice",
-                new Color(0.28f, 0.55f, 0.35f, 1f), new Vector2(96f, 56f),
-                new Vector2(1f, 0f), new Vector2(-160f, 150f));
+            Sprite plateSprite = Resources.Load<Sprite>("Art/UI/battle/btn_confirm");
+            Sprite pressedSprite = Resources.Load<Sprite>("Art/UI/battle/btn_confirm_pressed");
+            Sprite checkSprite = Resources.Load<Sprite>("Art/UI/battle/icon_check");
+            if (plateSprite == null || checkSprite == null)
+            {
+                Debug.LogError("[BattleForm] 缺少选牌确认按钮素材（Resources/Art/UI/battle/btn_confirm）");
+            }
+
+            RectTransform box = UiFactory.CreateRect(m_ChoiceLayer, "BtnConfirmChoice");
+            box.anchorMin = new Vector2(0.5f, 0.5f);
+            box.anchorMax = new Vector2(0.5f, 0.5f);
+            box.pivot = new Vector2(0.5f, 0.5f);
+            box.sizeDelta = new Vector2(120f, 80f);
+            box.anchoredPosition = new Vector2(312f, -8f);
+
+            var plate = box.gameObject.AddComponent<Image>();
+            plate.sprite = plateSprite;
+            plate.type = Image.Type.Sliced;
+            plate.color = Color.white;
 
             m_BtnConfirmChoice = box.gameObject.AddComponent<Button>();
-            m_BtnConfirmChoice.targetGraphic = box.GetComponent<Image>();
+            m_BtnConfirmChoice.targetGraphic = plate;
             m_BtnConfirmChoice.onClick.AddListener(OnConfirmChoiceClicked);
+            m_BtnConfirmChoice.colors = new ColorBlock
+            {
+                normalColor = Color.white,
+                highlightedColor = new Color(1.1f, 1.06f, 0.96f),
+                pressedColor = new Color(0.9f, 0.86f, 0.8f),
+                selectedColor = new Color(1.1f, 1.06f, 0.96f),
+                disabledColor = Color.white,
+                colorMultiplier = 1f,
+                fadeDuration = 0.08f,
+            };
+            m_BtnConfirmChoice.spriteState = new SpriteState { pressedSprite = pressedSprite };
 
-            // √ 而不是 ✓：两份字体都没有 U+2713
-            UiFactory.CreateLabel(box, "Confirm", "√", 34, Color.white,
-                new Vector2(96f, 56f), new Vector2(0.5f, 0.5f), Vector2.zero);
+            var buttonGroup = box.gameObject.AddComponent<CanvasGroup>();
+            m_ChoiceButtonGroup = buttonGroup;
+
+            RectTransform icon = UiFactory.CreateRect(box, "Check");
+            icon.anchorMin = new Vector2(0.5f, 0.5f);
+            icon.anchorMax = new Vector2(0.5f, 0.5f);
+            icon.pivot = new Vector2(0.5f, 0.5f);
+            icon.anchoredPosition = Vector2.zero;
+            icon.sizeDelta = new Vector2(60f, 48f);
+            var iconImage = icon.gameObject.AddComponent<Image>();
+            iconImage.sprite = checkSprite;
+            iconImage.raycastTarget = false;
 
             box.gameObject.SetActive(false);
         }
@@ -2497,6 +2746,13 @@ namespace Window.BattleForm
             if (btnEndTurn != null)
             {
                 btnEndTurn.interactable = false;
+            }
+
+            // 开发者模式：跳过宝箱 → 三选一 → 选路，直接报胜利让流程回开发者界面
+            if (DeveloperModeSession.ReturnAfterBattle)
+            {
+                ShowResult(true);
+                return;
             }
 
             if (m_Stage == null)
@@ -3116,13 +3372,16 @@ namespace Window.BattleForm
 
                 if (m_ChoiceMode && m_State != null)
                 {
-                    // 选牌模式：能选的亮、不能选的暗；都不能「打出」
+                    // 选牌模式：能选的亮、不能选的暗；都不能「打出」。
+                    // ChoiceMode 让「需要目标」的牌也能点一下就被选中（不走拖拽）。
+                    view.ChoiceMode = true;
                     bool selectable = m_State.CanSelectForChoice(view.Card);
                     view.Interactable = selectable;
                     view.SetChoiceDimmed(!selectable);
                     continue;
                 }
 
+                view.ChoiceMode = false;
                 view.SetChoiceDimmed(false);
 
                 bool playable = false;
@@ -3141,6 +3400,9 @@ namespace Window.BattleForm
 
         private void ShowResult(bool victory)
         {
+            // 调试台 kill 可能在教程播放中触发，先收掉遮罩，避免盖住结算文字
+            HideTutorialImmediate();
+
             txtResult.text = victory ? "胜利" : "失败";
             txtResult.color = victory ? new Color(0.60f, 1f, 0.70f) : new Color(1f, 0.45f, 0.45f);
             btnEndTurn.interactable = false;
@@ -3318,12 +3580,53 @@ namespace Window.BattleForm
         /// <summary>把世界坐标换算到手牌容器的本地坐标。</summary>
         private Vector2 HandLocalOf(Vector3 worldPosition)
         {
-            Camera uiCamera = UiSpace.ScreenCamera(m_HandRoot);
+            if (m_HandRoot == null)
+            {
+                return worldPosition;
+            }
 
-            Vector2 screen = RectTransformUtility.WorldToScreenPoint(uiCamera, worldPosition);
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(m_HandRoot, screen, uiCamera,
-                out Vector2 local);
-            return local;
+            // 同样避开 ScreenPointToLocalPointInRectangle 的摄像机依赖：
+            // 直接变换到父空间，再折算成子物体 anchoredPosition（锚点取中心）。
+            Vector3 localPos = m_HandRoot.InverseTransformPoint(worldPosition);
+
+            Vector2 anchorPoint = new Vector2(
+                (0.5f - m_HandRoot.pivot.x) * m_HandRoot.rect.width,
+                (0.5f - m_HandRoot.pivot.y) * m_HandRoot.rect.height);
+
+            return new Vector2(localPos.x, localPos.y) - anchorPoint;
+        }
+
+        /// <summary>
+        /// 把世界坐标换算成某张牌自身的 anchoredPosition 目标。
+        ///
+        /// 不用 RectTransformUtility.ScreenPointToLocalPointInRectangle —— 它在摄像机
+        /// 不匹配时会返回 false 并把 out 参数留成 (0,0)，目标就退化成「卡牌自己」。
+        /// 这里直接做父空间的坐标变换，不依赖摄像机，也天然包含缩放。
+        /// </summary>
+        private Vector2 LocalTargetForView(CardView view, Vector3 worldPosition)
+        {
+            if (view == null || view.Rect == null || view.Rect.parent == null)
+            {
+                return HandLocalOf(worldPosition);
+            }
+
+            var parent = view.Rect.parent as RectTransform;
+            if (parent == null)
+            {
+                return HandLocalOf(worldPosition);
+            }
+
+            // 世界坐标 → 父节点本地坐标
+            Vector3 localPos = parent.InverseTransformPoint(worldPosition);
+
+            // 本地坐标 → anchoredPosition：
+            // anchoredPosition = localPosition - 锚点相对父级 pivot 的偏移
+            Vector2 anchorCenter = (view.Rect.anchorMin + view.Rect.anchorMax) * 0.5f;
+            Vector2 anchorPoint = new Vector2(
+                (anchorCenter.x - parent.pivot.x) * parent.rect.width,
+                (anchorCenter.y - parent.pivot.y) * parent.rect.height);
+
+            return new Vector2(localPos.x, localPos.y) - anchorPoint;
         }
 
         /// <summary>抽牌堆在手牌容器里的位置（发牌动画的起点）。</summary>

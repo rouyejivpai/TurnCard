@@ -16,7 +16,7 @@ MonoBehaviour:
   m_BuffName: FreeHand
   m_DisplayName: "\u8D39\u7528\u5F52\u96F6"
   m_Description: "\u624B\u724C\u8D39\u7528\u53D8\u4E3A 0\uFF08\u8D2A\u5A6A\u65BD\u52A0\uFF0C\u989D\u5EA6\u7528\u5B8C\u540E\u79FB\u9664\uFF09"
-  m_Icon: buff_strength
+  m_Icon: buff_free
   m_StackRule: 1
   m_Consume: 2
   m_MaxStacks: 1

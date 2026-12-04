@@ -33,7 +33,9 @@ namespace TurnCard.EditorTools
             CardDefinition card14 = Find(content, 14);
             CardDefinition card15 = Find(content, 15);
 
-            Check("卡11 条件反射 有 choose_flip", card11 != null && card11.Front.Effects.Contains("choose_flip"), "");
+            Check("卡11 本能反应 是抽 1 + 选一张丢弃",
+                card11 != null && card11.Front.Effects.Contains("draw:1") &&
+                card11.Front.Effects.Contains("choose_discard"), "");
             Check("卡13 暗藏杀意 有 use_adjacent", card13 != null && card13.Front.Effects.Contains("use_adjacent_back"), "");
             Check("卡15 闪电破击 有 damage_plus_instants", card15 != null && card15.Front.Effects.Contains("damage_plus_instants"), "");
 
@@ -51,13 +53,29 @@ namespace TurnCard.EditorTools
             int baseDamage = EvalDamage(state, card15.Front, state.Enemies[0]);
             Check("闪电破击 0 次瞬发 = 4", baseDamage == 4, "实际=" + baseDamage);
 
-            // 3) 选择翻面：进入待选 → 选中 → 确认后入队
-            CardInstance target = state.Hand[0];
-            Execute(state, card11.Front, state.Hand[0], null);
-            Check("条件反射 进入选择态", state.HasPendingChoice, "");
-            state.SelectForChoice(target);
+            // 3) 选择丢弃：进入待选 → 不能选正在结算的这张 → 选中别的 → 确认后进弃牌堆
+            CardInstance source = state.Hand[0];
+            CardInstance target = state.Hand[1];
+            int discardBefore = state.DiscardPile.Count;
+            Execute(state, card11.Front, source, null);
+            Check("本能反应 进入选择态", state.PendingChoice == ChoiceKind.DiscardHandCard,
+                "当前=" + state.PendingChoice);
+            Check("不能丢弃正在结算的这张", !state.SelectForChoice(source), "");
+            Check("可以选中另一张", state.SelectForChoice(target), "");
             bool confirmed = state.ConfirmChoice();
-            Check("确认后产生一次翻面", confirmed && state.IsResolvingFlips, "排队=" + state.PendingFlips.Count);
+
+            bool targetStillInHand = false;
+            foreach (CardInstance c in state.Hand)
+            {
+                if (ReferenceEquals(c, target))
+                {
+                    targetStillInHand = true;
+                }
+            }
+
+            Check("确认后把选中的牌丢进弃牌堆",
+                confirmed && !targetStillInHand && state.DiscardPile.Count == discardBefore + 1,
+                "手牌=" + state.Hand.Count + " 弃牌=" + state.DiscardPile.Count);
 
             // 4) 保留：EndPlayerTurn 后仍在手牌
             state.Hand[0].RetainedThisTurn = true;
