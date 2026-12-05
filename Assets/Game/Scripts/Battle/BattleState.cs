@@ -205,16 +205,16 @@ namespace TurnCard.Game.Battle
             }
         }
 
-        /// <summary>强制翻面（由 buff 触发，不经过血量归零）。</summary>
+        /// <summary>强制翻面（由 buff / 翻面意图触发，不经过血量归零）。</summary>
         public bool ForceFlip()
         {
-            if (IsDead || Side == CardFaceSide.Back)
+            if (IsDead)
             {
                 return false;
             }
 
             int current = Hp;
-            Side = CardFaceSide.Back;
+            Side = Side == CardFaceSide.Front ? CardFaceSide.Back : CardFaceSide.Front;
             Hp = ResolveFlipHp(current);
             return true;
         }
@@ -2594,6 +2594,8 @@ namespace TurnCard.Game.Battle
                     continue;
                 }
 
+                bool skipIntentPop = false;
+
                 switch (intent.Intent)
                 {
                     case Data.EnemyIntentType.Attack:
@@ -2680,7 +2682,9 @@ namespace TurnCard.Game.Battle
                         break;
 
                     case Data.EnemyIntentType.FlipSelf:
-                        FlipEnemy(enemy);
+                        // 翻面后刚换了整套意图队列，当前队首已经是新面的第一招，
+                        // 不能再 Pop，否则会把新面的第一招吞掉。
+                        skipIntentPop = FlipEnemy(enemy);
                         log.Add($"{enemy.Form.DisplayName} 翻面");
                         break;
 
@@ -2803,8 +2807,12 @@ namespace TurnCard.Game.Battle
                         break;
                 }
 
-                // 招式用掉，轮到队列里的下一个
-                enemy.PopIntent();
+                // 招式用掉，轮到队列里的下一个；翻面动作已经换了新队列，跳过这次 Pop
+                if (!skipIntentPop)
+                {
+                    enemy.PopIntent();
+                }
+
                 if (enemy.CurrentIntent == null)
                 {
                     enemy.RefillIntents(IntentsFor(enemy));
