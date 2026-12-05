@@ -66,6 +66,16 @@ namespace TurnCard.Game.UI
 
             var entries = new List<TipEntry>();
             var seen = new HashSet<int>();
+
+            // 卡面能力：这一面自己的被动，不依赖 buff 容器（双生也不会共享）
+            string ability = m_Enemy.Definition != null
+                ? m_Enemy.Definition.GetAbility(m_Enemy.Side)
+                : null;
+            if (!string.IsNullOrWhiteSpace(ability))
+            {
+                entries.Add(new TipEntry("【" + m_Enemy.Form.DisplayName + "】：", ability));
+            }
+
             foreach (BuffInstance buff in m_Enemy.Buffs.Buffs)
             {
                 if (buff == null || buff.Definition == null)
