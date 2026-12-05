@@ -13,7 +13,10 @@ namespace TurnCard.Game.Procedure
             base.OnEnter(procedureOwner);
 
             MenuScreen screen = Open<MenuScreen>(MenuScreen.ResourcePath);
-            screen.SetTitle("回合牌");
+
+            // 游戏名：文字标题只作兜底，主菜单真正显示的是 GPT 出的像素标题图
+            screen.SetTitle("癫狂剧院");
+            screen.SetTitleImage("Art/UI/title_logo");
 
             RunSaveData save = SaveSystem.Peek();
             if (save != null)

@@ -1744,6 +1744,12 @@ namespace TurnCard.Game.UI
         private void AddStarterCopy(int cardId)
         {
             StarterEntryEdit entry = FindStarterEntry(cardId);
+            if (entry != null && entry.Count >= 99)
+            {
+                SetStatus("单张卡最多 99 张");
+                return;
+            }
+
             if (entry == null)
             {
                 entry = new StarterEntryEdit { CardId = cardId, Count = 1 };

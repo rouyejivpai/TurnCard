@@ -1,0 +1,11 @@
+Use your built-in image_gen tool exactly ONCE to generate one image, then reply with the saved file path and stop. Do not read, write, edit or run anything else; do not touch any files in the repository.
+
+Prompt for image_gen:
+pixel art UI title plaque, horizontal, aspect ratio 3.5:1,
+an empty dark walnut wood board with a subtle horizontal grain,
+a 1 pixel antique-gold rim around the edge, a 1 pixel near-black outer edge,
+two small brass studs, one near the left end and one near the right end, symmetrical,
+perfectly symmetrical, all four corners identical so it can be nine-sliced,
+the whole face is EMPTY: no text, no letters, no numbers, no symbols, no ornament in the middle,
+flat front view, no perspective, no drop shadow,
+isolated on flat solid pure #FF00FF background

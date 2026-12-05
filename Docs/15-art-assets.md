@@ -71,6 +71,42 @@
 > 48×16 设计像素 ×3 = **144×48**（暗红底 + 金边 + 左侧闪电），
 > 由 `Tools/ArtPipeline/ui/gen_energy_badge.py` 生成；数字是 TMP 文本用像素字
 > `ArkPixel12 SDF` 叠在底板右半（见 `03-ui-and-interaction.md` §1）。
+>
+> **已交付（2026-12）**：敌人卡 UI 套件 —— 意图气泡 `enemy_intent.png`（29×15 → 116×60）、
+> 血条底 `enemy_hp_base.png`（50×8 → 150×24）、血条填充 `enemy_hp_fill.png`（46×6 → 138×18）、
+> 3 个意图图标 `intent_stun / intent_flip_self / intent_apply_buff`（35×35）。
+> 生成脚本 `Tools/ArtPipeline/ui/gen_enemy_card_art.py`，导入 `Editor/EnemyArtImporter.cs`，
+> 预制体/图标表接线 `Tools/TurnCard/应用敌人卡 UI 素材`（`Editor/EnemyCardArtWirer.cs`）。
+> 敌人卡框不再是缺口：96×128 立绘自带卡面边框（见 `21-敌人卡面.md` §6）。
+
+> **已交付（2026-12）**：主菜单整屏美术 ——
+> `Art/UI/menu/menu_bg.png`（**1672×941**，16:9 全屏场景：夜舞台 + 两侧红丝绒幕 + 顶角破碎面具 +
+> 底部脚灯）。**中间不留框**：出图时那块空面板的金框（连同四角向外延伸的细金线）已用
+> `Tools/ArtPipeline/ui/remove_menu_frame.py` 抹平成干净暗区，按钮直接浮在舞台暗面上。
+> 出图原片（带框）是 `ArtSource/ui/menu_bg_v1.png`，去框版是 `menu_bg_v2.png`；
+> 上一代旧图备份在 `Docs/backup/menu-bg_20261205/`。
+>
+> 配套的**标题图** `Resources/Art/UI/title_logo.png`（**220×65**，第三版：**无边框、无底板**，
+> 只有四个字，笔画带尖刺/崩口/滴落，字形歪斜不齐 —— 「癫狂」体）。
+> 由 `ArtSource/ui/title_logo_v3.png`（2172×724）经 `Tools/ArtPipeline/ui/prep_title_logo_v2.py <源图> <输出> global`
+> 全图去品红 → 裁边 → LANCZOS 缩到 220 宽 → 限色 6 色；按 Point 缩放到 960 显示，每个美术像素 ≈ 4.4px。
+> （第二版带金框的 160×51 留在 `ArtSource/ui/title_logo_v2.png`，第一版繁复版在 `title_logo_v1.png`。）
+> 运行时由 `MenuScreen.SetTitleImage("Art/UI/title_logo")` 显示，文字标题退化为兜底
+> （图缺失时仍显示「癫狂剧院」）；标题图出现时副标题与按钮块会按 `menu_bg` 的空框位置下移。
+> 版式常量在 `MenuScreen.cs`：标题框 960×324 @ y-178、副标题 y-366、按钮块 y-154。
+>
+> **已交付（2026-12）**：左上角金币 HUD —— `Resources/Art/UI/Hud/icon_gold.png`
+> （**40×40** 设计像素，按 2 倍显示成 72px：束口钱袋 + 顶部/底部各两枚金币 + 一点高光，5 色平涂）。
+> 由 `ArtSource/ui/icon_gold_v1.png`（1254×1254）经 `Tools/ArtPipeline/ui/prep_hud_icon.py <源图> <输出> 40` 处理：
+> 全图去品红 → 裁边 → 补正方形 → LANCZOS 到 40 → **吸附回中位切分出来的 6 色调色板**（不然边缘是糊的）→
+> alpha 二值化 → **强制 1px 外描边**（缩到 40px 时原描边只剩半像素，会被金色吃掉）。
+>
+> 底板 `Resources/Art/UI/Hud/hud_plaque.png`（24×24，九宫格边 6）由
+> `Tools/ArtPipeline/ui/gen_hud_plaque.py` 生成，沿用 `menu_btn` 的暗木 + 金边色板；不垫板的话
+> 图标和数字会压在那根金色帷幕柱子上，根本看不清。
+>
+> 运行时由 `GoldHud.Attach(m_FormRect)` 在 `BattleForm.BuildRuntime()` 里挂上（预制体是 UIBind 索引绑定，
+> 手工加节点会打乱索引，所以走运行时创建）；数字用像素字，`LateUpdate` 里比对 `RunState.Current.Gold` 变化再改文本。
 
 ## 四、背景（P1）
 

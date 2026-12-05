@@ -1,0 +1,18 @@
+Use your built-in image_gen tool exactly ONCE to generate one image, then reply with the saved file path and stop. Do not read, write, edit or run anything else; do not touch any files in the repository.
+
+Prompt for image_gen:
+pixel art game prop sprite, FULL OBJECT, flat front view, no perspective,
+a wide low wooden display rack for a night-market card stall, empty on top,
+a long horizontal top plank running the full width, with a thin antique-gold trim line
+and a 1 pixel pale highlight along its front edge,
+two thick vertical legs at the far left and far right going down to the ground,
+one horizontal cross-brace near the bottom connecting the legs,
+small carved corner brackets where the plank meets each leg,
+on the cross-brace: two small stacked leather pouches, a few loose gold coins,
+and a tiny brass lantern hanging from the middle of the plank,
+dark walnut wood with warm amber highlights on top edges,
+cool purple-black shadow underneath, 3 to 4 flat shades per material,
+thick near-black outline, designed on a 366x64 pixel grid, every edge a hard square block,
+centred, the legs stand on the very bottom edge of the frame, generous empty margin above the plank,
+isolated on flat solid pure #FF00FF background,
+no text, no letters, no numbers, no watermark, no frame, no background scenery, no cards

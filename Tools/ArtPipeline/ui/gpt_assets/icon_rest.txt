@@ -1,0 +1,10 @@
+Use your built-in image_gen tool exactly ONCE to generate one image, then reply with the saved file path and stop. Do not read, write, edit or run anything else; do not touch any files in the repository.
+
+Prompt for image_gen:
+pixel art game UI icon, single centred symbol, designed on a 16x16 pixel grid,
+a crescent moon with a small warm flame burning inside the crescent's opening,
+bold readable silhouette, thick near-black outline, 3 flat shades plus 1 highlight,
+pale blue-white moon, warm amber flame, no gradients,
+flat front view, no perspective, no drop shadow,
+centred with an even margin on all four sides,
+isolated on flat solid pure #FF00FF background, no text, no letters, no numbers, no watermark

@@ -1,0 +1,11 @@
+Use your built-in image_gen tool exactly ONCE to generate one image, then reply with the saved file path and stop. Do not read, write, edit or run anything else; do not touch any files in the repository.
+
+Prompt for image_gen:
+pixel art price tag plate, horizontal banner, designed on a 64x18 pixel grid,
+only 5 flat colours: dark walnut brown, slightly lighter walnut, antique gold, near-black, one pale gold highlight,
+a 1 pixel antique-gold rim all the way around, a 1 pixel near-black outer edge,
+a subtle horizontal wood grain made of 2 pixel dashes,
+perfectly symmetrical so it can be nine-sliced, corners identical,
+the face is completely EMPTY: no text, no letters, no numbers, no symbol,
+flat front view, no perspective, no drop shadow,
+isolated on flat solid pure #FF00FF background

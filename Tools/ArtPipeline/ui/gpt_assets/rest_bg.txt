@@ -1,0 +1,13 @@
+Use your built-in image_gen tool exactly ONCE to generate one image, then reply with the saved file path and stop. Do not read, write, edit or run anything else; do not touch any files in the repository.
+
+Prompt for image_gen:
+pixel art game background, 16:9 full bleed, no border frame,
+a small night camp on an empty wooden theatre stage, seen straight on from the front,
+a low campfire at the BOTTOM CENTRE with a warm glow washing up the dark back wall,
+a bedroll and a packed sack at the left edge, a walking staff leaning at the right edge,
+dark purple-black backdrop, faint stars and drifting embers,
+warm amber light pools only at the bottom and the edges,
+the MIDDLE of the image stays calm, dark and low contrast: an empty band
+60% of the width and 50% of the height, no objects, no bright highlights there,
+bright retro palette, hard pixel edges, no antialiasing, no blur, no gradients,
+no text, no letters, no numbers, no UI, no characters, no people

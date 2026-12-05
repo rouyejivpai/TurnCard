@@ -302,6 +302,9 @@ namespace Window.BattleForm
             // 预览面板挂在根 Canvas 上，不随战斗界面销毁；退出战斗前必须主动收起
             CardInspectService.DismissAll();
 
+            // 商店 / 火堆的浮层也是独立窗口，关战斗界面时要一起收掉
+            CloseStageServiceScreens();
+
             StopAllCoroutines();
             m_BattleIntro = null;
 
@@ -377,6 +380,9 @@ namespace Window.BattleForm
         private void BuildRuntime()
         {
             var canvas = GetComponentInParent<Canvas>();
+
+            // 左上角金币：钱袋图标 + 数字，只在战斗窗口里出现（商店/火堆是覆盖在这层上面的）
+            GoldHud.Attach(m_FormRect);
 
 
             m_ArrowLayer = new GameObject("ArrowLayer", typeof(RectTransform))
@@ -783,6 +789,9 @@ namespace Window.BattleForm
         /// <summary>战斗状态退出时的清场：手牌、敌人卡、buff 条、结算文字、舞台全部复位。</summary>
         private void ResetBattleState()
         {
+            // 新一场开打前，把可能开着的商店 / 火堆浮层收掉
+            CloseStageServiceScreens();
+
             ClearHand();
 
             if (m_EnemyArea != null)
@@ -832,6 +841,7 @@ namespace Window.BattleForm
             if (btnEndTurn != null)
             {
                 btnEndTurn.interactable = true;
+                btnEndTurn.gameObject.SetActive(true);
             }
 
             m_State = null;
@@ -1116,12 +1126,40 @@ namespace Window.BattleForm
                 return;
             }
 
+            // 商店 / 火堆：舞台上是真的摆一个商人 / 营火，不是又一张剧本卡。
+            // 预制体没生成就退回剧本卡，别把流程卡死。
+            string serviceProp = ServicePropPrefab(type);
+            if (!string.IsNullOrEmpty(serviceProp) &&
+                m_Stage.ShowProp(serviceProp, label, () => onPick?.Invoke()))
+            {
+                return;
+            }
+
             var nodes = new[]
             {
                 new TurnCard.Game.Run.MapNode(type, label),
             };
 
             m_Stage.ShowRoutes(nodes, _ => onPick?.Invoke());
+        }
+
+        /// <summary>
+        /// 商店 / 火堆的舞台道具预制体路径（Resources 下，无扩展名）。
+        ///
+        /// 尺寸 / 落点 / 阴影 / 标题位置全在预制体里，代码不再管坐标 ——
+        /// 想挪位置就在 Inspector 里拖 StageMerchant / StageCampfire 的 RectTransform。
+        /// </summary>
+        private static string ServicePropPrefab(TurnCard.Game.Run.MapNodeType type)
+        {
+            switch (type)
+            {
+                case TurnCard.Game.Run.MapNodeType.Shop:
+                    return "UI/Stage/StageMerchant";
+                case TurnCard.Game.Run.MapNodeType.Rest:
+                    return "UI/Stage/StageCampfire";
+                default:
+                    return null;
+            }
         }
 
         /// <summary>
@@ -2858,26 +2896,11 @@ namespace Window.BattleForm
                     break;
 
                 case TurnCard.Game.Run.MapNodeType.Rest:
-                {
-                    // 火堆：回血后重新抽路线
-                    int healed = run.RestHeal();
-                    if (txtHint != null)
-                    {
-                        txtHint.text = "火堆：回复 " + healed + " 点生命";
-                    }
-
-                    ShowRoutes();
+                    StartServiceStage(TurnCard.Game.Run.MapNodeType.Rest);
                     break;
-                }
 
                 case TurnCard.Game.Run.MapNodeType.Shop:
-                    // 商店还没实装：先跳过并重新抽路线
-                    if (txtHint != null)
-                    {
-                        txtHint.text = "商店（待实装）";
-                    }
-
-                    ShowRoutes();
+                    StartServiceStage(TurnCard.Game.Run.MapNodeType.Shop);
                     break;
 
                 case TurnCard.Game.Run.MapNodeType.Boss:
@@ -2896,6 +2919,63 @@ namespace Window.BattleForm
             m_PendingPool = pool;
             m_PendingEncounterIds = encounterIds;
             StartBattle();
+        }
+
+        /// <summary>商店 / 火堆的进场协程。</summary>
+        private Coroutine m_ServiceIntro;
+
+        /// <summary>
+        /// 进入商店 / 火堆：和开一场战斗走同一条时序 ——
+        /// 关幕 → 幕布后面把舞台摆好 → 停一下 → 开幕。
+        ///
+        /// 不这么做的话，立绘会直接「啪」一下出现在拉开的幕布前面，
+        /// 和战斗进场的手感对不上。
+        /// </summary>
+        private void StartServiceStage(TurnCard.Game.Run.MapNodeType type)
+        {
+            if (m_ServiceIntro != null)
+            {
+                StopCoroutine(m_ServiceIntro);
+            }
+
+            m_ServiceIntro = StartCoroutine(ServiceStageIntroRoutine(type));
+        }
+
+        private System.Collections.IEnumerator ServiceStageIntroRoutine(
+            TurnCard.Game.Run.MapNodeType type)
+        {
+            // 1) 关幕：本来就是关着的（刚开过战）就不播，免得闪一下
+            bool closing = CurtainView.CloseAnimatedAll();
+            if (closing)
+            {
+                float close = CurtainView.CloseDuration;
+                if (close > 0f)
+                {
+                    yield return new WaitForSecondsRealtime(close);
+                }
+            }
+
+            // 2) 幕布后面布置：摆立绘 / 剧本卡、抽好货架
+            if (type == TurnCard.Game.Run.MapNodeType.Rest)
+            {
+                BeginRestStage();
+            }
+            else
+            {
+                BeginShopStage();
+            }
+
+            // 3) 停在关幕帧，让「关 → 开」看得出来
+            float hold = FlowSettings.Current.CurtainHold;
+            if (hold > 0f)
+            {
+                yield return new WaitForSecondsRealtime(hold);
+            }
+
+            // 4) 开幕
+            CurtainView.PlayAll();
+
+            m_ServiceIntro = null;
         }
 
         /// <summary>进入选关：不打架，只显示这一步的路线选项。</summary>

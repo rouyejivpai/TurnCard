@@ -1,0 +1,14 @@
+Use your built-in image_gen tool exactly ONCE to generate one image, then reply with the saved file path and stop. Do not read, write, edit or run anything else; do not touch any files in the repository.
+
+Prompt for image_gen:
+pixel art game background, 16:9 full bleed, no border frame,
+a travelling merchant's stall at a night market, seen straight on from the front,
+a striped burgundy-and-gold canvas awning along the top edge,
+a wooden counter with stacked card decks and wooden crates at the left and right edges,
+hanging brass lanterns and small blank price tags on strings,
+scattered gold coins on the counter,
+deep purple night sky, warm amber pools of lantern light at the edges and corners,
+the CENTRE of the image stays calm, dark and low contrast: an empty band
+55% of the width and 45% of the height, no clutter, no objects, no bright highlights there,
+bright retro palette, hard pixel edges, no antialiasing, no blur, no gradients,
+no text, no letters, no numbers, no UI, no characters, no people

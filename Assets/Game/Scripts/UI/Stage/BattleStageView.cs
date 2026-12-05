@@ -28,6 +28,9 @@ namespace TurnCard.Game.UI
 
         private readonly List<RouteOptionView> m_Routes = new List<RouteOptionView>();
 
+        /// <summary>商店 / 火堆摆在舞台上的道具（商人 / 营火）。</summary>
+        private StagePropView m_Prop;
+
         /// <summary>运行时搭舞台区时用：注入两个容器（预制体里则是序列化好的）。</summary>
         public void Initialize(RectTransform chestRoot, RectTransform routeRoot)
         {
@@ -35,10 +38,11 @@ namespace TurnCard.Game.UI
             m_RouteRoot = routeRoot;
         }
 
-        /// <summary>回到战斗：收起宝箱和路线选项。</summary>
+        /// <summary>回到战斗：收起宝箱、道具和路线选项。</summary>
         public void ShowBattle()
         {
             HideChest();
+            ClearProp();
             ClearRoutes();
 
             if (m_ChestRoot != null)
@@ -68,6 +72,7 @@ namespace TurnCard.Game.UI
         public void ShowChest(Action onOpened)
         {
             EnsureVisible();
+            ClearProp();
             ClearRoutes();
 
             if (m_RouteRoot != null)
@@ -112,11 +117,69 @@ namespace TurnCard.Game.UI
             }
         }
 
+        // ------------------------------------------------------------ 服务道具
+
+        /// <summary>
+        /// 在舞台区摆一个可点的道具（商店的商人 / 火堆的营火）。
+        ///
+        /// 尺寸、落点、阴影都来自预制体本身（<c>Resources/UI/Stage/StageMerchant</c> 等），
+        /// 这里只负责实例化到 StageArea 下、挂标题、绑点击。
+        /// StageArea 是一块 900×322 的舞台内容区，底边就是木地板线。
+        ///
+        /// 返回 false 表示预制体没生成（缺资源），调用方应退回剧本卡，别把流程卡死。
+        /// </summary>
+        public bool ShowProp(string prefabPath, string caption, Action onPick)
+        {
+            EnsureVisible();
+            HideChest();
+            ClearRoutes();
+
+            var prefab = Resources.Load<StagePropView>(prefabPath);
+            if (prefab == null)
+            {
+                Debug.LogError("[舞台] 道具预制体缺失：" + prefabPath +
+                               "（跑一下 Tools/TurnCard/生成服务道具预制体）");
+                return false;
+            }
+
+            if (m_ChestRoot != null)
+            {
+                m_ChestRoot.gameObject.SetActive(false);
+            }
+
+            if (m_RouteRoot != null)
+            {
+                m_RouteRoot.gameObject.SetActive(false);
+            }
+
+            // 和 goRoutes / goChest 同级：都挂在 StageArea 下，坐标系一致
+            Transform parent = m_RouteRoot != null ? m_RouteRoot.parent : transform;
+
+            ClearProp();
+            m_Prop = Instantiate(prefab, parent, false);
+            m_Prop.gameObject.SetActive(true);
+            m_Prop.Bind(caption, onPick);
+
+            // 不做「落下淡入」：这段是幕布关着的时候摆的，
+            // 由开幕动画负责揭示，立绘应该在开幕前就稳稳站在台上。
+            return true;
+        }
+
+        public void ClearProp()
+        {
+            if (m_Prop != null)
+            {
+                Destroy(m_Prop.gameObject);
+                m_Prop = null;
+            }
+        }
+
         /// <summary>显示路线节点；onPick 收到的是选项下标。</summary>
         public void ShowRoutes(IReadOnlyList<TurnCard.Game.Run.MapNode> nodes, Action<int> onPick)
         {
             EnsureVisible();
             HideChest();
+            ClearProp();
 
             if (m_RouteRoot == null)
             {

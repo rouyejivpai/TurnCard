@@ -16,6 +16,6 @@ MonoBehaviour:
   m_Defend: {fileID: -1835170445, guid: 4f627e7a8df3c0643afbfca4724a8cda, type: 3}
   m_Buff: {fileID: 21300000, guid: a52d8bb399b685749a3beda04e67537b, type: 3}
   m_Debuff: {fileID: -1355275098, guid: 4f627e7a8df3c0643afbfca4724a8cda, type: 3}
-  m_ApplyBuff: {fileID: 0}
-  m_Stun: {fileID: 0}
-  m_Flip: {fileID: 0}
+  m_ApplyBuff: {fileID: 21300000, guid: a0d5d7efb7387084fbdcd010d1945945, type: 3}
+  m_Stun: {fileID: 21300000, guid: 8cf43c67f4639644496b99f1d76fd4dd, type: 3}
+  m_Flip: {fileID: 21300000, guid: bd0c02d0da052e94a977f43dfe2f1a68, type: 3}

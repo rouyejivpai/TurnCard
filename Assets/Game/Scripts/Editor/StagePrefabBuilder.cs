@@ -30,9 +30,21 @@ namespace TurnCard.EditorTools
             EnsureFolder();
             BuildChest();
             BuildRouteOption();
+            BuildStageProps();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[舞台] 预制体生成完成：" + StageDir);
+        }
+
+        /// <summary>只重建商店 / 火堆的舞台道具，不动宝箱和选关选项。</summary>
+        [MenuItem("Tools/TurnCard/生成服务道具预制体", priority = 212)]
+        public static void BuildStagePropsOnly()
+        {
+            EnsureFolder();
+            BuildStageProps();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[舞台] 服务道具预制体已生成：StageMerchant / StageCampfire");
         }
 
         /// <summary>只重建选关选项，不改宝箱。</summary>
@@ -100,6 +112,121 @@ namespace TurnCard.EditorTools
 
             PrefabUtility.SaveAsPrefabAsset(root, StageDir + "/Chest.prefab");
             Object.DestroyImmediate(root);
+        }
+
+        /// <summary>
+        /// 商店 / 火堆摆在场上的两个道具：商人、营火。
+        ///
+        /// 和宝箱一样是预制体驱动：**尺寸、落点、阴影、标题位置全部烘焙在 prefab 里**，
+        /// 想挪位置直接在 Inspector 里拖，不需要改代码。
+        /// 坐标系是 StageArea 的底边中点（锚点 0.5,0，pivot 0.5,0），y=0 就是踩在地板线上。
+        /// </summary>
+        private static void BuildStageProps()
+        {
+            BuildStageProp("StageMerchant", "stage_merchant", new Vector2(192f, 256f),
+                new Vector2(-40f, 0f));
+            BuildStageProp("StageCampfire", "stage_campfire", new Vector2(256f, 192f),
+                new Vector2(0f, 0f));
+        }
+
+        private static void BuildStageProp(string prefabName, string artFile, Vector2 size,
+            Vector2 position)
+        {
+            var root = new GameObject(prefabName, typeof(RectTransform), typeof(CanvasGroup),
+                typeof(Button), typeof(StagePropView));
+            var rect = (RectTransform)root.transform;
+            rect.anchorMin = new Vector2(0.5f, 0f);
+            rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = position;
+
+            var group = root.GetComponent<CanvasGroup>();
+            group.alpha = 1f;
+            group.blocksRaycasts = true;
+
+            // 落地阴影：白图 + 黑色 tint，换尺寸只要拉宽
+            RectTransform shadowRect = UiFactory.CreateRect(rect, "imgShadow");
+            shadowRect.anchorMin = new Vector2(0.5f, 0f);
+            shadowRect.anchorMax = new Vector2(0.5f, 0f);
+            shadowRect.pivot = new Vector2(0.5f, 0.5f);
+            shadowRect.anchoredPosition = new Vector2(0f, 4f);
+            shadowRect.sizeDelta = new Vector2(size.x * 0.62f, 20f);
+
+            var shadowImage = shadowRect.gameObject.AddComponent<Image>();
+            shadowImage.sprite = LoadServiceSprite("stage_prop_shadow");
+            shadowImage.color = new Color(0f, 0f, 0f, 0.55f);
+            shadowImage.raycastTarget = false;
+
+            // 立绘：同时是按钮热区
+            RectTransform artRect = UiFactory.CreateRect(rect, "imgArt");
+            artRect.anchorMin = new Vector2(0.5f, 0f);
+            artRect.anchorMax = new Vector2(0.5f, 0f);
+            artRect.pivot = new Vector2(0.5f, 0f);
+            artRect.anchoredPosition = Vector2.zero;
+            artRect.sizeDelta = size;
+
+            var artImage = artRect.gameObject.AddComponent<Image>();
+            artImage.sprite = LoadPropSprite(artFile);
+            artImage.preserveAspect = true;
+            artImage.raycastTarget = true;
+
+            // 图上方的一行字（"商店 · 3 件"），位置跟着立绘高度走，但写死在 prefab 里
+            TextMeshProUGUI caption = UiFactory.CreateLabel(rect, "txtCaption", string.Empty,
+                30f, new Color(1f, 0.9f, 0.6f), new Vector2(360f, 42f),
+                new Vector2(0.5f, 0f), new Vector2(0f, size.y + 10f));
+            caption.fontStyle = FontStyles.Bold;
+            caption.enableWordWrapping = false;
+            caption.raycastTarget = false;
+
+            var button = root.GetComponent<Button>();
+            button.targetGraphic = artImage;
+            button.transition = Selectable.Transition.ColorTint;
+            button.colors = new ColorBlock
+            {
+                normalColor = Color.white,
+                highlightedColor = new Color(1f, 0.96f, 0.88f),
+                pressedColor = new Color(0.86f, 0.8f, 0.72f),
+                selectedColor = Color.white,
+                disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.5f),
+                colorMultiplier = 1f,
+                fadeDuration = 0.08f,
+            };
+
+            var view = root.GetComponent<StagePropView>();
+            var so = new SerializedObject(view);
+            Wire(so, "m_Art", artImage);
+            Wire(so, "m_Shadow", shadowImage);
+            Wire(so, "m_Caption", caption);
+            Wire(so, "m_Button", button);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            PrefabUtility.SaveAsPrefabAsset(root, StageDir + "/" + prefabName + ".prefab");
+            Object.DestroyImmediate(root);
+        }
+
+        private static Sprite LoadPropSprite(string fileName)
+        {
+            string path = "Assets/Game/Resources/Art/UI/Stage/" + fileName + ".png";
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite == null)
+            {
+                Debug.LogWarning("[舞台] 立绘素材缺失：" + path);
+            }
+
+            return sprite;
+        }
+
+        private static Sprite LoadServiceSprite(string fileName)
+        {
+            string path = "Assets/Game/Resources/Art/UI/Service/" + fileName + ".png";
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite == null)
+            {
+                Debug.LogWarning("[舞台] 共用素材缺失：" + path);
+            }
+
+            return sprite;
         }
 
         private static void BuildRouteOption()
@@ -285,7 +412,7 @@ namespace TurnCard.EditorTools
             SerializedProperty property = serialized.FindProperty(field);
             if (property == null)
             {
-                Debug.LogError("[舞台] RouteOptionView 缺少字段：" + field);
+                Debug.LogError("[舞台] 视图缺少字段：" + field);
                 return;
             }
 

@@ -1,0 +1,14 @@
+Use your built-in image_gen tool exactly ONCE to generate one image, then reply with the saved file path and stop. Do not read, write, edit or run anything else; do not touch any files in the repository.
+
+Prompt for image_gen:
+pixel art game prop sprite, FULL OBJECT, front view, slightly low angle,
+a campfire: five stacked logs arranged in a low cone, bright orange-yellow flame in three tongues
+with a white-hot core, embers and sparks rising,
+a blackened iron kettle hanging from a stick tripod on the left,
+a folded bedroll and a wooden bowl on the right, a short hand axe stuck into one of the logs,
+designed on a 128x96 pixel grid, every edge a hard square block, 3 to 4 flat shades per material,
+thick near-black outline, warm orange rim light, cool purple ambient shadow on the logs,
+palette: orange, amber, warm brown, charcoal, deep purple shadow,
+centred, the object sits on the very bottom edge of the frame, generous empty margin above,
+isolated on flat solid pure #FF00FF background,
+no text, no letters, no numbers, no watermark, no frame, no ground shadow, no background scenery

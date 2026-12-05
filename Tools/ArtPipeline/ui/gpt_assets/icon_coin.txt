@@ -1,0 +1,10 @@
+Use your built-in image_gen tool exactly ONCE to generate one image, then reply with the saved file path and stop. Do not read, write, edit or run anything else; do not touch any files in the repository.
+
+Prompt for image_gen:
+pixel art game UI icon, single centred symbol, designed on a 16x16 pixel grid,
+a stack of three gold coins, the top coin tilted and catching a bright highlight,
+bold readable silhouette, thick near-black outline, 3 flat shades plus 1 highlight,
+warm antique gold with a pale yellow highlight, no gradients,
+flat front view, no perspective, no drop shadow,
+centred with an even margin on all four sides,
+isolated on flat solid pure #FF00FF background, no text, no letters, no numbers, no watermark
