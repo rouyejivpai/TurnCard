@@ -37,6 +37,21 @@ namespace TurnCard.Game.UI
             EnsureStacksMaterial(m_Stacks);
         }
 
+        /// <summary>卡面能力图标：不显示层数。</summary>
+        public void BindAbility(Sprite sprite, Color fallbackColor)
+        {
+            Bind(sprite, 0, fallbackColor);
+            if (m_Icon != null)
+            {
+                m_Icon.preserveAspect = true;
+            }
+
+            if (m_Stacks != null)
+            {
+                m_Stacks.gameObject.SetActive(false);
+            }
+        }
+
         private static void EnsureStacksMaterial(TextMeshProUGUI label)
         {
             if (s_StacksMaterial == null && label.font != null && label.font.material != null)

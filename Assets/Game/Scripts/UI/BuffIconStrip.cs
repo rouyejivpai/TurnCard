@@ -73,7 +73,8 @@ namespace TurnCard.Game.UI
         /// 由 ViewModel 驱动：拿一份 buff 快照重画图标条。
         /// 这样视图不再订阅 BuffContainer，数据流统一成 state → VM → 视图。
         /// </summary>
-        public void Apply(IReadOnlyList<BattleViewModel.BuffVm> buffs)
+        public void Apply(IReadOnlyList<BattleViewModel.BuffVm> buffs,
+            string abilityName = null, string abilityDescription = null, Sprite abilityIcon = null)
         {
             foreach (GameObject icon in m_Icons)
             {
@@ -85,7 +86,19 @@ namespace TurnCard.Game.UI
 
             m_Icons.Clear();
 
-            if (buffs == null || m_Root == null)
+            if (m_Root == null)
+            {
+                return;
+            }
+
+            int index = 0;
+            if (!string.IsNullOrWhiteSpace(abilityDescription))
+            {
+                CreateAbilityIcon(abilityName, abilityDescription, abilityIcon, index);
+                index++;
+            }
+
+            if (buffs == null)
             {
                 return;
             }
@@ -93,13 +106,40 @@ namespace TurnCard.Game.UI
             for (int i = 0; i < buffs.Count; i++)
             {
                 BattleViewModel.BuffVm vm = buffs[i];
-                if (vm.Definition == null || vm.Stacks <= 0)
+                if (vm.Definition == null || vm.Stacks <= 0 || vm.Definition.IsAbility)
                 {
                     continue;
                 }
 
-                CreateIcon(vm.Definition, vm.Stacks, i);
+                CreateIcon(vm.Definition, vm.Stacks, index);
+                index++;
             }
+        }
+
+        private void CreateAbilityIcon(string abilityName, string abilityDescription,
+            Sprite abilityIcon, int index)
+        {
+            BuffIconView prefab = Prefab;
+            if (prefab == null)
+            {
+                Debug.LogError("[buff] 找不到预制体 Resources/UI/Battle/BuffIcon，能力图标无法显示");
+                return;
+            }
+
+            BuffIconView view = Instantiate(prefab, m_Root, false);
+            view.name = "Ability";
+
+            RectTransform rect = view.Rect;
+            rect.anchorMin = new Vector2(0f, 0.5f);
+            rect.anchorMax = new Vector2(0f, 0.5f);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.sizeDelta = new Vector2(IconSize, IconSize);
+            rect.anchoredPosition = new Vector2(index * (IconSize + Spacing), 0f);
+            rect.gameObject.SetActive(true);
+
+            view.BindAbility(abilityIcon, new Color(0.95f, 0.78f, 0.45f, 0.95f));
+            AbilityIconHover.Attach(view.gameObject, rect, abilityName, abilityDescription);
+            m_Icons.Add(view.gameObject);
         }
 
         private void Rebuild()
@@ -127,8 +167,8 @@ namespace TurnCard.Game.UI
                     continue;
                 }
 
-                // 纯结算用的 buff（开幕效果）不占图标位
-                if (buff.Definition.Hidden)
+                // 纯结算用的 buff / 卡面能力不占普通图标位；能力由首图标单独显示
+                if (buff.Definition.Hidden || buff.Definition.IsAbility)
                 {
                     continue;
                 }

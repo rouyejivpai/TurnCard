@@ -181,6 +181,26 @@ namespace TurnCard.Game.Battle
             }
         }
 
+        /// <summary>只摘掉卡面能力 buff（双生换面时用：普通 buff 继续共享）。</summary>
+        public void RemoveAbility()
+        {
+            bool dirty = false;
+            for (int i = m_Buffs.Count - 1; i >= 0; i--)
+            {
+                if (m_Buffs[i] != null && m_Buffs[i].Definition != null &&
+                    m_Buffs[i].Definition.IsAbility)
+                {
+                    m_Buffs.RemoveAt(i);
+                    dirty = true;
+                }
+            }
+
+            if (dirty)
+            {
+                Raise();
+            }
+        }
+
         /// <summary>收集某个触发时机的 buff。</summary>
         public List<BuffInstance> WithTrigger(BuffTrigger trigger)
         {

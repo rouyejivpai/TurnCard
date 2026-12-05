@@ -991,7 +991,8 @@ namespace Window.BattleForm
                 if (view != null)
                 {
                     view.ApplyVm(vm.Hp, vm.HpMax, vm.Armor, vm.Name, vm.Buffs,
-                        vm.Intent, vm.IntentText, vm.IntentType, vm.IntentModified);
+                        vm.Intent, vm.IntentText, vm.IntentType, vm.IntentModified,
+                        vm.AbilityName, vm.AbilityDescription, vm.AbilityIcon);
                 }
             }
         }

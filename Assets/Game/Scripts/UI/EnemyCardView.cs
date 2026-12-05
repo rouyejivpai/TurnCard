@@ -250,7 +250,8 @@ namespace TurnCard.Game.UI
             System.Collections.Generic.IReadOnlyList<BattleViewModel.BuffVm> buffs = null,
             TurnCard.Game.Data.EnemyIntentDefinition intent = null, string intentText = null,
             TurnCard.Game.Data.EnemyIntentType intentType = TurnCard.Game.Data.EnemyIntentType.Attack,
-            bool intentModified = false)
+            bool intentModified = false, string abilityName = null,
+            string abilityDescription = null, Sprite abilityIcon = null)
         {
             float ratio = hpMax <= 0 ? 0f : Mathf.Clamp01(hp / (float)hpMax);
 
@@ -287,9 +288,9 @@ namespace TurnCard.Game.UI
                 m_NameText.gameObject.SetActive(!string.IsNullOrEmpty(name));
             }
 
-            if (buffs != null && m_BuffStrip != null)
+            if (m_BuffStrip != null)
             {
-                m_BuffStrip.Apply(buffs);
+                m_BuffStrip.Apply(buffs, abilityName, abilityDescription, abilityIcon);
             }
 
             ApplyIntentVm(intent, intentText, intentType, intentModified);
@@ -496,7 +497,7 @@ namespace TurnCard.Game.UI
                     m_IntentValue.color = new Color(0.62f, 1f, 0.72f);
                     if (m_IntentIcon != null)
                     {
-                        m_IntentIcon.sprite = ResolveIntentIcon(intent, EnemyIntentType.Buff);
+                        m_IntentIcon.sprite = ResolveIntentIcon(intent, EnemyIntentType.Heal);
                     }
 
                     break;

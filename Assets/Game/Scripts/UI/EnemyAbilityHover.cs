@@ -74,7 +74,8 @@ namespace TurnCard.Game.UI
                 }
 
                 // 纯数值修正类（力量/敏捷/易伤/虚弱）不在这里重复，图标悬停已覆盖
-                if (buff.Definition.Hidden || !seen.Add(buff.Definition.Id))
+                if (buff.Definition.Hidden || buff.Definition.IsAbility ||
+                    !seen.Add(buff.Definition.Id))
                 {
                     continue;
                 }

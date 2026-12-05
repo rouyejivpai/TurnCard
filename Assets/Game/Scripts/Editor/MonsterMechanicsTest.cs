@@ -30,6 +30,7 @@ namespace TurnCard.EditorTools
             EnemyDefinition sleeper = Find(content, 2);
             EnemyDefinition sage = Find(content, 4);
             EnemyDefinition manor = Find(content, 7);
+            EnemyDefinition ahab = Find(content, 3);
 
             // 1) 哥布林：开局带「受击 3 次翻面」，打 3 下就翻
             var state = NewState(content, goblin);
@@ -47,6 +48,41 @@ namespace TurnCard.EditorTools
             Check("翻面后血量取背面满血", enemy.Hp == goblin.Back.MaxHp,
                 "血=" + enemy.Hp + " 期望=" + goblin.Back.MaxHp);
             Check("正面血量有变化过", frontHp > enemy.Hp || frontHp == goblin.Front.MaxHp, "");
+
+            // 1b) 亚哈：卡面同样写「累计受到 3 次伤害后翻面」，必须带 7 号 buff
+            Check("亚哈存在", ahab != null, ahab == null ? "null" : ahab.Front.DisplayName);
+            Check("亚哈配置为双生", ahab != null && ahab.Twin,
+                ahab == null ? "null" : "twin=" + ahab.Twin);
+            if (ahab != null)
+            {
+                var ahabState = NewState(content, ahab);
+                EnemyInstance ahabEnemy = ahabState.Enemies[0];
+                Check("亚哈带着受击翻面 buff", ahabEnemy.Buffs.Find(7) != null,
+                    "buff 数=" + ahabEnemy.Buffs.Buffs.Count);
+
+                ahabState.DamageEnemy(ahabEnemy, 1);
+                ahabState.DamageEnemy(ahabEnemy, 1);
+                Check("亚哈挨两下还不翻面", ahabEnemy.Side == CardFaceSide.Front,
+                    "面=" + ahabEnemy.Side);
+
+                ahabState.DamageEnemy(ahabEnemy, 1);
+                Check("亚哈第三下翻面", ahabEnemy.Side == CardFaceSide.Back,
+                    "面=" + ahabEnemy.Side);
+                Check("旧面卡面能力不参与双生共享",
+                    ahabEnemy.Buffs.Find(7) == null, "7 号 buff 应移除");
+                Check("白鲸卡面能力已配置",
+                    !string.IsNullOrWhiteSpace(ahab.GetAbility(CardFaceSide.Back)),
+                    "back ability");
+                Check("白鲸开幕能力 buff 保留",
+                    ahabEnemy.Buffs.Find(14) != null &&
+                    ahabEnemy.Buffs.Find(14).Definition.IsAbility, "14 号能力");
+
+                BuffInstance opening = ahabEnemy.Buffs.Find(14);
+                Check("白鲸开幕能力不占普通 buff 图标",
+                    opening != null && opening.Definition.IsAbility,
+                    opening == null ? "null" : "ability=" + opening.Definition.IsAbility);
+                Check("白鲸开幕虚弱已生效", ahabState.PlayerBuffs.Find(3) != null, "player buff");
+            }
 
             // 2) 嗜睡哥布林：受击即翻面，且继承当前血量
             var state2 = NewState(content, sleeper);
@@ -66,6 +102,25 @@ namespace TurnCard.EditorTools
             state2.DamageEnemy(sleeper2, 1);
             Check("受击后获得力量", sleeper2.AttackBonus == atkBefore + 1,
                 atkBefore + " → " + sleeper2.AttackBonus);
+
+            // 2b) 久睡：敌人回合结束才翻面（回合开始时翻会让实际意图和玩家看到的不一致）
+            var sleepState = NewState(content, sleeper);
+            EnemyInstance sleepy = sleepState.Enemies[0];
+            BuffInstance sleepBuff = sleepy.Buffs.Find(13);
+            Check("久睡挂在 TurnEnd",
+                sleepBuff != null && sleepBuff.Definition.Trigger == BuffTrigger.TurnEnd,
+                sleepBuff == null ? "null" : sleepBuff.Definition.Trigger.ToString());
+
+            sleepState.EndPlayerTurn();
+            sleepState.ResolveEnemyTurn();
+            Check("久睡第一回合结束不翻面", sleepy.Side == CardFaceSide.Front,
+                "面=" + sleepy.Side);
+
+            sleepState.StartPlayerTurn();
+            sleepState.EndPlayerTurn();
+            sleepState.ResolveEnemyTurn();
+            Check("久睡第二回合结束翻面", sleepy.Side == CardFaceSide.Back,
+                "面=" + sleepy.Side);
 
             // 3) 大树贤者：顺序意图，最后一个意图是强制翻面
             var state3 = NewState(content, sage);

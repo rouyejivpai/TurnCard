@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TurnCard.Game.Data;
+using UnityEngine;
 
 namespace TurnCard.Game.Battle
 {
@@ -49,6 +50,15 @@ namespace TurnCard.Game.Battle
 
             /// <summary>敌人身上的 buff（图标条直接画这个）。</summary>
             public List<BuffVm> Buffs;
+
+            /// <summary>当前面卡面能力的名字（敌人形态名）。</summary>
+            public string AbilityName;
+
+            /// <summary>当前面卡面能力描述（没有能力时为空）。</summary>
+            public string AbilityDescription;
+
+            /// <summary>能力图标：用当前面立绘缩略。</summary>
+            public Sprite AbilityIcon;
         }
 
         /// <summary>一个 buff 图标的显示数据（层数已过滤隐藏 buff）。</summary>
@@ -153,7 +163,8 @@ namespace TurnCard.Game.Battle
 
             foreach (BuffInstance buff in container.Buffs)
             {
-                if (buff == null || buff.Definition == null || buff.Stacks <= 0 || buff.Definition.Hidden)
+                if (buff == null || buff.Definition == null || buff.Stacks <= 0 ||
+                    buff.Definition.Hidden || buff.Definition.IsAbility)
                 {
                     continue;
                 }
@@ -195,6 +206,7 @@ namespace TurnCard.Game.Battle
                 }
 
                 EnemyForm form = enemy.Form;
+                string ability = enemy.Definition != null ? enemy.Definition.GetAbility(enemy.Side) : string.Empty;
                 BattleState.ValuePreview attack = state.PreviewEnemyAttack(enemy);
                 BattleState.ValuePreview armor = state.PreviewEnemyArmor(enemy);
                 Data.EnemyIntentDefinition intent = enemy.CurrentIntent;
@@ -211,6 +223,9 @@ namespace TurnCard.Game.Battle
                     Armor = enemy.Armor,
                     ArmorVisible = enemy.Armor > 0,
                     Buffs = CollectBuffs(enemy.Buffs),
+                    AbilityName = form.DisplayName,
+                    AbilityDescription = ability,
+                    AbilityIcon = form.Art,
                     IntentValue = attack.Value,
                     IntentModified = attack.Modified || (defending && armor.Modified),
                     Intent = intent,

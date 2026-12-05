@@ -148,6 +148,7 @@ namespace TurnCard.Game.UI
             new FieldDef("正面 · 护甲", "m_FrontArmor", FieldKind.Int),
             new FieldDef("正面 · 初始buff", "m_FrontBuffs", FieldKind.Text),
             new FieldDef("正面 · 描述", "m_FrontDescription", FieldKind.Text),
+            new FieldDef("正面 · 卡面能力", "m_FrontAbility", FieldKind.Text),
 
             new FieldDef("背面 · 名称", "m_BackName", FieldKind.Text),
             new FieldDef("背面 · HP", "m_BackHp", FieldKind.Int),
@@ -155,6 +156,7 @@ namespace TurnCard.Game.UI
             new FieldDef("背面 · 护甲", "m_BackArmor", FieldKind.Int),
             new FieldDef("背面 · 初始buff", "m_BackBuffs", FieldKind.Text),
             new FieldDef("背面 · 描述", "m_BackDescription", FieldKind.Text),
+            new FieldDef("背面 · 卡面能力", "m_BackAbility", FieldKind.Text),
         };
 
         private static readonly FieldDef[] IntentFields =

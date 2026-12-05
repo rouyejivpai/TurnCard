@@ -21,7 +21,7 @@ MonoBehaviour:
   m_Consume: 2
   m_MaxStacks: 1
   m_Modifier: 
-  m_Trigger: 1
+  m_Trigger: 2
   m_TriggerAction: 1
   m_TriggerCount: 2
   m_RuleBlock: 
@@ -29,3 +29,4 @@ MonoBehaviour:
   m_DecayTrigger: 0
   m_DecayStacks: 0
   m_Hidden: 0
+  m_IsAbility: 1

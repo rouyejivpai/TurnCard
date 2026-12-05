@@ -6,7 +6,7 @@ namespace TurnCard.Game.Data
     /// 意图图标的映射表：**枚举 → Sprite 引用**。
     ///
     /// 放在 <c>Resources/UI/Enemy/IntentIconSet.asset</c>，运行时由 <c>EnemyCardView</c> 读取。
-    /// 改图标只要在这一个资产上拖 7 张图，不用碰意图行、不用管资源名、不用改表。
+    /// 改图标只要在这一个资产上拖图，不用碰意图行、不用管资源名、不用改表。
     ///
     /// 优先级：意图行自己的 <c>icon</c> 覆盖 &gt; 本表 &gt; 内置回退图。
     /// </summary>
@@ -21,6 +21,7 @@ namespace TurnCard.Game.Data
         [SerializeField] private Sprite m_ApplyBuff;
         [SerializeField] private Sprite m_Stun;
         [SerializeField] private Sprite m_Flip;
+        [SerializeField] private Sprite m_Heal;
 
         public Sprite Get(EnemyIntentType type)
         {
@@ -33,6 +34,12 @@ namespace TurnCard.Game.Data
                 case EnemyIntentType.ApplyBuff: return m_ApplyBuff != null ? m_ApplyBuff : m_Debuff;
                 case EnemyIntentType.Stun: return m_Stun != null ? m_Stun : m_Defend;
                 case EnemyIntentType.FlipSelf: return m_Flip != null ? m_Flip : m_Defend;
+                case EnemyIntentType.Heal:
+                    return m_Heal != null ? m_Heal : (m_Buff != null ? m_Buff : m_Defend);
+                case EnemyIntentType.BuffAllies:
+                    return m_Buff != null ? m_Buff : m_Defend;
+                case EnemyIntentType.Special:
+                    return m_Flip != null ? m_Flip : m_Defend;
                 default: return m_Attack;
             }
         }

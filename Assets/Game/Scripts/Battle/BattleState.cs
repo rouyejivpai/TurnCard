@@ -2824,7 +2824,7 @@ namespace TurnCard.Game.Battle
                     RunTriggers(enemy.Buffs, Data.BuffTrigger.NoDamageDealt, null, enemy);
                 }
 
-                RunTriggers(enemy.Buffs, Data.BuffTrigger.TurnEnd, PickRandomAliveEnemy());
+                RunTriggers(enemy.Buffs, Data.BuffTrigger.TurnEnd, PickRandomAliveEnemy(), enemy);
             }
 
             if (AllEnemiesDead())
@@ -3159,9 +3159,17 @@ namespace TurnCard.Game.Battle
                 return;
             }
 
-            // 形态能力只属于当前面：换面时把旧面的能力摘掉、挂上新面的能力，
-            // 战斗中获得的普通 buff（虚弱/易伤/力量…）保留不动。
-            enemy.Buffs.RemoveFormBound();
+            // 形态能力只属于当前面：非双生换面时摘掉旧面的能力，双生只摘卡面能力、
+            // 普通 buff 继续共享；随后挂上新面的开幕/特性。
+            if (enemy.Definition.Twin)
+            {
+                enemy.Buffs.RemoveAbility();
+            }
+            else
+            {
+                enemy.Buffs.RemoveFormBound();
+            }
+
             ApplyFormBuffs(enemy);
 
             // 新形态自己的「开幕」特性：换面即生效（例如呼啸山庄的开幕力量+荆棘）
@@ -3222,9 +3230,10 @@ namespace TurnCard.Game.Battle
                 Data.BuffDefinition definition = FindBuff(buffId);
                 if (definition != null && definition.Trigger == Data.BuffTrigger.BattleStart)
                 {
-                    // 开幕效果：一次性执行，不留在 buff 容器里
-                    // （常驻的话会被双生共享，也会在 buff 栏里占一个图标）
-                    ExecuteBuffTrigger(definition, stacks, enemy, null, PickRandomAliveEnemy(), true);
+                    // 开幕效果也作为一个真实 buff 挂上去：既能显示在 buff 栏/悬停里，
+                    // 又由紧随其后的 RunTriggers(BattleStart) 执行一次。
+                    // 翻面时 RemoveFormBound 会摘掉旧面的开幕 buff，再挂新面的。
+                    ApplyBuff(enemy.Buffs, buffId, stacks, turns, true);
                     continue;
                 }
 

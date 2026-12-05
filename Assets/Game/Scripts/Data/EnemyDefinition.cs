@@ -88,6 +88,7 @@ namespace TurnCard.Game.Data
         [SerializeField] private int m_FrontHp;
         [SerializeField] private int m_FrontAttack;
         [TextArea] [SerializeField] private string m_FrontDescription = string.Empty;
+        [TextArea] [SerializeField] private string m_FrontAbility = string.Empty;
 
         [Tooltip("正面立绘（48×64 网格；空值走占位）")]
         [SerializeField] private Sprite m_FrontArt;
@@ -108,6 +109,7 @@ namespace TurnCard.Game.Data
         [SerializeField] private int m_BackHp;
         [SerializeField] private int m_BackAttack;
         [TextArea] [SerializeField] private string m_BackDescription = string.Empty;
+        [TextArea] [SerializeField] private string m_BackAbility = string.Empty;
 
         [Tooltip("背面立绘（同上）")]
         [SerializeField] private Sprite m_BackArt;
@@ -145,6 +147,18 @@ namespace TurnCard.Game.Data
         public EnemyForm GetForm(CardFaceSide side)
         {
             return side == CardFaceSide.Front ? Front : Back;
+        }
+
+        /// <summary>这一面的卡面能力描述；没单独配时回退到卡面描述。</summary>
+        public string GetAbility(CardFaceSide side)
+        {
+            string ability = side == CardFaceSide.Front ? m_FrontAbility : m_BackAbility;
+            if (!string.IsNullOrWhiteSpace(ability))
+            {
+                return ability;
+            }
+
+            return side == CardFaceSide.Front ? m_FrontDescription : m_BackDescription;
         }
     }
 }
