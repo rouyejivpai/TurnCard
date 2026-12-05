@@ -1,0 +1,206 @@
+using System.Collections.Generic;
+using TurnCard.Game.Battle;
+using TurnCard.Game.Data;
+using UnityEngine;
+
+namespace TurnCard.Game.UI
+{
+    /// <summary>
+    /// 把敌人当前意图翻译成一句具体说明，供意图气泡悬停时复用关键词提示框显示。
+    ///
+    /// 攻击 / 防御优先用卡面上已经算好的文本（<c>6×2</c>、加了力量后的 <c>9</c>），
+    /// 避免和 ViewModel 的第二套公式打架；其它类型直接读意图行 / buff 表。
+    /// </summary>
+    public static class EnemyIntentText
+    {
+        private static BattleContent s_Content;
+
+        public static bool TryDescribe(EnemyInstance enemy, string shownValue, out TipEntry entry)
+        {
+            entry = default;
+            if (enemy == null)
+            {
+                return false;
+            }
+
+            EnemyIntentDefinition intent = enemy.CurrentIntent;
+            if (intent == null)
+            {
+                return false;
+            }
+
+            string title;
+            string body;
+            switch (intent.Intent)
+            {
+                case EnemyIntentType.Attack:
+                {
+                    string perHit = shownValue ?? string.Empty;
+                    int split = perHit.IndexOf('\u00d7');
+                    if (split > 0)
+                    {
+                        perHit = perHit.Substring(0, split).Trim();
+                    }
+
+                    if (string.IsNullOrWhiteSpace(perHit))
+                    {
+                        perHit = Mathf.Max(0, intent.Value).ToString();
+                    }
+
+                    int hits = intent.Hits;
+                    body = hits > 1
+                        ? $"造成 {perHit} 点伤害，攻击 {hits} 次"
+                        : $"造成 {perHit} 点伤害";
+                    body += AttachedBuff(intent);
+                    title = "攻击意图";
+                    break;
+                }
+
+                case EnemyIntentType.Defend:
+                    body = $"获得 {ValueOr(shownValue, intent.Value)} 点护甲";
+                    title = "防御意图";
+                    break;
+
+                case EnemyIntentType.Buff:
+                    body = $"攻击力 +{Mathf.Max(1, intent.Value)}";
+                    title = "增益意图";
+                    break;
+
+                case EnemyIntentType.Debuff:
+                    body = $"使玩家获得 {Mathf.Max(1, intent.Value)} 层易伤";
+                    title = "减益意图";
+                    break;
+
+                case EnemyIntentType.ApplyBuff:
+                {
+                    BuffDefinition buff = FindBuff(intent.BuffId);
+                    string name = buff != null ? buff.DisplayName : "buff " + intent.BuffId;
+                    int stacks = Mathf.Max(1, intent.Value);
+                    string verb = intent.BuffTarget == BuffTarget.Player
+                        ? "对玩家施加"
+                        : intent.BuffTarget == BuffTarget.Self
+                            ? "自身获得"
+                            : "为全体友方施加";
+                    body = $"{verb} {stacks} 层{name}";
+                    title = intent.BuffTarget == BuffTarget.Player ? "减益意图" : "增益意图";
+                    break;
+                }
+
+                case EnemyIntentType.Heal:
+                {
+                    int amount = Mathf.Max(1, intent.Value);
+                    body = intent.BuffTarget == BuffTarget.AllAllies
+                        ? $"为全体友方回复 {amount} 点生命"
+                        : $"回复 {amount} 点生命";
+                    title = "治疗意图";
+                    break;
+                }
+
+                case EnemyIntentType.BuffAllies:
+                {
+                    BuffDefinition buff = FindBuff(intent.BuffId);
+                    string name = buff != null ? buff.DisplayName : "buff " + intent.BuffId;
+                    body = $"为全体友方施加 {Mathf.Max(1, intent.Value)} 层{name}";
+                    title = "强化意图";
+                    break;
+                }
+
+                case EnemyIntentType.Stun:
+                    body = "本回合不行动";
+                    title = "晕眩意图";
+                    break;
+
+                case EnemyIntentType.FlipSelf:
+                    body = "翻到另一面";
+                    title = "翻面意图";
+                    break;
+
+                case EnemyIntentType.Special:
+                {
+                    List<KeyValuePair<string, string>> abilities =
+                        EnemySpecialAbilities.Describe(enemy.Definition.Id, enemy.Side);
+                    var specials = abilities.FindAll(pair => pair.Key.Contains("特殊意图"));
+                    if (specials.Count > 0)
+                    {
+                        int index = Mathf.Clamp(intent.Value - 1, 0, specials.Count - 1);
+                        title = specials[index].Key;
+                        body = specials[index].Value;
+                    }
+                    else
+                    {
+                        title = "特殊意图";
+                        body = "按敌人的特殊机制结算。";
+                    }
+
+                    break;
+                }
+
+                default:
+                    title = "意图";
+                    body = $"数值 {intent.Value}";
+                    break;
+            }
+
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                return false;
+            }
+
+            entry = new TipEntry(title, body);
+            return true;
+        }
+
+        private static string ValueOr(string shown, int fallback)
+        {
+            return string.IsNullOrWhiteSpace(shown) ? fallback.ToString() : shown.Trim();
+        }
+
+        /// <summary>攻击同时附带的 buff（如「造成伤害并 +1 贪婪」）。</summary>
+        private static string AttachedBuff(EnemyIntentDefinition intent)
+        {
+            if (intent.BuffId == 0 ||
+                intent.Intent == EnemyIntentType.ApplyBuff ||
+                intent.Intent == EnemyIntentType.BuffAllies)
+            {
+                return string.Empty;
+            }
+
+            BuffDefinition buff = FindBuff(intent.BuffId);
+            string name = buff != null ? buff.DisplayName : "buff " + intent.BuffId;
+            string verb = intent.BuffTarget == BuffTarget.Player
+                ? "对玩家施加"
+                : intent.BuffTarget == BuffTarget.Self
+                    ? "获得"
+                    : "为全体友方施加";
+            return $"，{verb} {name} ×{intent.BuffStacks}";
+        }
+
+        private static BuffDefinition FindBuff(int id)
+        {
+            if (id == 0)
+            {
+                return null;
+            }
+
+            if (s_Content == null)
+            {
+                s_Content = Resources.Load<BattleContent>("BattleContent");
+            }
+
+            if (s_Content == null || s_Content.Buffs == null)
+            {
+                return null;
+            }
+
+            foreach (BuffDefinition buff in s_Content.Buffs)
+            {
+                if (buff != null && buff.Id == id)
+                {
+                    return buff;
+                }
+            }
+
+            return null;
+        }
+    }
+}

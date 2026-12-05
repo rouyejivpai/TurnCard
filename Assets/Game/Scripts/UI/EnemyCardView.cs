@@ -127,6 +127,13 @@ namespace TurnCard.Game.UI
         public CardFaceSide ShownSide => m_ShownSide;
         public bool IsFlipping { get; private set; }
 
+        /// <summary>给意图气泡悬停用：把当前意图翻译成标题 + 具体说明。</summary>
+        public bool TryDescribeCurrentIntent(out TipEntry entry)
+        {
+            string shown = m_IntentValue != null ? m_IntentValue.text : null;
+            return EnemyIntentText.TryDescribe(Enemy, shown, out entry);
+        }
+
         /// <summary>正在播死亡动画（战斗层据此跳过后续刷新）。</summary>
         public bool IsDying { get; private set; }
 
@@ -209,6 +216,10 @@ namespace TurnCard.Game.UI
 
             // 悬停敌人卡 → 用关键词说明框列出它当前形态的能力
             EnemyAbilityHover.Attach(gameObject, Rect, Enemy);
+
+            // 悬停意图气泡 → 显示这条意图的具体内容（攻击/防御用卡面已算好的数值）
+            // 附加意图是 goIntent 的子节点，射线仍由 goIntent 接收，不用重复挂。
+            EnemyIntentHover.Attach(m_IntentRoot, this);
 
             RefreshVisual();
         }

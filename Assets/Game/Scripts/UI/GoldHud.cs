@@ -1,142 +1,160 @@
 using TMPro;
 using TurnCard.Game.Run;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace TurnCard.Game.UI
 {
     /// <summary>
-    /// 左上角的金币 HUD：钱袋图标 + 当前金币数，垫一块金边暗底。
-    /// 战斗窗口在运行时挂上来（预制体是 UIBind 索引绑定，手工加节点会打乱索引）。
+    /// 金币 HUD：一只钱袋 + 当前金币数（商店 / 战斗界面共用同一个预制体 <c>Resources/UI/GoldPurse</c>）。
+    ///
+    /// 只负责显示：读 <see cref="RunState.Gold"/>，把数字写进 <c>txtGold</c> / <c>txtGoldShadow</c>。
+    /// 数字变化时做一段**快速滚动**再停在真实值，避免金币一下子跳过去。
+    /// 动画完全在显示层解决（只改这两个文本），不碰 RunState，也不影响别的界面。
     /// </summary>
     public sealed class GoldHud : MonoBehaviour
     {
-        private const string IconResourcePath = "Art/UI/Hud/icon_gold";
-        private const string PlaqueResourcePath = "Art/UI/Hud/hud_plaque";
+        private const string TextNode = "txtGold";
+        private const string ShadowNode = "txtGoldShadow";
 
-        /// <summary>图标四周留白：底板比图标大一圈。</summary>
-        private const float Pad = 12f;
+        [Header("滚动")]
+        [Tooltip("最短滚动时长（秒）")]
+        [SerializeField] private float m_MinDuration = 0.18f;
 
-        private const float IconSize = 72f;
-        private const float TextLeft = 78f;
-        private const float TextWidth = 64f;
-
-        private static readonly Color TextColor = new Color(0.98f, 0.81f, 0.42f);
+        [Tooltip("最长滚动时长（秒）——差值很大时也不会滚太久")]
+        [SerializeField] private float m_MaxDuration = 0.55f;
 
         private TextMeshProUGUI m_Text;
-        private int m_ShownGold = int.MinValue;
+        private TextMeshProUGUI m_Shadow;
+        private bool m_Warned;
 
-        /// <summary>在指定父节点下建一个金币 HUD，返回挂载组件。</summary>
-        public static GoldHud Attach(RectTransform parent)
+        // 滚动状态（显示层自己的，不外传）
+        private int m_Target;
+        private float m_From;
+        private float m_AnimTime;
+        private float m_AnimDuration;
+        private int m_LastRendered = int.MinValue;
+        private bool m_Initialized;
+
+        private void OnEnable()
         {
-            if (parent == null)
-            {
-                return null;
-            }
+            Resolve();
 
-            var go = new GameObject("GoldHud", typeof(RectTransform));
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(parent, false);
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-
-            // 让开左上角第一行：那儿有 Stage 名牌，编辑器里还有调试徽标
-            rect.anchoredPosition = new Vector2(26f, -110f);
-            rect.sizeDelta = new Vector2(TextLeft + TextWidth, IconSize);
-
-            var hud = go.AddComponent<GoldHud>();
-            hud.Build();
-            return hud;
-        }
-
-        private void Build()
-        {
-            var root = (RectTransform)transform;
-
-            // 底板：舞台两侧是红幕和金柱子，光图标压上去会糊
-            Sprite plaqueSprite = Resources.Load<Sprite>(PlaqueResourcePath);
-            if (plaqueSprite != null)
-            {
-                var plaqueGo = new GameObject("plaque", typeof(RectTransform), typeof(Image));
-                var plaqueRect = (RectTransform)plaqueGo.transform;
-                plaqueRect.SetParent(root, false);
-                plaqueRect.anchorMin = new Vector2(0f, 1f);
-                plaqueRect.anchorMax = new Vector2(0f, 1f);
-                plaqueRect.pivot = new Vector2(0f, 1f);
-                plaqueRect.anchoredPosition = new Vector2(-Pad * 0.5f, Pad * 0.5f);
-                plaqueRect.sizeDelta = new Vector2(TextLeft + TextWidth + Pad, IconSize + Pad);
-
-                var plaque = plaqueGo.GetComponent<Image>();
-                plaque.sprite = plaqueSprite;
-                plaque.type = Image.Type.Sliced;
-                plaque.raycastTarget = false;
-            }
-
-            Sprite iconSprite = Resources.Load<Sprite>(IconResourcePath);
-            if (iconSprite == null)
-            {
-                Debug.LogWarning("[GoldHud] 找不到金币图标：" + IconResourcePath);
-            }
-            else
-            {
-                var iconGo = new GameObject("icon", typeof(RectTransform), typeof(Image));
-                var iconRect = (RectTransform)iconGo.transform;
-                iconRect.SetParent(root, false);
-                iconRect.anchorMin = new Vector2(0f, 1f);
-                iconRect.anchorMax = new Vector2(0f, 1f);
-                iconRect.pivot = new Vector2(0f, 1f);
-                iconRect.anchoredPosition = new Vector2(Pad * 0.5f, -Pad * 0.5f);
-                iconRect.sizeDelta = new Vector2(IconSize, IconSize);
-
-                var icon = iconGo.GetComponent<Image>();
-                icon.sprite = iconSprite;
-                icon.preserveAspect = true;
-                icon.raycastTarget = false;
-            }
-
-            var textGo = new GameObject("txtGold", typeof(RectTransform));
-            var textRect = (RectTransform)textGo.transform;
-            textRect.SetParent(root, false);
-            textRect.anchorMin = new Vector2(0f, 1f);
-            textRect.anchorMax = new Vector2(0f, 1f);
-            textRect.pivot = new Vector2(0f, 0.5f);
-            // 和图标同一条纵向中线，数字才不至于贴着上沿
-            textRect.anchoredPosition = new Vector2(TextLeft, -(Pad * 0.5f + IconSize * 0.5f));
-            textRect.sizeDelta = new Vector2(TextWidth, IconSize);
-
-            m_Text = textGo.AddComponent<TextMeshProUGUI>();
-            m_Text.font = UiFactory.PixelFont != null ? UiFactory.PixelFont : UiFactory.Font;
-            m_Text.fontSize = 52f;
-            m_Text.color = TextColor;
-            m_Text.alignment = TextAlignmentOptions.Center;
-            m_Text.enableWordWrapping = false;
-            m_Text.overflowMode = TextOverflowModes.Overflow;
-            m_Text.raycastTarget = false;
-
-            Refresh(true);
+            // 重新出现时直接对齐真实值，不做动画（否则每次打开界面都在滚）
+            m_Initialized = false;
+            Refresh();
         }
 
         private void LateUpdate()
         {
-            Refresh(false);
+            Refresh();
         }
 
-        private void Refresh(bool force)
+        private void Resolve()
+        {
+            if (m_Text == null)
+            {
+                Transform node = transform.Find(TextNode);
+                m_Text = node != null ? node.GetComponent<TextMeshProUGUI>() : null;
+            }
+
+            if (m_Shadow == null)
+            {
+                Transform node = transform.Find(ShadowNode);
+                m_Shadow = node != null ? node.GetComponent<TextMeshProUGUI>() : null;
+            }
+
+            if (m_Text == null && !m_Warned)
+            {
+                m_Warned = true;
+                Debug.LogWarning("[GoldHud] 预制体里缺少 " + TextNode + " 节点");
+            }
+        }
+
+        private void Refresh()
         {
             if (m_Text == null)
             {
                 return;
             }
 
-            int gold = RunState.Current.Gold;
-            if (!force && gold == m_ShownGold)
+            // 主菜单、载入中这类还没有局内数据的时机会读不到 Current
+            RunState run = RunState.Current;
+            if (run == null)
             {
                 return;
             }
 
-            m_ShownGold = gold;
-            m_Text.text = gold.ToString();
+            int gold = run.Gold;
+
+            // 第一次显示：直接给真值，不滚动
+            if (!m_Initialized)
+            {
+                m_Initialized = true;
+                m_Target = gold;
+                m_From = gold;
+                m_AnimTime = 0f;
+                m_AnimDuration = 0f;
+                Render(gold);
+                return;
+            }
+
+            // 目标变了：从**当前显示值**滚到新目标（中途再变也不会跳）
+            if (gold != m_Target)
+            {
+                m_From = m_LastRendered != int.MinValue ? m_LastRendered : m_Target;
+                m_Target = gold;
+                m_AnimTime = 0f;
+                m_AnimDuration = DurationFor(Mathf.Abs(m_Target - m_From));
+            }
+
+            if (m_AnimDuration <= 0f || m_AnimTime >= m_AnimDuration)
+            {
+                if (m_LastRendered != m_Target)
+                {
+                    Render(m_Target);
+                }
+
+                return;
+            }
+
+            m_AnimTime += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(m_AnimTime / m_AnimDuration);
+
+            // ease-out：开头快、尾巴收得干净，看起来像"停下来"而不是"滚到头"
+            float eased = 1f - (1f - t) * (1f - t);
+            int value = Mathf.RoundToInt(Mathf.Lerp(m_From, m_Target, eased));
+
+            if (t >= 1f)
+            {
+                value = m_Target;
+            }
+
+            Render(value);
+        }
+
+        /// <summary>差值越大滚得稍久一点，但夹在上下限之间。</summary>
+        private float DurationFor(float delta)
+        {
+            float byDelta = 0.12f + delta * 0.004f;
+            return Mathf.Clamp(byDelta, m_MinDuration, m_MaxDuration);
+        }
+
+        private void Render(int value)
+        {
+            if (value == m_LastRendered)
+            {
+                return;
+            }
+
+            m_LastRendered = value;
+            string text = value.ToString();
+            m_Text.text = text;
+
+            // 影子是独立的 TMP 节点，得跟着改同一串数字
+            if (m_Shadow != null)
+            {
+                m_Shadow.text = text;
+            }
         }
     }
 }

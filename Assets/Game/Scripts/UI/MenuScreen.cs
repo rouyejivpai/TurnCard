@@ -24,7 +24,22 @@ namespace TurnCard.Game.UI
         /// 改它不会影响主菜单、地图、结算。
         /// 由菜单 Tools/TurnCard/生成商店火堆界面预制体 生成。
         /// </summary>
-        public const string RestResourcePath = "UI/Flow/Rest/MenuScreenWindow";
+        public const string RestResourcePath = "UI/Flow/Rest/RestScreenWindow";
+
+        /// <summary>
+        /// 火堆专用预制体是否真的能用：必须存在，而且挂了 <c>UIBindMono</c>。
+        /// 少了绑定组件的预制体打开后字段全 null，宁可退回共用界面。
+        /// </summary>
+        public static bool IsUsable(string resourcePath)
+        {
+            if (string.IsNullOrEmpty(resourcePath))
+            {
+                return false;
+            }
+
+            var prefab = Resources.Load<GameObject>(resourcePath);
+            return prefab != null && prefab.GetComponent<UIBindMono>() != null;
+        }
 
         private readonly List<GameObject> m_Buttons = new List<GameObject>();
 
@@ -121,7 +136,27 @@ namespace TurnCard.Game.UI
 
         public void SetSubtitle(string text)
         {
-            if (txtSubtitle != null) txtSubtitle.text = text;
+            if (txtSubtitle == null)
+            {
+                return;
+            }
+
+            // 之前被 HideSubtitle 关掉过的话要重新打开（界面实例可能被复用）
+            txtSubtitle.gameObject.SetActive(true);
+            txtSubtitle.text = text;
+        }
+
+        /// <summary>
+        /// 整行副标题隐藏（主菜单不需要那行说明）。
+        /// 和「设为空字符串」不同：空串仍占着 RectTransform，排版上会留一条空隙。
+        /// </summary>
+        public void HideSubtitle()
+        {
+            if (txtSubtitle != null)
+            {
+                txtSubtitle.text = string.Empty;
+                txtSubtitle.gameObject.SetActive(false);
+            }
         }
 
         /// <summary>

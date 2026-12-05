@@ -1,6 +1,6 @@
 using System.IO;
 using TMPro;
-using TurnCard.Game.UI;
+using TurnCard.UIBind;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,14 +10,18 @@ namespace TurnCard.EditorTools
     /// <summary>
     /// 给商店 / 火堆各生成一份**独立界面预制体**，不再和奖励三选一、主菜单共用同一张。
     ///
-    /// 为什么要复制而不是新建：UIBind 是按**预制体文件名**推导脚本名的
-    /// （<c>ShopScreenWindow</c> → <c>ShopScreen</c>），改名就必须再造一套
-    /// <c>Xxx.Components.cs</c> 绑定字段。这里保持文件名不变、只换目录，
-    /// 绑定表原样带过去，脚本仍然是 CardGridScreen / MenuScreen，零改动风险。
+    /// 命名约束：UIBind 按**预制体文件名**推导脚本名（<c>ShopScreenWindow</c> → <c>ShopScreen</c>），
+    /// 所以这里保持文件名不变、只换目录，绑定表原样带过去，
+    /// 脚本仍然是 CardGridScreen / MenuScreen，零改动风险。
     ///
-    /// 复制之后在副本上烘焙外观：背景图 + 标题木牌。
-    /// 之后改商店长什么样，只动 <c>UI/Flow/Shop/CardGridScreenWindow.prefab</c>，
-    /// 奖励三选一那边一个字都不会跟着变。
+    /// **为什么不用 AssetDatabase.CopyAsset + LoadPrefabContents**：
+    /// UIBindMono 标了 [ExecuteAlways]，OnEnable 里 <c>if (PrefabInfo == null) Make()</c>，
+    /// 而 PrefabInfo 不序列化（预制体 YAML 里没有这个字段），于是：
+    ///   - LoadPrefabContents 打开的对象找不到预制体路径；
+    ///   - Make() 返回 null → DestroyImmediate(this) → **整个绑定组件被删掉**；
+    ///   - 保存出去就是一份没有绑定的空壳，运行时 btnTemplate 为 null。
+    /// 正确做法是实例化到**场景**里改（场景实例能解析到源预制体路径，不会被自毁），
+    /// 再用 SaveAsPrefabAsset 另存。
     /// </summary>
     public static class ServiceScreenPrefabBuilder
     {
@@ -28,22 +32,18 @@ namespace TurnCard.EditorTools
         private const string SourceGrid = FlowDir + "/CardGridScreenWindow.prefab";
         private const string SourceMenu = FlowDir + "/MenuScreenWindow.prefab";
 
-        private const string ShopPrefab = ShopDir + "/CardGridScreenWindow.prefab";
-        private const string RestPrefab = RestDir + "/MenuScreenWindow.prefab";
+        private const string ShopPrefab = ShopDir + "/ShopScreenWindow.prefab";
+        private const string RestPrefab = RestDir + "/RestScreenWindow.prefab";
 
-        private const string ShopBgPath = "Assets/Game/Resources/Art/UI/Shop/shop_bg.png";
+        private const string ShopBgPath = "Assets/Game/Resources/Art/UI/Shop/shop_bg_v1.png";
         private const string RestBgPath = "Assets/Game/Resources/Art/UI/Rest/rest_bg.png";
         private const string PlaquePath = "Assets/Game/Resources/Art/UI/Service/plaque_title.png";
-        private const string ShelfPath = "Assets/Game/Resources/Art/UI/Shop/shop_shelf.png";
 
         private const float PlaqueWidth = 480f;
         private const float PlaqueHeight = 112f;
 
-        // 货架：撑住「卡牌底边(-192) → 背景柜台面(-379)」这段空白。
-        // 显示 1098×192（美术 366×64 的 3 倍），顶边 -186、腿脚 -378。
-        private const float ShelfWidth = 1098f;
-        private const float ShelfHeight = 192f;
-        private const float ShelfCenterY = -282f;
+        // 卡区在商店里的纵向位置：底图 63.2% 处是展示架横板，卡牌底边压进板面约 8px。
+        private const float ShopCardsY = 10f;
 
         [MenuItem("Tools/TurnCard/生成商店火堆界面预制体", priority = 213)]
         public static void Build()
@@ -51,11 +51,8 @@ namespace TurnCard.EditorTools
             EnsureFolder(ShopDir);
             EnsureFolder(RestDir);
 
-            CopyIfMissing(SourceGrid, ShopPrefab);
-            CopyIfMissing(SourceMenu, RestPrefab);
-
-            StyleScreen(ShopPrefab, ShopBgPath, "商店");
-            StyleScreen(RestPrefab, RestBgPath, "火堆");
+            BuildOne(SourceGrid, ShopPrefab, ShopBgPath, "商店", true);
+            BuildOne(SourceMenu, RestPrefab, RestBgPath, "火堆", false);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -73,40 +70,33 @@ namespace TurnCard.EditorTools
         }
 
         /// <summary>
-        /// 复制源预制体。已经存在就**不覆盖**——副本一旦生成，外观就是你自己调的了，
-        /// 重跑菜单只补外观节点，不会把手改的布局冲掉。
+        /// 实例化源预制体 → 在场景里改外观 → 另存成目标预制体 → 销毁实例。
+        ///
+        /// 每次都重建：手改过的专用预制体能被覆盖，所以调完外观就别再点这个菜单。
         /// </summary>
-        private static void CopyIfMissing(string source, string target)
+        private static void BuildOne(string sourcePath, string targetPath, string bgPath,
+            string label, bool isShop)
         {
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(target) != null)
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>(sourcePath);
+            if (source == null)
             {
-                Debug.Log("[服务界面] 已存在，跳过复制：" + target);
+                Debug.LogError("[服务界面] 源预制体缺失：" + sourcePath);
                 return;
             }
 
-            if (!AssetDatabase.CopyAsset(source, target))
+            GameObject instance = PrefabUtility.InstantiatePrefab(source) as GameObject;
+            if (instance == null)
             {
-                Debug.LogError("[服务界面] 复制失败：" + source + " -> " + target);
-                return;
-            }
-
-            Debug.Log("[服务界面] 已复制 " + target);
-        }
-
-        /// <summary>把背景和标题木牌烘焙进副本。可重复执行，不会叠加节点。</summary>
-        private static void StyleScreen(string prefabPath, string bgPath, string label)
-        {
-            GameObject contents = PrefabUtility.LoadPrefabContents(prefabPath);
-            if (contents == null)
-            {
-                Debug.LogError("[服务界面] 打不开预制体：" + prefabPath);
+                Debug.LogError("[服务界面] 实例化失败：" + sourcePath);
                 return;
             }
 
             try
             {
+                instance.name = Path.GetFileNameWithoutExtension(targetPath);
+
                 // 1) 背景：根节点本来是一块纯色 Image，直接换图
-                var background = contents.GetComponent<Image>();
+                var background = instance.GetComponent<Image>();
                 Sprite bg = AssetDatabase.LoadAssetAtPath<Sprite>(bgPath);
                 if (background != null && bg != null)
                 {
@@ -119,105 +109,84 @@ namespace TurnCard.EditorTools
                     Debug.LogWarning("[服务界面] 背景图缺失：" + bgPath);
                 }
 
-                // 2) 标题木牌：插在标题前面，牌在下、字在上
-                StyleTitlePlaque(contents);
+                // 2) 标题木牌
+                StyleTitlePlaque(instance);
 
-                // 3) 商店专属：卡牌下面垫一层货架
-                if (prefabPath == ShopPrefab)
+                // 3) 商店：卡区对到画好的展示架上
+                if (isShop)
                 {
-                    AddShopShelf(contents);
+                    AlignShopCards(instance);
                 }
 
-                PrefabUtility.SaveAsPrefabAsset(contents, prefabPath);
-                Debug.Log("[服务界面] 已烘焙外观（" + label + "）：" + prefabPath);
+                PrefabUtility.SaveAsPrefabAsset(instance, targetPath);
+                Debug.Log("[服务界面] 已生成（" + label + "）：" + targetPath);
             }
             finally
             {
-                PrefabUtility.UnloadPrefabContents(contents);
+                Object.DestroyImmediate(instance);
             }
+
+            Verify(targetPath);
         }
 
-        /// <summary>
-        /// 商店专属：卡牌下面垫一层展示货架。
-        ///
-        /// 位置是按卡牌几何算死的：卡牌底边在 -192，背景柜台面在 -379，
-        /// 货架顶边压到 -186、腿脚落到 -378，正好把这段空白填成"卡牌立在架子上"。
-        /// 节点插在 goCards 前面，所以卡牌压在货架上方（前面）绘制。
-        /// </summary>
-        private static void AddShopShelf(GameObject root)
+        /// <summary>生成后自检：绑定组件必须在，且每一项都非空。</summary>
+        private static void Verify(string prefabPath)
         {
-            Sprite shelfSprite = AssetDatabase.LoadAssetAtPath<Sprite>(ShelfPath);
-            if (shelfSprite == null)
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (prefab == null)
             {
-                Debug.LogWarning("[服务界面] 货架素材缺失：" + ShelfPath +
-                                 "（跑 python Tools/ArtPipeline/ui/gen_shop_shelf.py）");
+                Debug.LogError("[服务界面] 自检失败：预制体不存在 " + prefabPath);
                 return;
             }
 
-            Transform cards = null;
-            foreach (RectTransform child in root.GetComponentsInChildren<RectTransform>(true))
+            var mono = prefab.GetComponent<UIBindMono>();
+            if (mono == null)
             {
-                if (child.gameObject.name == "goCards")
+                Debug.LogError("[服务界面] 自检失败：缺 UIBindMono（绑定会全丢）" + prefabPath);
+                return;
+            }
+
+            int broken = 0;
+            for (int i = 0; i < mono.UIObjectsArray.Count; i++)
+            {
+                if (mono.UIObjectsArray[i] == null)
                 {
-                    cards = child;
-                    break;
+                    broken++;
                 }
             }
 
+            if (broken > 0 || mono.UIObjectsArray.Count == 0)
+            {
+                Debug.LogError("[服务界面] 绑定损坏：" + prefabPath + "（空 " + broken + "/" +
+                               mono.UIObjectsArray.Count + "）");
+                return;
+            }
+
+            Debug.Log("[服务界面] 绑定自检通过：" + prefabPath + "（" +
+                      mono.UIObjectsArray.Count + " 项：" +
+                      string.Join(",", mono.UIObjectsName.ToArray()) + "）");
+        }
+
+        /// <summary>把卡区对到背景里画好的展示架横板上（顶面在 63.2% 高度）。</summary>
+        private static void AlignShopCards(GameObject root)
+        {
+            Transform cards = FindChildByName(root.transform, "goCards");
             if (cards == null)
             {
-                Debug.LogWarning("[服务界面] 找不到 goCards，跳过货架");
+                Debug.LogWarning("[服务界面] 找不到 goCards，跳过卡区对位");
                 return;
             }
 
-            Transform existing = root.transform.Find("imgShelf");
-            RectTransform shelf;
-
-            if (existing != null)
-            {
-                shelf = (RectTransform)existing;
-            }
-            else
-            {
-                var go = new GameObject("imgShelf", typeof(RectTransform), typeof(Image));
-                shelf = (RectTransform)go.transform;
-                shelf.SetParent(root.transform, false);
-            }
-
-            var image = shelf.GetComponent<Image>();
-            if (image == null)
-            {
-                image = shelf.gameObject.AddComponent<Image>();
-            }
-
-            image.sprite = shelfSprite;
-            image.type = Image.Type.Simple;
-            image.color = Color.white;
-            image.raycastTarget = false;   // 别挡住卡牌点击
-
-            shelf.anchorMin = new Vector2(0.5f, 0.5f);
-            shelf.anchorMax = new Vector2(0.5f, 0.5f);
-            shelf.pivot = new Vector2(0.5f, 0.5f);
-            shelf.sizeDelta = new Vector2(ShelfWidth, ShelfHeight);
-            shelf.anchoredPosition = new Vector2(0f, ShelfCenterY);
-
-            // 插在卡区前面：同级靠前的先画，卡牌压在上面
-            shelf.SetSiblingIndex(cards.GetSiblingIndex());
+            var rect = (RectTransform)cards;
+            Vector2 pos = rect.anchoredPosition;
+            rect.anchoredPosition = new Vector2(pos.x, ShopCardsY);
         }
 
+        /// <summary>标题木牌：插在 txtTitle 前面，牌在下、字在上。</summary>
         private static void StyleTitlePlaque(GameObject root)
         {
-            TextMeshProUGUI title = null;
-            foreach (TextMeshProUGUI text in root.GetComponentsInChildren<TextMeshProUGUI>(true))
-            {
-                if (text.gameObject.name == "txtTitle")
-                {
-                    title = text;
-                    break;
-                }
-            }
-
-            if (title == null)
+            Transform titleTransform = FindChildByName(root.transform, "txtTitle");
+            if (titleTransform == null)
             {
                 Debug.LogWarning("[服务界面] 找不到 txtTitle，跳过木牌");
                 return;
@@ -230,7 +199,7 @@ namespace TurnCard.EditorTools
                 return;
             }
 
-            Transform parent = title.transform.parent;
+            Transform parent = titleTransform.parent;
             Transform existing = parent.Find("imgTitlePlaque");
             RectTransform plaque;
 
@@ -249,11 +218,10 @@ namespace TurnCard.EditorTools
                 image.type = Image.Type.Sliced;
                 image.raycastTarget = false;
 
-                // 插到标题前面：同级靠前的先画，字压在上面
-                plaque.SetSiblingIndex(title.transform.GetSiblingIndex());
+                plaque.SetSiblingIndex(titleTransform.GetSiblingIndex());
             }
 
-            RectTransform titleRect = title.rectTransform;
+            RectTransform titleRect = (RectTransform)titleTransform;
             plaque.anchorMin = titleRect.anchorMin;
             plaque.anchorMax = titleRect.anchorMax;
             plaque.pivot = new Vector2(0.5f, 0.5f);
@@ -265,6 +233,19 @@ namespace TurnCard.EditorTools
             {
                 plaqueImage.sprite = plaqueSprite;
             }
+        }
+
+        private static Transform FindChildByName(Transform root, string name)
+        {
+            foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name == name)
+                {
+                    return child;
+                }
+            }
+
+            return null;
         }
     }
 }

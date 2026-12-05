@@ -99,6 +99,13 @@ namespace TurnCard.Game.UI
             public int Count;
         }
 
+        /// <summary>一条怪物意图。资产可能还没落盘（新增时用内存对象，保存时才 CreateAsset）。</summary>
+        private sealed class IntentEntryEdit
+        {
+            public EnemyIntentDefinition Asset;
+            public bool IsNew;
+        }
+
         private static readonly FieldDef[] CardFields =
         {
             new FieldDef("品质", "m_Quality", FieldKind.Enum),
@@ -150,6 +157,18 @@ namespace TurnCard.Game.UI
             new FieldDef("背面 · 描述", "m_BackDescription", FieldKind.Text),
         };
 
+        private static readonly FieldDef[] IntentFields =
+        {
+            new FieldDef("类型", "m_Intent", FieldKind.Enum),
+            new FieldDef("数值", "m_Value", FieldKind.Int),
+            new FieldDef("攻击段数", "m_Hits", FieldKind.Int),
+            new FieldDef("buff id", "m_BuffId", FieldKind.Int),
+            new FieldDef("buff 层数", "m_BuffStacks", FieldKind.Int),
+            new FieldDef("buff 目标", "m_BuffTarget", FieldKind.Enum),
+            new FieldDef("持续回合", "m_Turns", FieldKind.Int),
+            new FieldDef("图标", "m_Icon", FieldKind.Text),
+        };
+
         private readonly List<CardDefinition> m_Cards = new List<CardDefinition>();
         private readonly List<EnemyDefinition> m_Enemies = new List<EnemyDefinition>();
         private readonly List<GameObject> m_ListItems = new List<GameObject>();
@@ -162,6 +181,8 @@ namespace TurnCard.Game.UI
         private readonly List<EncounterEntry> m_DeletedRows = new List<EncounterEntry>();
         private readonly List<StarterEntryEdit> m_StarterEntries = new List<StarterEntryEdit>();
         private readonly List<StarterDeckEntry> m_DeletedStarter = new List<StarterDeckEntry>();
+        private readonly List<IntentEntryEdit> m_IntentEntries = new List<IntentEntryEdit>();
+        private readonly List<EnemyIntentDefinition> m_DeletedIntents = new List<EnemyIntentDefinition>();
         private readonly List<GameObject> m_StarterPoolCells = new List<GameObject>();
         private readonly List<GameObject> m_StarterDeckCells = new List<GameObject>();
         private RectTransform m_ListPanel;
@@ -173,14 +194,18 @@ namespace TurnCard.Game.UI
         private bool m_ShowEnemies;
         private bool m_ShowPools;
         private bool m_ShowStarter;
+        private bool m_ShowIntents;
         private int m_SelectedCard = -1;
         private int m_SelectedEnemy = -1;
         private int m_SelectedGroup = -1;
         private int m_SelectedStarter = -1;
+        private int m_SelectedIntent = -1;
         private bool m_PoolsLoaded;
         private bool m_PoolDirty;
         private bool m_StarterLoaded;
         private bool m_StarterDirty;
+        private bool m_IntentsLoaded;
+        private bool m_IntentDirty;
 
         private UnityEngine.Object m_CurrentAsset;
         private SerializedObject m_CurrentSo;
@@ -225,9 +250,10 @@ namespace TurnCard.Game.UI
             // 先把怪物池/初始卡组读进来，页签计数不会显示 0
             LoadPoolGroups();
             LoadStarterEntries();
+            LoadIntentEntries();
 
             WireStatic();
-            ShowTab(false, false, false);
+            ShowTab(false, false, false, false);
         }
 
         private void WireStatic()
@@ -261,6 +287,36 @@ namespace TurnCard.Game.UI
             {
                 btnTabDeck.onClick.RemoveAllListeners();
                 btnTabDeck.onClick.AddListener(() => ShowTab(false, false, true));
+            }
+
+            if (btnTabIntent != null)
+            {
+                btnTabIntent.onClick.RemoveAllListeners();
+                btnTabIntent.onClick.AddListener(() => ShowTab(false, false, false, true));
+            }
+
+            if (btnAddIntent != null)
+            {
+                btnAddIntent.onClick.RemoveAllListeners();
+                btnAddIntent.onClick.AddListener(AddIntentEntry);
+            }
+
+            if (btnDeleteIntent != null)
+            {
+                btnDeleteIntent.onClick.RemoveAllListeners();
+                btnDeleteIntent.onClick.AddListener(DeleteIntentEntry);
+            }
+
+            if (btnIntentUp != null)
+            {
+                btnIntentUp.onClick.RemoveAllListeners();
+                btnIntentUp.onClick.AddListener(() => MoveIntentEntry(-1));
+            }
+
+            if (btnIntentDown != null)
+            {
+                btnIntentDown.onClick.RemoveAllListeners();
+                btnIntentDown.onClick.AddListener(() => MoveIntentEntry(1));
             }
 
             if (btnAddStarter != null)
@@ -316,12 +372,13 @@ namespace TurnCard.Game.UI
             }
         }
 
-        private void ShowTab(bool enemies, bool pools, bool starter)
+        private void ShowTab(bool enemies, bool pools, bool starter, bool intents = false)
         {
             FlushRows();
             m_ShowEnemies = enemies;
             m_ShowPools = pools;
             m_ShowStarter = starter;
+            m_ShowIntents = intents;
 
             bool starterPage = starter && goStarterPanel != null;
             if (goPanel != null)
@@ -351,9 +408,14 @@ namespace TurnCard.Game.UI
                 LoadStarterEntries();
             }
 
+            if (intents && !m_IntentsLoaded)
+            {
+                LoadIntentEntries();
+            }
+
             if (btnTabCards != null)
             {
-                SetButtonColor(btnTabCards, !enemies && !pools && !starter);
+                SetButtonColor(btnTabCards, !enemies && !pools && !starter && !intents);
                 SetButtonCaption(btnTabCards, "卡牌 " + m_Cards.Count);
             }
 
@@ -373,6 +435,12 @@ namespace TurnCard.Game.UI
             {
                 SetButtonColor(btnTabDeck, starter);
                 SetButtonCaption(btnTabDeck, "初始卡组 " + StarterTotalCount());
+            }
+
+            if (btnTabIntent != null)
+            {
+                SetButtonColor(btnTabIntent, intents);
+                SetButtonCaption(btnTabIntent, "怪物意图 " + m_IntentEntries.Count);
             }
 
             if (btnAddGroup != null)
@@ -400,10 +468,32 @@ namespace TurnCard.Game.UI
                 btnDeleteStarter.gameObject.SetActive(false);
             }
 
+            if (btnAddIntent != null)
+            {
+                btnAddIntent.gameObject.SetActive(intents);
+            }
+
+            if (btnDeleteIntent != null)
+            {
+                btnDeleteIntent.gameObject.SetActive(intents);
+            }
+
+            if (btnIntentUp != null)
+            {
+                btnIntentUp.gameObject.SetActive(intents);
+            }
+
+            if (btnIntentDown != null)
+            {
+                btnIntentDown.gameObject.SetActive(intents);
+            }
+
             BuildList();
-            Select(starter
-                ? m_SelectedStarter
-                : pools ? m_SelectedGroup : enemies ? m_SelectedEnemy : m_SelectedCard);
+            Select(intents
+                ? m_SelectedIntent
+                : starter
+                    ? m_SelectedStarter
+                    : pools ? m_SelectedGroup : enemies ? m_SelectedEnemy : m_SelectedCard);
         }
 
         private void BuildList()
@@ -417,6 +507,12 @@ namespace TurnCard.Game.UI
             if (m_ShowStarter)
             {
                 // 初始卡组页自带左右两个网格，不走通用列表
+                return;
+            }
+
+            if (m_ShowIntents)
+            {
+                BuildIntentList();
                 return;
             }
 
@@ -483,11 +579,13 @@ namespace TurnCard.Game.UI
 
         private void RefreshItemColors()
         {
-            int selected = m_ShowStarter
-                ? m_SelectedStarter
-                : m_ShowPools
-                    ? m_SelectedGroup
-                    : m_ShowEnemies ? m_SelectedEnemy : m_SelectedCard;
+            int selected = m_ShowIntents
+                ? m_SelectedIntent
+                : m_ShowStarter
+                    ? m_SelectedStarter
+                    : m_ShowPools
+                        ? m_SelectedGroup
+                        : m_ShowEnemies ? m_SelectedEnemy : m_SelectedCard;
             for (int i = 0; i < m_ListItems.Count; i++)
             {
                 if (m_ListItems[i] == null)
@@ -505,6 +603,19 @@ namespace TurnCard.Game.UI
 
         private void Select(int index)
         {
+            if (m_ShowIntents)
+            {
+                if (index < 0 && m_IntentEntries.Count > 0)
+                {
+                    index = 0;
+                }
+
+                m_SelectedIntent = index >= 0 && index < m_IntentEntries.Count ? index : -1;
+                RefreshItemColors();
+                BuildFields();
+                return;
+            }
+
             if (m_ShowStarter)
             {
                 BuildStarterPage();
@@ -562,6 +673,12 @@ namespace TurnCard.Game.UI
             if (m_ShowStarter)
             {
                 BuildStarterPage();
+                return;
+            }
+
+            if (m_ShowIntents)
+            {
+                BuildIntentFields();
                 return;
             }
 
@@ -939,6 +1056,11 @@ namespace TurnCard.Game.UI
 
         private void SetPending(string path, object value, bool number)
         {
+            if (m_CurrentAsset is EnemyIntentDefinition)
+            {
+                m_IntentDirty = true;
+            }
+
             Pending pending = GetPending();
             pending.Values[path] = value;
             if (number)
@@ -1576,6 +1698,563 @@ namespace TurnCard.Game.UI
             }
 
             return result.ToArray();
+        }
+
+        // ---------------------------------------------------------------- 怪物意图
+
+        private void LoadIntentEntries()
+        {
+            m_IntentEntries.Clear();
+            m_DeletedIntents.Clear();
+            m_IntentsLoaded = true;
+            m_IntentDirty = false;
+            m_SelectedIntent = -1;
+
+            var content = Resources.Load<BattleContent>("BattleContent");
+            if (content != null && content.EnemyIntents != null)
+            {
+                foreach (EnemyIntentDefinition intent in content.EnemyIntents)
+                {
+                    if (intent != null)
+                    {
+                        m_IntentEntries.Add(new IntentEntryEdit { Asset = intent });
+                    }
+                }
+            }
+
+            SortIntentEntries();
+            m_SelectedIntent = m_IntentEntries.Count > 0 ? 0 : -1;
+
+            if (btnTabIntent != null)
+            {
+                SetButtonCaption(btnTabIntent, "怪物意图 " + m_IntentEntries.Count);
+            }
+        }
+
+        private void SortIntentEntries()
+        {
+            m_IntentEntries.Sort((a, b) =>
+            {
+                int compare = a.Asset.EnemyId.CompareTo(b.Asset.EnemyId);
+                if (compare != 0)
+                {
+                    return compare;
+                }
+
+                compare = ((int)a.Asset.Form).CompareTo((int)b.Asset.Form);
+                return compare != 0
+                    ? compare
+                    : GetIntentId(a.Asset).CompareTo(GetIntentId(b.Asset));
+            });
+        }
+
+        /// <summary>顺序 id 可能还没保存（上移/下移先记 Pending），显示和排序都走这里。</summary>
+        private int GetIntentId(EnemyIntentDefinition intent)
+        {
+            if (intent == null)
+            {
+                return 0;
+            }
+
+            if (m_Pending.TryGetValue(intent.GetInstanceID(), out Pending pending) &&
+                pending.Values.TryGetValue("m_Id", out object value) && value is int id)
+            {
+                return id;
+            }
+
+            return intent.Id;
+        }
+
+        private void SetIntentIdPending(EnemyIntentDefinition intent, int id)
+        {
+            int key = intent.GetInstanceID();
+            if (!m_Pending.TryGetValue(key, out Pending pending))
+            {
+                pending = new Pending { Asset = intent };
+                m_Pending[key] = pending;
+            }
+
+            pending.Values["m_Id"] = id;
+            m_IntentDirty = true;
+        }
+
+        private void BuildIntentList()
+        {
+            foreach (GameObject item in m_ListItems)
+            {
+                if (item != null)
+                {
+                    item.SetActive(false);
+                    Destroy(item);
+                }
+            }
+
+            m_ListItems.Clear();
+
+            if (goListContent == null)
+            {
+                return;
+            }
+
+            Canvas.ForceUpdateCanvases();
+            float width = Mathf.Max(220f, goListContent.rect.width - 16f);
+            int count = m_IntentEntries.Count;
+
+            for (int i = 0; i < count; i++)
+            {
+                int index = i;
+                EnemyIntentDefinition intent = m_IntentEntries[i].Asset;
+                Button item = Instantiate(btnItemTemplate, goListContent, false);
+                item.gameObject.SetActive(true);
+                item.name = "Item_" + index;
+
+                var rect = (RectTransform)item.transform;
+                rect.sizeDelta = new Vector2(width, ListItemHeight);
+                rect.anchoredPosition = new Vector2(0f, -4f - index * (ListItemHeight + ListItemGap));
+
+                SetButtonCaption(item, DescribeIntent(intent));
+                SetListItemArt(item, EnemyArt(intent.EnemyId));
+
+                item.onClick.RemoveAllListeners();
+                item.onClick.AddListener(() =>
+                {
+                    m_SelectedIntent = index;
+                    BuildFields();
+                    RefreshItemColors();
+                });
+
+                m_ListItems.Add(item.gameObject);
+            }
+
+            goListContent.sizeDelta = new Vector2(0f,
+                8f + count * (ListItemHeight + ListItemGap));
+            RefreshItemColors();
+        }
+
+        private string DescribeIntent(EnemyIntentDefinition intent)
+        {
+            string name = EnemyName(intent.EnemyId);
+            string form = intent.Form == CardFaceSide.Back ? "背面" : "正面";
+            string type = IntentLabel(intent.Intent);
+            string detail = intent.Intent == EnemyIntentType.Attack
+                ? type + " " + intent.Value + "×" + intent.Hits
+                : type + " " + intent.Value;
+            return name + " · " + form + " #" + GetIntentId(intent) + "  " + detail;
+        }
+
+        private static string IntentLabel(EnemyIntentType intent)
+        {
+            switch (intent)
+            {
+                case EnemyIntentType.Attack: return "攻击";
+                case EnemyIntentType.Defend: return "防御";
+                case EnemyIntentType.Buff: return "强化";
+                case EnemyIntentType.Debuff: return "易伤";
+                case EnemyIntentType.ApplyBuff: return "施buff";
+                case EnemyIntentType.Stun: return "眩晕";
+                case EnemyIntentType.FlipSelf: return "翻面";
+                case EnemyIntentType.Heal: return "治疗";
+                case EnemyIntentType.BuffAllies: return "全体buff";
+                default: return "特殊";
+            }
+        }
+
+        private Sprite EnemyArt(int id)
+        {
+            foreach (EnemyDefinition enemy in m_Enemies)
+            {
+                if (enemy.Id == id)
+                {
+                    return enemy.Front.Art;
+                }
+            }
+
+            return null;
+        }
+
+        private void BuildIntentFields()
+        {
+            if (m_SelectedIntent < 0 || m_SelectedIntent >= m_IntentEntries.Count)
+            {
+                SetStatus("左侧选择一条怪物意图；点「新增意图」补一条");
+                if (btnDeleteIntent != null) btnDeleteIntent.interactable = false;
+                if (btnIntentUp != null) btnIntentUp.interactable = false;
+                if (btnIntentDown != null) btnIntentDown.interactable = false;
+                return;
+            }
+
+            EnemyIntentDefinition intent = m_IntentEntries[m_SelectedIntent].Asset;
+            m_CurrentAsset = intent;
+            m_CurrentSo = new SerializedObject(intent);
+
+            CreateIntentEnemyRow(intent, 0);
+            CreateIntentFormRow(intent, 1);
+            for (int i = 0; i < IntentFields.Length; i++)
+            {
+                CreateRow(IntentFields[i], 2 + i);
+            }
+
+            if (goEditContent != null)
+            {
+                goEditContent.sizeDelta = new Vector2(0f,
+                    8f + (2 + IntentFields.Length) * (RowHeight + RowGap));
+            }
+
+            SetStatus("意图 #" + GetIntentId(intent) + " · 保存后下一场战斗生效");
+            if (btnDeleteIntent != null) btnDeleteIntent.interactable = true;
+            UpdateIntentMoveButtons();
+        }
+
+        private void CreateIntentEnemyRow(EnemyIntentDefinition intent, int index)
+        {
+            GameObject go = Instantiate(goRowTemplate.gameObject, goEditContent, false);
+            go.SetActive(true);
+            go.name = "Row_" + index;
+            ((RectTransform)go.transform).anchoredPosition =
+                new Vector2(0f, -6f - index * (RowHeight + RowGap));
+            m_PoolFieldRows.Add(go);
+
+            var label = go.transform.Find("txtLabel") != null
+                ? go.transform.Find("txtLabel").GetComponent<TextMeshProUGUI>() : null;
+            var input = go.transform.Find("inputField");
+            var dropdown = go.transform.Find("dropdown") != null
+                ? go.transform.Find("dropdown").GetComponent<TMP_Dropdown>() : null;
+            var minus = go.transform.Find("btnMinus");
+            var plus = go.transform.Find("btnPlus");
+
+            if (label != null) label.text = "敌人";
+            if (input != null) input.gameObject.SetActive(false);
+            if (minus != null) minus.gameObject.SetActive(false);
+            if (plus != null) plus.gameObject.SetActive(false);
+
+            if (dropdown == null)
+            {
+                return;
+            }
+
+            dropdown.gameObject.SetActive(true);
+            dropdown.onValueChanged.RemoveAllListeners();
+            dropdown.ClearOptions();
+            var options = new List<string>(m_Enemies.Count);
+            foreach (EnemyDefinition enemy in m_Enemies)
+            {
+                options.Add(enemy.Id + "  " + enemy.Front.DisplayName);
+            }
+
+            dropdown.AddOptions(options);
+            dropdown.SetValueWithoutNotify(Mathf.Max(0, EnemyIndex(intent.EnemyId)));
+            dropdown.RefreshShownValue();
+            dropdown.onValueChanged.AddListener(value =>
+            {
+                if (value >= 0 && value < m_Enemies.Count)
+                {
+                    SetPending("m_EnemyId", m_Enemies[value].Id, false);
+                }
+            });
+        }
+
+        private void CreateIntentFormRow(EnemyIntentDefinition intent, int index)
+        {
+            GameObject go = Instantiate(goRowTemplate.gameObject, goEditContent, false);
+            go.SetActive(true);
+            go.name = "Row_" + index;
+            ((RectTransform)go.transform).anchoredPosition =
+                new Vector2(0f, -6f - index * (RowHeight + RowGap));
+            m_PoolFieldRows.Add(go);
+
+            var label = go.transform.Find("txtLabel") != null
+                ? go.transform.Find("txtLabel").GetComponent<TextMeshProUGUI>() : null;
+            var input = go.transform.Find("inputField");
+            var dropdown = go.transform.Find("dropdown") != null
+                ? go.transform.Find("dropdown").GetComponent<TMP_Dropdown>() : null;
+            var minus = go.transform.Find("btnMinus");
+            var plus = go.transform.Find("btnPlus");
+
+            if (label != null) label.text = "形态";
+            if (input != null) input.gameObject.SetActive(false);
+            if (minus != null) minus.gameObject.SetActive(false);
+            if (plus != null) plus.gameObject.SetActive(false);
+
+            if (dropdown == null)
+            {
+                return;
+            }
+
+            dropdown.gameObject.SetActive(true);
+            dropdown.onValueChanged.RemoveAllListeners();
+            dropdown.ClearOptions();
+            dropdown.AddOptions(new List<string> { "正面", "背面" });
+            dropdown.SetValueWithoutNotify(intent.Form == CardFaceSide.Back ? 1 : 0);
+            dropdown.RefreshShownValue();
+            dropdown.onValueChanged.AddListener(value =>
+            {
+                SetPending("m_Form", value == 1 ? "back" : "front", false);
+            });
+        }
+
+        private int NextIntentId()
+        {
+            int max = 0;
+            foreach (IntentEntryEdit entry in m_IntentEntries)
+            {
+                max = Mathf.Max(max, GetIntentId(entry.Asset));
+            }
+
+            return max + 1;
+        }
+
+        private void AddIntentEntry()
+        {
+            IntentEntryEdit selected = m_SelectedIntent >= 0 && m_SelectedIntent < m_IntentEntries.Count
+                ? m_IntentEntries[m_SelectedIntent]
+                : null;
+            int enemyId = selected != null
+                ? selected.Asset.EnemyId
+                : m_Enemies.Count > 0 ? m_Enemies[0].Id : 0;
+            string form = selected != null && selected.Asset.Form == CardFaceSide.Back ? "back" : "front";
+
+            var intent = ScriptableObject.CreateInstance<EnemyIntentDefinition>();
+            var serialized = new SerializedObject(intent);
+            SetIntProperty(serialized, "m_Id", NextIntentId());
+            SetIntProperty(serialized, "m_EnemyId", enemyId);
+            SetStringProperty(serialized, "m_Form", form);
+            SetEnumProperty(serialized, "m_Intent", (int)EnemyIntentType.Attack);
+            SetIntProperty(serialized, "m_Value", 1);
+            SetIntProperty(serialized, "m_Hits", 1);
+            SetIntProperty(serialized, "m_BuffId", 0);
+            SetIntProperty(serialized, "m_BuffStacks", 1);
+            SetEnumProperty(serialized, "m_BuffTarget", (int)BuffTarget.Player);
+            SetIntProperty(serialized, "m_Turns", -1);
+            SetStringProperty(serialized, "m_Icon", string.Empty);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var entry = new IntentEntryEdit { Asset = intent, IsNew = true };
+            m_IntentEntries.Add(entry);
+            SortIntentEntries();
+            m_SelectedIntent = m_IntentEntries.IndexOf(entry);
+            m_IntentDirty = true;
+            BuildList();
+            BuildFields();
+            UpdateIntentTabCaption();
+        }
+
+        private void DeleteIntentEntry()
+        {
+            if (m_SelectedIntent < 0 || m_SelectedIntent >= m_IntentEntries.Count)
+            {
+                return;
+            }
+
+            IntentEntryEdit entry = m_IntentEntries[m_SelectedIntent];
+            if (entry.IsNew)
+            {
+                DestroyImmediate(entry.Asset);
+            }
+            else if (entry.Asset != null)
+            {
+                m_DeletedIntents.Add(entry.Asset);
+            }
+
+            m_IntentEntries.RemoveAt(m_SelectedIntent);
+            m_SelectedIntent = m_IntentEntries.Count == 0
+                ? -1
+                : Mathf.Min(m_SelectedIntent, m_IntentEntries.Count - 1);
+            m_IntentDirty = true;
+            BuildList();
+            BuildFields();
+            UpdateIntentTabCaption();
+        }
+
+        private void MoveIntentEntry(int delta)
+        {
+            if (m_SelectedIntent < 0 || m_SelectedIntent >= m_IntentEntries.Count)
+            {
+                return;
+            }
+
+            IntentEntryEdit current = m_IntentEntries[m_SelectedIntent];
+            var siblings = new List<IntentEntryEdit>();
+            foreach (IntentEntryEdit entry in m_IntentEntries)
+            {
+                if (entry.Asset.EnemyId == current.Asset.EnemyId &&
+                    entry.Asset.Form == current.Asset.Form)
+                {
+                    siblings.Add(entry);
+                }
+            }
+
+            int index = siblings.IndexOf(current);
+            int target = index + delta;
+            if (index < 0 || target < 0 || target >= siblings.Count)
+            {
+                return;
+            }
+
+            IntentEntryEdit other = siblings[target];
+            int currentId = GetIntentId(current.Asset);
+            int otherId = GetIntentId(other.Asset);
+            SetIntentIdPending(current.Asset, otherId);
+            SetIntentIdPending(other.Asset, currentId);
+            m_IntentDirty = true;
+            SortIntentEntries();
+            m_SelectedIntent = m_IntentEntries.IndexOf(current);
+            BuildList();
+            BuildFields();
+        }
+
+        private void UpdateIntentMoveButtons()
+        {
+            if (m_SelectedIntent < 0 || m_SelectedIntent >= m_IntentEntries.Count)
+            {
+                return;
+            }
+
+            IntentEntryEdit current = m_IntentEntries[m_SelectedIntent];
+            int index = -1;
+            int total = 0;
+            foreach (IntentEntryEdit entry in m_IntentEntries)
+            {
+                if (entry.Asset.EnemyId != current.Asset.EnemyId ||
+                    entry.Asset.Form != current.Asset.Form)
+                {
+                    continue;
+                }
+
+                if (ReferenceEquals(entry, current))
+                {
+                    index = total;
+                }
+
+                total++;
+            }
+
+            if (btnIntentUp != null) btnIntentUp.interactable = index > 0;
+            if (btnIntentDown != null) btnIntentDown.interactable = index >= 0 && index < total - 1;
+        }
+
+        private static void SetIntentId(EnemyIntentDefinition intent, int id)
+        {
+            var serialized = new SerializedObject(intent);
+            SetIntProperty(serialized, "m_Id", id);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(intent);
+        }
+
+        private static void SetStringProperty(SerializedObject serialized, string path, string value)
+        {
+            SerializedProperty property = serialized.FindProperty(path);
+            if (property != null)
+            {
+                property.stringValue = value;
+            }
+        }
+
+        private void UpdateIntentTabCaption()
+        {
+            if (btnTabIntent != null)
+            {
+                SetButtonCaption(btnTabIntent, "怪物意图 " + m_IntentEntries.Count);
+            }
+        }
+
+        private int ApplyIntentChanges()
+        {
+            int changed = 0;
+            foreach (EnemyIntentDefinition intent in m_DeletedIntents)
+            {
+                if (intent != null)
+                {
+                    string path = AssetDatabase.GetAssetPath(intent);
+                    if (!string.IsNullOrEmpty(path))
+                    {
+                        AssetDatabase.DeleteAsset(path);
+                        changed++;
+                    }
+                }
+            }
+
+            m_DeletedIntents.Clear();
+
+            int nextAssetId = NextIntentAssetId();
+            foreach (IntentEntryEdit entry in m_IntentEntries)
+            {
+                if (!entry.IsNew)
+                {
+                    continue;
+                }
+
+                string path = "Assets/Game/Data/Generated/EnemyIntents/" + nextAssetId + ".asset";
+                nextAssetId++;
+                AssetDatabase.CreateAsset(entry.Asset, path);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                entry.IsNew = false;
+                changed++;
+            }
+
+            m_IntentDirty = false;
+            return changed;
+        }
+
+        private static int NextIntentAssetId()
+        {
+            int max = 0;
+            foreach (string guid in AssetDatabase.FindAssets("t:EnemyIntentDefinition",
+                         new[] { "Assets/Game/Data/Generated/EnemyIntents" }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                int slash = path.LastIndexOf('/');
+                string name = slash >= 0 ? path.Substring(slash + 1) : path;
+                if (name.EndsWith(".asset", StringComparison.Ordinal))
+                {
+                    name = name.Substring(0, name.Length - 6);
+                }
+
+                if (int.TryParse(name, NumberStyles.Integer, CultureInfo.InvariantCulture, out int id))
+                {
+                    max = Mathf.Max(max, id);
+                }
+            }
+
+            return max + 1;
+        }
+
+        /// <summary>只重收怪物意图数组；其余数组沿用原引用与原顺序。</summary>
+        private static void RefreshIntentContent()
+        {
+            var content = Resources.Load<BattleContent>("BattleContent");
+            if (content == null)
+            {
+                return;
+            }
+
+            var intents = new List<EnemyIntentDefinition>();
+            var seen = new HashSet<EnemyIntentDefinition>();
+            if (content.EnemyIntents != null)
+            {
+                foreach (EnemyIntentDefinition existing in content.EnemyIntents)
+                {
+                    if (existing != null)
+                    {
+                        intents.Add(existing);
+                        seen.Add(existing);
+                    }
+                }
+            }
+
+            foreach (EnemyIntentDefinition intent in LoadAll<EnemyIntentDefinition>(
+                         "Assets/Game/Data/Generated/EnemyIntents"))
+            {
+                if (!seen.Contains(intent))
+                {
+                    intents.Add(intent);
+                }
+            }
+
+            content.SetContent(content.Cards, content.Enemies, content.Keywords,
+                content.StarterDeck, intents.ToArray(), content.Encounters, content.Buffs);
+
+            EditorUtility.SetDirty(content);
+            AssetDatabase.SaveAssets();
         }
 
         // ---------------------------------------------------------------- 初始卡组
@@ -2293,11 +2972,14 @@ namespace TurnCard.Game.UI
 
             bool poolsTouched = m_PoolDirty || m_DeletedRows.Count > 0;
             bool starterTouched = m_StarterDirty || m_DeletedStarter.Count > 0;
+            bool intentsTouched = m_IntentDirty || m_DeletedIntents.Count > 0;
             int fieldChanges = ApplyPending();
             int poolChanges = poolsTouched ? ApplyPoolChanges() : 0;
             int starterChanges = starterTouched ? ApplyStarterChanges() : 0;
+            int intentChanges = intentsTouched ? ApplyIntentChanges() : 0;
 
-            if (fieldChanges == 0 && poolChanges == 0 && starterChanges == 0)
+            if (fieldChanges == 0 && poolChanges == 0 && starterChanges == 0 &&
+                intentChanges == 0)
             {
                 SetStatus("没有需要保存的修改");
                 return;
@@ -2321,10 +3003,17 @@ namespace TurnCard.Game.UI
                 LoadStarterEntries();
             }
 
+            if (intentsTouched)
+            {
+                RefreshIntentContent();
+                m_IntentsLoaded = false;
+                LoadIntentEntries();
+            }
+
             BuildList();
             BuildFields();
 
-            if (poolsTouched || starterTouched)
+            if (poolsTouched || starterTouched || intentsTouched)
             {
                 m_OnSaved?.Invoke();
             }
@@ -2338,6 +3027,11 @@ namespace TurnCard.Game.UI
             if (starterChanges > 0)
             {
                 message += " / " + starterChanges + " 条初始卡组";
+            }
+
+            if (intentChanges > 0)
+            {
+                message += " / " + intentChanges + " 条怪物意图";
             }
 
             SetStatus(message + "；立即生效");
@@ -2687,6 +3381,15 @@ namespace TurnCard.Game.UI
 
         private void Close()
         {
+            // 新增但没保存的意图只是内存对象，关闭时清掉
+            foreach (IntentEntryEdit entry in m_IntentEntries)
+            {
+                if (entry.IsNew && entry.Asset != null)
+                {
+                    DestroyImmediate(entry.Asset);
+                }
+            }
+
             m_OnClosed?.Invoke();
         }
 

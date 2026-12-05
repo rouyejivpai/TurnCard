@@ -131,3 +131,7 @@ InitTestScene*.unity*
 # Excel / WPS 打开文件时生成的锁文件
 /~$*.xlsx
 /DataTables/~$*
+
+# Python 缓存（美术工具脚本运行时生成）
+__pycache__/
+*.pyc

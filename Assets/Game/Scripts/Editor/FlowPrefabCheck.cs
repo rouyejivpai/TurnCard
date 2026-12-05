@@ -84,7 +84,8 @@ namespace TurnCard.EditorTools
                     "btnAddMember", "btnDeleteGroup", "goMemberTemplate", "btnTabDeck",
                     "btnAddStarter", "btnDeleteStarter", "goStarterPanel", "txtStarterPoolHeader",
                     "scrollStarterPool", "goStarterPoolContent", "txtStarterDeckHeader",
-                    "scrollStarterDeck", "goStarterDeckContent",
+                    "scrollStarterDeck", "goStarterDeckContent", "btnTabIntent", "btnAddIntent",
+                    "btnDeleteIntent", "btnIntentUp", "btnIntentDown",
                 },
                 new[]
                 {
@@ -93,7 +94,8 @@ namespace TurnCard.EditorTools
                     "goMemberTemplate", "btnTabDeck", "btnAddStarter", "btnDeleteStarter",
                     "goStarterPanel", "txtStarterPoolHeader", "scrollStarterPool",
                     "goStarterPoolContent", "txtStarterDeckHeader", "scrollStarterDeck",
-                    "goStarterDeckContent",
+                    "goStarterDeckContent", "btnTabIntent", "btnAddIntent", "btnDeleteIntent",
+                    "btnIntentUp", "btnIntentDown",
                 });
 
             CheckScreen<SettingsScreen>(SettingsScreen.ResourcePath, log, Check,

@@ -18,16 +18,10 @@ namespace TurnCard.Game.Procedure
             screen.SetTitle("癫狂剧院");
             screen.SetTitleImage("Art/UI/title_logo");
 
+            // 主菜单不要副标题：那一行说明/存档摘要都去掉了，只留标题图和按钮
+            screen.HideSubtitle();
+
             RunSaveData save = SaveSystem.Peek();
-            if (save != null)
-            {
-                int deckCount = save.Deck != null ? save.Deck.Length : 0;
-                screen.SetSubtitle($"存档：生命 {save.Hp}/{save.MaxHp}    金币 {save.Gold}    牌组 {deckCount} 张");
-            }
-            else
-            {
-                screen.SetSubtitle("一张牌，两面都是它");
-            }
 
             if (save != null)
             {

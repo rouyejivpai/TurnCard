@@ -75,6 +75,15 @@ namespace TurnCard.Game.UI
         /// <summary>本实例实际占用的显示高度。</summary>
         public float RenderedHeight => CardHeight * m_BaseScale;
 
+        /// <summary>
+        /// 这张卡展示的是不是**玩家自己的牌**。
+        ///
+        /// 奖励三选一、商店货架上的卡还不属于玩家，显示时不能套用场面 buff
+        /// （力量、虚弱…），否则会出现「奖励页的卡写着被强化过的伤害」这种错。
+        /// 默认 true；由 <c>CardGridScreen.ShowCards</c> 在创建非玩家卡时置 false。
+        /// </summary>
+        public bool BelongsToPlayer { get; set; } = true;
+
         // 卡框美术原生尺寸（card_frame 180×216）。显示尺寸 = 美术尺寸 × CardScale，
         // 这个结果已经烘焙进 CardView.prefab 根节点，运行时不再乘一次。
         /// <summary>【仅编辑器】卡框美术原生宽度，用于生成预制体时的坐标基准。</summary>
@@ -591,6 +600,13 @@ namespace TurnCard.Game.UI
             // 视图换牌 / 重新绑定后，旧预览的内容就不再对应当前这张牌
             DismissInspect();
 
+            // 战斗外再清一次预览值：悬停面板/列表都是复用视图，
+            // 不清的话上一场战斗写进来的数字会跟着新卡一起显示。
+            if (CardPreviewSource.State == null)
+            {
+                SetValuePreview(null, null, false, null);
+            }
+
             Card = card;
             CardFace front = card.Definition.Front;
             CardFace back = card.Definition.Back;
@@ -646,6 +662,15 @@ namespace TurnCard.Game.UI
         /// </summary>
         private CardText.FormatOptions OptionsForFace(CardFace face)
         {
+            // 不属于玩家的卡（奖励 / 商店）：**永远**用卡面原值。
+            // 不能只跳过 BuildOptions 再退回 PreviewOptions()，
+            // 因为 PreviewOptions 里可能残留着上一次战斗 SetValuePreview 写进去的值
+            // （悬停面板是复用的同一个视图），那会把 {damage} 显示成旧战斗里的 0。
+            if (!BelongsToPlayer)
+            {
+                return default;
+            }
+
             if (CardPreviewSource.State != null)
             {
                 return CardPreviewSource.BuildOptions(face);
@@ -885,11 +910,12 @@ namespace TurnCard.Game.UI
         /// 费用文本：X 费牌（params 里有 xcost）显示当前实际费用；
         /// 战斗外（牌库、商店）没有 BattleState，就显示 X。
         /// </summary>
-        private static string CostTextFor(int cost, CardFace? data)
+        private string CostTextFor(int cost, CardFace? data)
         {
             if (data.HasValue && data.Value.Params != null && data.Value.Params.ContainsKey("xcost"))
             {
-                BattleState state = CardPreviewSource.State;
+                // 不属于玩家的卡（奖励 / 商店）不按当前场面算费用
+                BattleState state = BelongsToPlayer ? CardPreviewSource.State : null;
                 if (state != null)
                 {
                     return state.EffectiveCostFor(data.Value).ToString();

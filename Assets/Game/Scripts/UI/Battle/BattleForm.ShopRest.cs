@@ -57,7 +57,7 @@ namespace Window.BattleForm
             ShowStagePlaque(
                 "商店 · " + m_ShopStock.Count + " 件",
                 MapNodeType.Shop,
-                $"金币 {run.Gold}　点击商人：买卡 / 删牌 {ShopRemovePrice}",
+                $"金币 {run.Gold}　点击商人：买卡",
                 OpenShop);
         }
 
@@ -73,7 +73,7 @@ namespace Window.BattleForm
 
             // 优先用商店专用预制体（外观已烘焙在里面）；
             // 还没生成过就退回共用界面 + 运行时上色，保证能玩。
-            bool dedicated = Resources.Load<GameObject>(CardGridScreen.ShopResourcePath) != null;
+            bool dedicated = CardGridScreen.IsUsable(CardGridScreen.ShopResourcePath);
             CardGridScreen screen = UIHost.Shared.Open<CardGridScreen>(
                 dedicated ? CardGridScreen.ShopResourcePath : CardGridScreen.ResourcePath);
             if (screen == null)
@@ -87,9 +87,10 @@ namespace Window.BattleForm
 
             if (!dedicated)
             {
-                // 兜底：共用界面本身是纯色底，这里补背景和木牌
-                screen.SetBackground("Art/UI/Shop/shop_bg");
+                // 兜底：共用界面本身是纯色底，这里补背景、木牌和卡区对位
+                screen.SetBackground("Art/UI/Shop/shop_bg_v1");
                 screen.EnableTitlePlaque();
+                screen.SetCardsAreaY(10f);
             }
 
             var cards = new List<CardDefinition>();
@@ -103,8 +104,7 @@ namespace Window.BattleForm
             screen.SetHeader("商店", subtitle, hint);
             screen.ShowCards(cards, 1f, Mathf.Max(1, cards.Count), BuyShopCard, ShopPriceBadge);
 
-            screen.AddButton($"删牌（{ShopRemovePrice} 金）", OpenShopRemovePicker,
-                run.Gold >= ShopRemovePrice && run.Deck.Count > 1, "Art/UI/Service/icon_remove");
+            // 商店不提供删牌：删牌只在火堆（免费）。这里只留「离开」。
             screen.AddButton("离开", () => FinishShop(string.Empty));
         }
 
@@ -212,6 +212,9 @@ namespace Window.BattleForm
             CloseScreen(m_ShopScreen);
             m_ShopScreen = null;
             m_ShopStock.Clear();
+
+            // 金币/牌组都变了，立刻落盘
+            SaveRunProgress();
             ReturnToRoutes(hint);
         }
 
@@ -253,20 +256,31 @@ namespace Window.BattleForm
             }
         }
 
-        /// <summary>普通 50 / 精良 75 / 稀有 100 / 传说 125。</summary>
+        /// <summary>
+        /// 卡牌售价：普通 50 / 精良 75 / 稀有 100 / 传说 125，
+        /// 每张再叠一个 ±5 的随机浮动，同品质的牌不会永远同一个价。
+        /// </summary>
         private static int PriceOf(CardDefinition card)
         {
+            int basePrice;
             switch (card.Quality)
             {
                 case CardQuality.Uncommon:
-                    return 75;
+                    basePrice = 75;
+                    break;
                 case CardQuality.Rare:
-                    return 100;
+                    basePrice = 100;
+                    break;
                 case CardQuality.Legendary:
-                    return 125;
+                    basePrice = 125;
+                    break;
                 default:
-                    return 50;
+                    basePrice = 50;
+                    break;
             }
+
+            // 至少 1 金，避免极端情况出现 0 或负数
+            return Mathf.Max(1, basePrice + UnityEngine.Random.Range(-5, 6));
         }
 
         // ------------------------------------------------------------------ 火堆
@@ -313,7 +327,7 @@ namespace Window.BattleForm
 
             // 优先用火堆专用预制体（外观已烘焙在里面）；
             // 还没生成过就退回共用界面 + 运行时上色，保证能玩。
-            bool dedicated = Resources.Load<GameObject>(MenuScreen.RestResourcePath) != null;
+            bool dedicated = MenuScreen.IsUsable(MenuScreen.RestResourcePath);
             MenuScreen screen = UIHost.Shared.Open<MenuScreen>(
                 dedicated ? MenuScreen.RestResourcePath : MenuScreen.ResourcePath);
             if (screen == null)
@@ -401,7 +415,26 @@ namespace Window.BattleForm
             CloseServiceList();
             CloseScreen(m_RestScreen);
             m_RestScreen = null;
+
+            // 回血/删牌都改了整局状态，立刻落盘
+            SaveRunProgress();
             ReturnToRoutes(hint);
+        }
+
+        /// <summary>
+        /// 把当前整局进度写盘（战斗 / 商店 / 火堆 结束时各调一次）。
+        ///
+        /// 以前整局只在设置界面的「保存」按钮里落盘，所以中途退出等于整局白打。
+        /// </summary>
+        private static void SaveRunProgress()
+        {
+            RunState run = RunState.Current;
+            if (run == null)
+            {
+                return;
+            }
+
+            SaveSystem.SaveRun(run);
         }
 
         // ------------------------------------------------------------------ 共用

@@ -299,6 +299,9 @@ namespace Window.BattleForm
         /// <summary>清空一切与「这一场战斗」有关的状态（不包括 RunState 这种整局数据）。</summary>
         private void ReleaseBattleState()
         {
+            // 血条不再跟整局血量走（界面要关了，别留事件订阅）
+            UnbindRunHp();
+
             // 预览面板挂在根 Canvas 上，不随战斗界面销毁；退出战斗前必须主动收起
             CardInspectService.DismissAll();
 
@@ -351,6 +354,9 @@ namespace Window.BattleForm
         {
             UnityEngine.Debug.Log("[战斗] G OnShow 开始");
 
+            // 血条绑定整局血量：每次打开界面（含读档后的「继续游戏」）都重新绑定并初始化一次
+            BindRunHp();
+
             // 商店 / 火堆：同一个窗口、只换舞台内容，不进入战斗
             if (PendingStageFlow != null)
             {
@@ -381,8 +387,7 @@ namespace Window.BattleForm
         {
             var canvas = GetComponentInParent<Canvas>();
 
-            // 左上角金币：钱袋图标 + 数字，只在战斗窗口里出现（商店/火堆是覆盖在这层上面的）
-            GoldHud.Attach(m_FormRect);
+            // 左上角金币 HUD（goGoldHud）已经做进预制体，由 GoldHud 组件自己刷新数字
 
 
             m_ArrowLayer = new GameObject("ArrowLayer", typeof(RectTransform))
@@ -906,16 +911,27 @@ namespace Window.BattleForm
 
         private void ApplyPlayerHud()
         {
-            if (m_HpClip != null)
+            // 血条以「整局血量」RunState 为唯一数据源：
+            // 战斗内 SyncRunHp 每次掉血/回血都会写回 RunState，战斗外（选关/商店/火堆）
+            // 直接就是真值；加载存档后只要 BindRunHp 一次就完成初始化。
+            if (m_HpRun != null)
             {
-                Vector2 anchorMax = m_HpClip.anchorMax;
-                anchorMax.x = m_Vm.PlayerHpRatio;
-                m_HpClip.anchorMax = anchorMax;
+                ApplyRunHp();
             }
-
-            if (m_HpText != null)
+            else
             {
-                m_HpText.text = m_Vm.PlayerHp + "/" + m_Vm.PlayerHpMax;
+                // 没有整局数据（直接跑场景调试）时退回战斗状态里的值
+                if (m_HpClip != null)
+                {
+                    Vector2 anchorMax = m_HpClip.anchorMax;
+                    anchorMax.x = m_Vm.PlayerHpRatio;
+                    m_HpClip.anchorMax = anchorMax;
+                }
+
+                if (m_HpText != null)
+                {
+                    m_HpText.text = m_Vm.PlayerHp + "/" + m_Vm.PlayerHpMax;
+                }
             }
 
             if (m_ArmorRoot != null)
@@ -1001,6 +1017,91 @@ namespace Window.BattleForm
         /// 订阅战斗状态事件。UI 只通过事件被动刷新，
         /// 不主动去「猜」状态什么时候变了。
         /// </summary>
+        /// <summary>
+        /// 战斗中每次掉血/回血都立刻写回整局血量（<see cref="RunState.Hp"/>）。
+        ///
+        /// 以前只在战斗结束时「延迟 1.1 秒的事件」里写一次 —— 那 1.1 秒是给玩家看
+        /// 胜利/失败字样用的，界面在这期间被关掉或流程被切走，写回就丢了，
+        /// 下一次进火堆看到的还是开局满血。现在改成实时同步，战斗结束那次写回
+        /// 只是兜底，不再依赖它。
+        /// </summary>
+        private static void SyncRunHp(int hp)
+        {
+            RunState run = RunState.Current;
+            if (run == null || run.Hp == hp)
+            {
+                return;
+            }
+
+            run.SetHp(hp);
+        }
+
+        /// <summary>血条订阅的整局进度（RunState）。</summary>
+        private RunState m_HpRun;
+
+        /// <summary>
+        /// 订阅整局血量并立刻初始化一次。
+        ///
+        /// 只在 OnShow 调：界面每次打开（含「继续游戏」读档后）都会重新绑定，
+        /// 保证血条一出现就是存档里的血量，而不是等某次战斗事件才刷新。
+        /// </summary>
+        private void BindRunHp()
+        {
+            RunState run = RunState.Current;
+            if (m_HpRun != run)
+            {
+                UnbindRunHp();
+                m_HpRun = run;
+                if (m_HpRun != null)
+                {
+                    m_HpRun.HpChanged += OnRunHpChanged;
+                }
+            }
+
+            ApplyRunHp();
+        }
+
+        private void UnbindRunHp()
+        {
+            if (m_HpRun == null)
+            {
+                return;
+            }
+
+            m_HpRun.HpChanged -= OnRunHpChanged;
+            m_HpRun = null;
+        }
+
+        private void OnRunHpChanged(int hp)
+        {
+            ApplyRunHp();
+            MarkPreviewDirty();
+        }
+
+        /// <summary>把整局血量刷到血条上（裁剪宽度 + 文字）。</summary>
+        private void ApplyRunHp()
+        {
+            if (m_HpRun == null)
+            {
+                return;
+            }
+
+            int hp = m_HpRun.Hp;
+            int max = m_HpRun.MaxHp;
+
+            if (m_HpClip != null)
+            {
+                Vector2 anchorMax = m_HpClip.anchorMax;
+                anchorMax.x = max > 0 ? Mathf.Clamp01(hp / (float)max) : 0f;
+                m_HpClip.anchorMax = anchorMax;
+            }
+
+            if (m_HpText != null)
+            {
+                m_HpText.text = hp + "/" + max;
+            }
+        }
+
         private void HookState(BattleState state)
         {
             // 模型层的统一变化事件：任何数值/意图/手牌变化都会把 UI 标脏，帧末统一刷新
@@ -1019,7 +1120,7 @@ namespace Window.BattleForm
                 RefreshAllHpBars();
                 MarkPreviewDirty();
             };
-            state.PlayerHpChanged += _ => { RefreshHud(); MarkPreviewDirty(); };
+            state.PlayerHpChanged += hp => { RefreshHud(); MarkPreviewDirty(); SyncRunHp(hp); };
             state.PlayerArmorChanged += _ => { RefreshHud(); MarkPreviewDirty(); };
             state.EnergyChanged += _ => { RefreshHud(); MarkPreviewDirty(); };
 
@@ -2767,6 +2868,10 @@ namespace Window.BattleForm
 
             m_VictoryHandled = true;
 
+            // 兜底再清一次：胜利可能来自调试/异常路径，BattleEnded 不一定先到。
+            // 宝箱一出来就可能在它上面开奖励界面，那时主角的 buff 必须已经清干净。
+            ResetBattleRuntimeAfterEnd();
+
             if (btnEndTurn != null)
             {
                 btnEndTurn.interactable = false;
@@ -2800,7 +2905,10 @@ namespace Window.BattleForm
         private void OpenRewardSelection()
         {
             TurnCard.Game.Run.RunState run = TurnCard.Game.Run.RunState.Current;
-            run.AddGold(GoldReward);
+
+            // 金币奖励带 ±5 浮动，避免每场都拿一模一样的数
+            int goldReward = GoldReward + UnityEngine.Random.Range(-5, 6);
+            run.AddGold(goldReward);
 
             CardGridScreen screen = UIHost.Shared.Open<CardGridScreen>(CardGridScreen.ResourcePath);
             if (screen == null)
@@ -2813,7 +2921,7 @@ namespace Window.BattleForm
             m_RewardPicked = false;
 
             screen.SetHeader("战斗胜利",
-                $"获得 {GoldReward} 金币    当前金币 {run.Gold}",
+                $"获得 {goldReward} 金币    当前金币 {run.Gold}",
                 "点击一张牌拿走；也可以跳过");
 
             List<CardDefinition> offer = PickRewardCards();

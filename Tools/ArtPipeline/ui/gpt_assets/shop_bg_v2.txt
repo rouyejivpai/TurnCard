@@ -1,0 +1,20 @@
+Use your built-in image_gen tool exactly ONCE to generate one image, then reply with the saved file path and stop. Do not read, write, edit or run anything else; do not touch any files in the repository.
+
+Prompt for image_gen:
+pixel art game background, 16:9 full bleed, no border frame, straight-on front view,
+a travelling merchant's stall at a night market,
+striped burgundy-and-gold canvas awning along the very top edge,
+brass lanterns hanging at the left and right, small blank parchment price tags on strings,
+deep purple night sky filling the space behind the stall,
+a RAISED WOODEN DISPLAY SHELF spanning the whole width of the scene:
+its flat top surface is one crisp horizontal line at exactly 68 percent of the image height,
+the shelf is a thick warm orange-brown plank with a thin gold trim on its front edge,
+two sturdy vertical wooden posts under the shelf at the left and right,
+below that, at exactly 89 percent of the image height, a long wooden counter across the bottom,
+wooden crates and stacked card decks on the counter at the far left and far right only,
+a few gold coins scattered on the counter,
+reserved empty zone: the band from 10 percent to 64 percent of the image height,
+centred 70 percent of the width, stays plain dark violet,
+no objects, no ornaments, no bright highlights in that band,
+bright retro palette, hard pixel edges, no antialiasing, no blur, no gradients,
+no text, no letters, no numbers, no UI, no characters, no people

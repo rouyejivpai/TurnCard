@@ -1,4 +1,4 @@
-﻿# 美术生成提示词（GPT 出图）
+# 美术生成提示词（GPT 出图）
 
 工作流：**GPT 生图 → 纯色键色底 → 抠图 → 最近邻缩放到目标尺寸 → Unity 里 Point 过滤**。
 
@@ -435,3 +435,32 @@ no text, no numbers, no watermark
 - **缩完要补 1px 外描边**：1100→40 时原本 1px 的黑边只剩半像素，会被金色吃掉，
   图标压到红幕上就散了
 - 后处理：`python Tools/ArtPipeline/ui/prep_hud_icon.py <源图> <输出> 40`
+
+### 14.1 改成「放在台面上的物件」（同日，现行）
+
+第一版是正视角贴片，看着像 UI 图标。第二版要求它像**搁在台面上的实物**，成品
+`Resources/Art/UI/Hud/icon_gold.png`（48×48 设计像素，2 倍显示），原片 `ArtSource/ui/icon_gold_v2.png`。
+
+```
+pixel-art coin purse that looks like a real object RESTING ON A SURFACE,
+three-quarter view seen slightly from above (camera looks down ~20 degrees) so the
+top of the sack and its open mouth are visible and the base squashes onto the surface,
+soft dark contact shadow painted UNDER the sack hugging its base — a short elliptical
+pool of dark plum, stepped pixels not a blur, part of the artwork, must survive keying,
+warm key light from upper left, thin warm rim light on the top-right edge,
+darker core shadow at the lower left of the sack body,
+drawstring bag already untied, mouth sagging open, cord hanging down one side,
+2-3 coins spilled out lying on the surface beside it, each with its own tiny shadow,
+one coin leaning against the base,
+design grid ~56x56, every design pixel one hard square block,
+6 colors: bright gold / pale gold / dark amber / deep brown / near-black plum / magenta key,
+flat fills, thick 1px outline, no gradients, no dithering, no glow, no antialiasing,
+square frame, sack base sits LOW in the frame, isolated on pure #FF00FF
+```
+
+要点：
+
+- **「俯视 20 度 + 袋底压扁 + 接地阴影」三件套**才除得掉贴片感；只说 "resting on a table" 不够
+- 阴影要用**像素阶梯**画，不能是模糊：模糊阴影在抠掉品红后会变成一圈半透明灰边
+- 处理时**不能再补强制描边**（`prep_hud_icon.py ... nooutline`）——描边会把阴影一起圈起来
+- HUD 那边同步**撤掉金边底板**：底板是 UI 语言，接地阴影是场景语言，两个一起上互相打脸

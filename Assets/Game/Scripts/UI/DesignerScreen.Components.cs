@@ -11,7 +11,7 @@ namespace TurnCard.Game.UI
     public partial class DesignerScreen
     {
         #region (禁止编辑)自动生成变量
-        // HashCode:6405
+        // HashCode:8422
         protected UnityEngine.RectTransform goPanel;
         protected TMPro.TextMeshProUGUI txtTitle;
         protected TMPro.TextMeshProUGUI txtSubtitle;
@@ -41,6 +41,11 @@ namespace TurnCard.Game.UI
         protected TMPro.TextMeshProUGUI txtStarterDeckHeader;
         protected UnityEngine.UI.ScrollRect scrollStarterDeck;
         protected UnityEngine.RectTransform goStarterDeckContent;
+        protected UnityEngine.UI.Button btnTabIntent;
+        protected UnityEngine.UI.Button btnAddIntent;
+        protected UnityEngine.UI.Button btnDeleteIntent;
+        protected UnityEngine.UI.Button btnIntentUp;
+        protected UnityEngine.UI.Button btnIntentDown;
         #endregion (禁止编辑)自动生成变量
 
         protected override void OnCreate()
@@ -82,6 +87,11 @@ namespace TurnCard.Game.UI
             txtStarterDeckHeader = quickUI.UIObjectsArray[26] as TMPro.TextMeshProUGUI;
             scrollStarterDeck = quickUI.UIObjectsArray[27] as UnityEngine.UI.ScrollRect;
             goStarterDeckContent = quickUI.UIObjectsArray[28] as UnityEngine.RectTransform;
+            btnTabIntent = quickUI.UIObjectsArray[29] as UnityEngine.UI.Button;
+            btnAddIntent = quickUI.UIObjectsArray[30] as UnityEngine.UI.Button;
+            btnDeleteIntent = quickUI.UIObjectsArray[31] as UnityEngine.UI.Button;
+            btnIntentUp = quickUI.UIObjectsArray[32] as UnityEngine.UI.Button;
+            btnIntentDown = quickUI.UIObjectsArray[33] as UnityEngine.UI.Button;
             #endregion (禁止编辑)自动生成绑定
         }
     }

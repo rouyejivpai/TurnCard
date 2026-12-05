@@ -17,6 +17,23 @@ $root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -
 $promptDir = $PSScriptRoot
 $srcDir = Join-Path $root 'ArtSource\ui'
 
+# codex 是 Rust 客户端，**不读 Windows 系统代理**，只看 HTTP(S)_PROXY。
+# 不给就一直 "workspace routing discovery timed out"（直连被拦、TLS 超时）。
+# 这里从注册表把系统代理抄过来；已有环境变量则不覆盖。
+if (-not $env:HTTPS_PROXY) {
+    $sysProxy = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' `
+            -ErrorAction SilentlyContinue).ProxyServer
+    if ($sysProxy) {
+        if ($sysProxy -notmatch '^[a-z]+://') { $sysProxy = 'http://' + $sysProxy }
+        $env:HTTP_PROXY = $sysProxy
+        $env:HTTPS_PROXY = $sysProxy
+        Write-Host "proxy: $sysProxy (取自系统代理)"
+    }
+    else {
+        Write-Host "proxy: 无（系统未设代理，直连可能超时）"
+    }
+}
+
 $chatgpt = Get-Process ChatGPT -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $chatgpt) { Write-Error 'ChatGPT 没在运行，找不到 codex.exe'; exit 1 }
 $codex = Join-Path (Split-Path $chatgpt.Path) 'resources\codex.exe'

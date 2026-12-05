@@ -28,12 +28,29 @@ namespace TurnCard.Game.UI
         /// 改它不会影响奖励三选一和删牌列表。
         /// 由菜单 Tools/TurnCard/生成商店火堆界面预制体 生成。
         /// </summary>
-        public const string ShopResourcePath = "UI/Flow/Shop/CardGridScreenWindow";
+        public const string ShopResourcePath = "UI/Flow/Shop/ShopScreenWindow";
 
         /// <summary>标题木牌 / 价格牌底板 / 金币图标，商店与火堆共用一套。</summary>
         private const string TitlePlaquePath = "Art/UI/Service/plaque_title";
         private const string BadgePlatePath = "Art/UI/Service/badge_plate";
         private const string CoinIconPath = "Art/UI/Service/icon_coin";
+
+        /// <summary>
+        /// 专用预制体是否真的能用：必须存在，而且挂了 <c>UIBindMono</c>。
+        ///
+        /// 少了绑定组件的预制体打开后所有字段都是 null，会在 AddButton 那里炸，
+        /// 所以宁可退回共用界面，也不要打开一个空壳。
+        /// </summary>
+        public static bool IsUsable(string resourcePath)
+        {
+            if (string.IsNullOrEmpty(resourcePath))
+            {
+                return false;
+            }
+
+            var prefab = Resources.Load<GameObject>(resourcePath);
+            return prefab != null && prefab.GetComponent<UIBindMono>() != null;
+        }
 
         private readonly List<CardView> m_Cards = new List<CardView>();
         private RectTransform m_TitlePlaque;
@@ -81,6 +98,23 @@ namespace TurnCard.Game.UI
             image.sprite = sprite;
             image.type = Image.Type.Simple;
             image.color = Color.white;
+        }
+
+        /// <summary>
+        /// 把卡区整体上移到指定高度（商店用）。
+        ///
+        /// 商店底图在 63.2% 高度画了展示架横板，卡牌底边要压进板面；
+        /// 专用预制体里这个值已经烘好了，兜底路径（用共用预制体）就靠这个方法补。
+        /// </summary>
+        public void SetCardsAreaY(float y)
+        {
+            if (goCards == null)
+            {
+                return;
+            }
+
+            Vector2 pos = goCards.anchoredPosition;
+            goCards.anchoredPosition = new Vector2(pos.x, y);
         }
 
         /// <summary>标题换成木牌底（商店 / 火堆用）；文字仍是 TMP，牌上不带字。</summary>
@@ -177,6 +211,10 @@ namespace TurnCard.Game.UI
 
                 var instance = new CardInstance(cards[i]);
                 CardView view = CardView.Create(goCards, instance, scale);
+
+                // 奖励 / 商店里的卡还不属于玩家：显示时不套用场面 buff
+                view.BelongsToPlayer = false;
+
                 view.SetHome(position);
                 view.Interactable = click != null;
 

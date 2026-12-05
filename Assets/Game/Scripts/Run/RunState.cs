@@ -49,7 +49,7 @@ namespace TurnCard.Game.Run
     public sealed class RunState
     {
         public const int StartingHp = 80;
-        public const int StartingGold = 0;
+        public const int StartingGold = 100;
 
         private static RunState s_Current;
 

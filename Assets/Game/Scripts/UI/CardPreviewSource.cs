@@ -46,9 +46,18 @@ namespace TurnCard.Game.UI
         /// <summary>把预览套到一张卡上；没有战斗上下文时什么也不做。</summary>
         public static void Apply(CardView view, CardFace face)
         {
-            // 战斗结束后不再给任何卡面提供战斗中的数值
-            if (view == null || State == null || State.IsBattleOver)
+            if (view == null)
             {
+                return;
+            }
+
+            // 战斗结束后不再给任何卡面提供战斗中的数值。
+            // 注意必须**清掉**视图上残留的预览值：悬停面板是复用的同一个 CardView，
+            // 上一场战斗里 SetValuePreview 写进去的数字会一直粘着，
+            // 到了商店/奖励页就会把 {damage} 渲染成战斗里那次的值（常见为 0）。
+            if (State == null || State.IsBattleOver)
+            {
+                view.SetValuePreview(null, null, false, null);
                 return;
             }
 

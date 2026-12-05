@@ -1,0 +1,18 @@
+Use your built-in image_gen tool exactly ONCE to generate one image, then reply with the saved file path and stop. Do not read, write, edit or run anything else; do not touch any files in the repository.
+
+Prompt for image_gen:
+pixel art game prop sprite, flat front view, no perspective,
+EXTREMELY WIDE AND SHORT horizontal banner, aspect ratio 5.7 to 1, much wider than tall,
+a long wooden display shelf for a night-market card stall, drawn as a thin strip not a tall object,
+one single long horizontal plank running the entire width almost edge to edge,
+with a thin antique-gold trim line and a pale highlight along its front edge,
+under the plank: two short chunky support brackets, one near the left end and one near the right end,
+each bracket is a small right-angled wooden bracket no taller than the plank is thick,
+and a thin horizontal cross bar running between the two brackets,
+a folded parchment price tag hanging from the plank near the left end,
+warm orange-brown wood with amber highlights, deep purple-brown shadow underneath the plank,
+designed on a 240x42 pixel grid, every edge one hard square block, only 6 flat colours,
+thick near-black outline,
+centred, the brackets stand on the very bottom edge of the frame, no empty margin above the plank,
+isolated on flat solid pure #FF00FF background,
+no text, no letters, no numbers, no watermark, no frame, no cards, no background scenery

@@ -40,7 +40,17 @@ namespace TurnCard.Game.UI
                 return s_Instance;
             }
 
-            var go = new GameObject("KeywordTooltips", typeof(RectTransform));
+            s_Instance = Create(canvas, "KeywordTooltips");
+            return s_Instance;
+        }
+
+        /// <summary>
+        /// 新建一个独立的提示容器（不复用 <see cref="Ensure"/> 的单例）。
+        /// 敌人意图这类「和卡牌能力提示同时存在」的场景用它，避免两边互相 Hide。
+        /// </summary>
+        public static KeywordTooltipPanel Create(Transform canvas, string objectName)
+        {
+            var go = new GameObject(objectName, typeof(RectTransform));
             go.transform.SetParent(canvas, false);
             var rect = (RectTransform)go.transform;
             rect.anchorMin = Vector2.zero;
@@ -48,9 +58,9 @@ namespace TurnCard.Game.UI
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
 
-            s_Instance = go.AddComponent<KeywordTooltipPanel>();
-            s_Instance.m_Rect = rect;
-            return s_Instance;
+            var panel = go.AddComponent<KeywordTooltipPanel>();
+            panel.m_Rect = rect;
+            return panel;
         }
 
         /// <summary>在卡牌左侧显示这些关键词；列表为空则隐藏。</summary>

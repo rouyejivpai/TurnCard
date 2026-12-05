@@ -1,0 +1,29 @@
+Use your built-in image generation tool (the imagegen skill) to create ONE pixel-art coin purse that looks like a real object RESTING ON A SURFACE, then copy the selected output PNG to D:\TurnCard\ArtSource\ui\icon_gold_v2.png.
+
+USE
+- Gold-count icon in the top-left of a pixel-art roguelike deckbuilder. The stage behind it is dark red velvet and warm gold.
+- The previous version looked like a flat sticker. This one must read as a small object standing on a wooden table, part of the scene, not a UI badge.
+
+POSE AND LIGHTING (most important)
+- Three-quarter view seen slightly from above: the camera looks down at the sack by about 20 degrees, so the top of the sack and the opening are visible, and the bottom of the sack visibly squashes against the surface it stands on.
+- The sack is bottom-heavy and sits flat: its base is a slightly flattened curve, not a floating oval.
+- A soft dark contact shadow is painted UNDER the sack, hugging its base: a short elliptical pool of shadow, dark plum (not pure black), fading out at the edges. The shadow is part of the artwork and must survive after the magenta is keyed out.
+- Warm key light from the upper left (the stage spotlights), a thin warm rim light along the top-right edge of the sack, and a darker core shadow at the lower left of the sack body.
+
+DESIGN
+- Drawstring money bag, already untied and open at the top: the neck is loosely cinched, the cord hangs down one side, and the mouth of the sack sags open.
+- Two or three round coins spill out of the mouth and lie on the surface beside the bag, each one lying flat with its own tiny contact shadow.
+- One extra coin rests against the sack's base on the surface.
+- Keep it simple: no pile of treasure, no jewels, no labels.
+
+STYLE
+- Low-resolution pixel art: design it on a grid about 56 x 56 pixels. Every design pixel is one crisp hard-edged square block of identical size.
+- Only 6 colors: bright gold, pale gold highlight, dark amber shadow, deep brown outline, near-black plum shadow, and the magenta key background.
+- Flat fills, thick one-pixel dark outline on the sack and coins, no gradients, no dithering, no glow, no anti-aliasing, no soft edges (the cast shadow is a stepped pixel shape, not a blur).
+
+FRAMING
+- Square composition. The sack plus its shadow plus the loose coins fill most of the frame, with a small even margin, and the ARTWORK IS CENTERED SO THE BASE OF THE SACK SITS LOW IN THE FRAME.
+- Isolated on a flat uniform solid pure magenta background (#FF00FF) so it can be color-keyed away. Magenta must show between the cord, the coins and the sack.
+- No text, no numbers, no letters, no watermark.
+
+Generate it, inspect the result, and if it looks flat and sticker-like, if the shadow is missing or blurred, if the perspective is wrong, or if it is dirty and cluttered, regenerate. Then copy the final image to D:\TurnCard\ArtSource\ui\icon_gold_v2.png and reply with the source path. Do not modify any other files in the project.

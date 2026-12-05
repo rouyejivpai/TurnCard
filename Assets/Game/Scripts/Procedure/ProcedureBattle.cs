@@ -77,6 +77,9 @@ namespace TurnCard.Game.Procedure
 
             RunState.Current.SetHp(evt.RemainingHp);
 
+            // 每场战斗结束都落盘（以前只在设置里手动保存，中途退出等于白打）
+            SaveSystem.SaveRun(RunState.Current);
+
             if (evt.Victory)
             {
                 ChangeState<ProcedureReward>(m_Owner);

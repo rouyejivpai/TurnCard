@@ -148,6 +148,11 @@ namespace TurnCard.EditorTools
             new Bind("txtStarterDeckHeader", typeof(TextMeshProUGUI)),
             new Bind("scrollStarterDeck", typeof(ScrollRect)),
             new Bind("goStarterDeckContent", typeof(RectTransform)),
+            new Bind("btnTabIntent", typeof(Button)),
+            new Bind("btnAddIntent", typeof(Button)),
+            new Bind("btnDeleteIntent", typeof(Button)),
+            new Bind("btnIntentUp", typeof(Button)),
+            new Bind("btnIntentDown", typeof(Button)),
         };
 
         [MenuItem("Tools/TurnCard/生成流程界面预制体", priority = 211)]
@@ -816,6 +821,8 @@ namespace TurnCard.EditorTools
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(492f, -120f), 24f);
             CreateFlatButton(panel, "btnTabDeck", "初始卡组", new Vector2(220f, 50f),
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(724f, -120f), 24f);
+            CreateFlatButton(panel, "btnTabIntent", "怪物意图", new Vector2(220f, 50f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(956f, -120f), 24f);
 
             RectTransform listPanel = CreatePanel(panel, "goListPanel",
                 new Color(0.055f, 0.06f, 0.075f), new Vector2(440f, 640f),
@@ -826,6 +833,8 @@ namespace TurnCard.EditorTools
             CreateFlatButton(listPanel, "btnAddGroup", "新建组合", new Vector2(200f, 46f),
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(10f, 10f), 22f);
             CreateFlatButton(listPanel, "btnAddStarter", "添加卡牌", new Vector2(200f, 46f),
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(10f, 10f), 22f);
+            CreateFlatButton(listPanel, "btnAddIntent", "新增意图", new Vector2(200f, 46f),
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(10f, 10f), 22f);
 
             Button itemTemplate = CreateDesignerListItem((RectTransform)listScroll.content);
@@ -843,6 +852,12 @@ namespace TurnCard.EditorTools
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(224f, 12f), 22f);
             CreateFlatButton(editPanel, "btnDeleteStarter", "删除条目", new Vector2(200f, 48f),
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(12f, 12f), 22f);
+            CreateFlatButton(editPanel, "btnDeleteIntent", "删除意图", new Vector2(170f, 48f),
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(12f, 12f), 22f);
+            CreateFlatButton(editPanel, "btnIntentUp", "上移", new Vector2(170f, 48f),
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(194f, 12f), 22f);
+            CreateFlatButton(editPanel, "btnIntentDown", "下移", new Vector2(170f, 48f),
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(376f, 12f), 22f);
 
             RectTransform rowTemplate = CreateDesignerRow((RectTransform)editScroll.content);
             rowTemplate.gameObject.SetActive(false);

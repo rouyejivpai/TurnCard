@@ -68,7 +68,7 @@ def add_outline(im, color=(10, 6, 8)):
     return Image.fromarray(a)
 
 
-def main(src, dst, size=32):
+def main(src, dst, size=32, outline=True):
     raw = Image.open(src).convert("RGBA")
     keyed = key_global(raw)
     im = keyed.crop(keyed.getbbox())
@@ -84,13 +84,21 @@ def main(src, dst, size=32):
 
     # alpha 二值化：低像素图标不该有半透明边
     out.putalpha(small.getchannel("A").point(lambda a: 0 if a < 120 else 255))
-    out = add_outline(out)
+
+    # 自带接地阴影的图不要补描边：会把阴影也圈上一圈硬线
+    if outline:
+        out = add_outline(out)
 
     Path(dst).parent.mkdir(parents=True, exist_ok=True)
     out.save(dst)
-    print(f"{raw.size} -> trim {im.size} -> square {side} -> {size}x{size}  {dst}")
+    print(f"{raw.size} -> trim {im.size} -> square {side} -> {size}x{size}  outline={outline}  {dst}")
 
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    main(args[0], args[1], int(args[2]) if len(args) > 2 else 32)
+    main(
+        args[0],
+        args[1],
+        int(args[2]) if len(args) > 2 else 32,
+        (args[3].lower() != "nooutline") if len(args) > 3 else True,
+    )
