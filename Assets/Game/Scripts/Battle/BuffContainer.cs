@@ -246,7 +246,9 @@ namespace TurnCard.Game.Battle
         }
 
         /// <summary>
-        /// 乘算式数值：<c>*x</c> 修饰器按层数线性叠加成 1 + (x-1)*层数，再累乘。
+        /// 乘算式数值：<c>*x</c> 修饰器**只生效一次**，不随层数变化。
+        /// 易伤/虚弱的层数是「持续回合数」，不是强度：1 层和 5 层都是同一个倍率，
+        /// 只是能挂更多回合。想做成随层数叠乘的话另加一个 op，别直接改这里。
         /// </summary>
         public float Factor(string stat)
         {
@@ -261,7 +263,7 @@ namespace TurnCard.Game.Battle
                         continue;
                     }
 
-                    factor *= 1f + (modifier.Value - 1f) * buff.Stacks;
+                    factor *= modifier.Value;
                 }
             }
 

@@ -15,12 +15,12 @@ MonoBehaviour:
   m_Id: 3
   m_BuffName: Weak
   m_DisplayName: "\u865A\u5F31"
-  m_Description: "\u9020\u6210\u7684\u4F24\u5BB3\u964D\u4F4E 25%"
+  m_Description: "\u9020\u6210\u7684\u4F24\u5BB3 -33%\uFF08\u5C42\u6570 = \u6301\u7EED\u56DE\u5408\uFF09"
   m_Icon: buff_weak
   m_StackRule: 0
   m_Consume: 2
   m_MaxStacks: 99
-  m_Modifier: damage_dealt:*0.75
+  m_Modifier: damage_dealt:*0.6667
   m_Trigger: 0
   m_TriggerAction: 0
   m_TriggerCount: 0

@@ -1954,7 +1954,9 @@ namespace TurnCard.Game.Battle
             }
 
             float value = (amount + source.Flat(stat)) * source.Factor(stat);
-            int result = System.Math.Max(0, (int)System.Math.Round(value));
+            // 四舍五入而不是银行家舍入：易伤 50% 时 7 点要变 11，不能因为 .5 被舍成 10
+            int result = System.Math.Max(0,
+                (int)System.Math.Round(value, System.MidpointRounding.AwayFromZero));
 
             if (consume)
             {

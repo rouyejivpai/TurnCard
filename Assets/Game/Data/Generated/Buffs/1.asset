@@ -15,12 +15,12 @@ MonoBehaviour:
   m_Id: 1
   m_BuffName: Vulnerable
   m_DisplayName: "\u6613\u4F24"
-  m_Description: "\u53D7\u5230\u7684\u4F24\u5BB3 +3"
+  m_Description: "\u53D7\u5230\u7684\u4F24\u5BB3 +50%\uFF08\u5C42\u6570 = \u6301\u7EED\u56DE\u5408\uFF09"
   m_Icon: buff_vulnerable
   m_StackRule: 0
   m_Consume: 2
   m_MaxStacks: 99
-  m_Modifier: damage_taken:+3
+  m_Modifier: damage_taken:*1.5
   m_Trigger: 0
   m_TriggerAction: 0
   m_TriggerCount: 0
