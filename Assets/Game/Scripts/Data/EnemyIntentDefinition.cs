@@ -48,6 +48,12 @@ namespace TurnCard.Game.Data
         /// 用于表里表达不了的招式（护甲等于上次受伤、按手牌计数加 buff、回满羁绊同伴等）。
         /// </summary>
         Special,
+
+        /// <summary>
+        /// 召唤：把 <see cref="SummonEnemyId"/> 指定的敌人加入战斗，
+        /// 数量由 <see cref="SummonCount"/> 决定（场上最多 4 个）。
+        /// </summary>
+        Summon,
     }
 
     /// <summary>buff 施加给谁。</summary>
@@ -99,6 +105,12 @@ namespace TurnCard.Game.Data
         [Tooltip("意图图标资源名（Resources/Art/UI/enemy 下）；留空则按意图类型自动取")]
         [SerializeField] private string m_Icon = string.Empty;
 
+        [Tooltip("召唤意图：召唤出来的敌人 id（见 Enemies 表）")]
+        [SerializeField] private int m_SummonEnemyId;
+
+        [Tooltip("召唤意图：一次召唤几只（留空按 1）")]
+        [SerializeField] private int m_SummonCount = 1;
+
         public int Id => m_Id;
         public int EnemyId => m_EnemyId;
         public CardFaceSide Form => string.Equals(m_Form, "back", System.StringComparison.OrdinalIgnoreCase)
@@ -116,5 +128,11 @@ namespace TurnCard.Game.Data
 
         /// <summary>意图图标资源名；为空时由视图按类型回退。</summary>
         public string Icon => m_Icon;
+
+        /// <summary>召唤意图：召唤出来的敌人 id。</summary>
+        public int SummonEnemyId => m_SummonEnemyId;
+
+        /// <summary>召唤意图：一次召唤几只（最少 1）。</summary>
+        public int SummonCount => Mathf.Max(1, m_SummonCount);
     }
 }

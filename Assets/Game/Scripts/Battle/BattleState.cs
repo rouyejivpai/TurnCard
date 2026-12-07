@@ -2123,6 +2123,12 @@ namespace TurnCard.Game.Battle
         /// <summary>敌人被翻面时触发，参数为该敌人。</summary>
         public event Action<EnemyInstance> EnemyFlipped;
 
+        /// <summary>敌人被召唤上场（界面据此重建敌人区）。</summary>
+        public event Action<EnemyInstance> EnemySummoned;
+
+        /// <summary>场上敌人上限（敌人区 900 宽，4 张 192 宽的卡放得下，再多就溢出）。</summary>
+        public const int MaxEnemiesOnField = 4;
+
         /// <summary>战斗结束（胜利或失败）时触发。</summary>
         public event Action<bool> BattleEnded;
 
@@ -2610,7 +2616,8 @@ namespace TurnCard.Game.Battle
                 return log;
             }
 
-            foreach (EnemyInstance enemy in m_Enemies)
+            // 用快照遍历：本回合中途召唤出来的敌人不参与这次行动，等下个敌人回合再动
+            foreach (EnemyInstance enemy in new List<EnemyInstance>(m_Enemies))
             {
                 if (enemy.IsDead)
                 {
@@ -2844,6 +2851,10 @@ namespace TurnCard.Game.Battle
                     case Data.EnemyIntentType.Special:
                         ExecuteSpecialIntent(enemy, intent.Value, log);
                         break;
+
+                    case Data.EnemyIntentType.Summon:
+                        SummonEnemies(intent.SummonEnemyId, intent.SummonCount, log);
+                        break;
                 }
 
                 // 招式用掉，轮到队列里的下一个；翻面动作已经换了新队列，跳过这次 Pop
@@ -3037,6 +3048,63 @@ namespace TurnCard.Game.Battle
                     log.Add($"{enemy.Form.DisplayName} 连本带利：收走 12 层放贷，获得 2 点力量");
                     break;
                 }
+            }
+        }
+
+        /// <summary>
+        /// 召唤：把指定 id 的敌人加进战斗。召唤物当回合不行动（意图队列下一轮才走），
+        /// 场上最多 <see cref="MaxEnemiesOnField"/> 个，满了就挤掉多余的。
+        /// </summary>
+        public void SummonEnemies(int definitionId, int count, List<string> log)
+        {
+            BattleContent content = UnityEngine.Resources.Load<BattleContent>("BattleContent");
+            EnemyDefinition definition = null;
+            if (content != null && content.Enemies != null)
+            {
+                foreach (EnemyDefinition candidate in content.Enemies)
+                {
+                    if (candidate != null && candidate.Id == definitionId)
+                    {
+                        definition = candidate;
+                        break;
+                    }
+                }
+            }
+
+            if (definition == null)
+            {
+                log?.Add($"召唤失败：Enemies 表里找不到 id {definitionId}");
+                return;
+            }
+
+            int added = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (m_Enemies.Count >= MaxEnemiesOnField)
+                {
+                    log?.Add($"场上最多 {MaxEnemiesOnField} 个敌人，剩下的召唤被挤掉");
+                    break;
+                }
+
+                var instance = new EnemyInstance(definition);
+                instance.Armor = definition.FrontArmor;
+                ApplyFormBuffs(instance);
+                instance.RefillIntents(IntentsFor(instance));
+                m_Enemies.Add(instance);
+
+                instance.HpChanged += _ => RaiseChanged();
+                instance.ArmorChanged += _ => RaiseChanged();
+                instance.IntentChanged += _ => RaiseChanged();
+                instance.Buffs.Changed += _ => RaiseChanged();
+
+                EnemySummoned?.Invoke(instance);
+                log?.Add($"{instance.Form.DisplayName} 被召唤上场");
+                added++;
+            }
+
+            if (added > 0)
+            {
+                RaiseChanged();
             }
         }
 

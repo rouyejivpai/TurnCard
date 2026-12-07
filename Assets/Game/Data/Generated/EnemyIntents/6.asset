@@ -23,3 +23,5 @@ MonoBehaviour:
   m_BuffTarget: 1
   m_Turns: -1
   m_Icon: 
+  m_SummonEnemyId: 0
+  m_SummonCount: 1

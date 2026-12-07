@@ -168,6 +168,8 @@ namespace TurnCard.Game.UI
             new FieldDef("buff 层数", "m_BuffStacks", FieldKind.Int),
             new FieldDef("buff 目标", "m_BuffTarget", FieldKind.Enum),
             new FieldDef("持续回合", "m_Turns", FieldKind.Int),
+            new FieldDef("召唤敌人 id", "m_SummonEnemyId", FieldKind.Int),
+            new FieldDef("召唤数量", "m_SummonCount", FieldKind.Int),
             new FieldDef("图标", "m_Icon", FieldKind.Text),
         };
 
@@ -187,6 +189,15 @@ namespace TurnCard.Game.UI
         private readonly List<EnemyIntentDefinition> m_DeletedIntents = new List<EnemyIntentDefinition>();
         private readonly List<GameObject> m_StarterPoolCells = new List<GameObject>();
         private readonly List<GameObject> m_StarterDeckCells = new List<GameObject>();
+
+        /// <summary>意图列表当前显示的下标（筛选后 = m_IntentEntries 的下标子集）。</summary>
+        private readonly List<int> m_IntentView = new List<int>();
+
+        /// <summary>敌人页里列出来的「该敌人的意图」快捷按钮。</summary>
+        private readonly List<GameObject> m_EnemyIntentRows = new List<GameObject>();
+
+        /// <summary>意图页的敌人筛选；0 = 显示全部。</summary>
+        private int m_IntentFilterEnemy;
         private RectTransform m_ListPanel;
         private RectTransform m_EditPanel;
 
@@ -294,7 +305,7 @@ namespace TurnCard.Game.UI
             if (btnTabIntent != null)
             {
                 btnTabIntent.onClick.RemoveAllListeners();
-                btnTabIntent.onClick.AddListener(() => ShowTab(false, false, false, true));
+                btnTabIntent.onClick.AddListener(OnIntentTabClicked);
             }
 
             if (btnAddIntent != null)
@@ -374,6 +385,27 @@ namespace TurnCard.Game.UI
             }
         }
 
+        /// <summary>
+        /// 「怪物意图」页签。已经在意图页且正筛着某个敌人时，再点一次 = 取消筛选看全部，
+        /// 否则（从敌人页跳过来）保持筛选。
+        /// </summary>
+        private void OnIntentTabClicked()
+        {
+            // 已经在意图页且正筛着某个敌人：再点一次 = 取消筛选
+            if (m_ShowIntents && m_IntentFilterEnemy > 0)
+            {
+                m_IntentFilterEnemy = 0;
+                BuildList();
+                SetStatus("已显示全部 " + m_IntentEntries.Count + " 条怪物意图");
+                UpdateIntentTabCaption();
+                return;
+            }
+
+            // 从别的页签点进来：不继承上一次的筛选，从全量开始
+            m_IntentFilterEnemy = 0;
+            ShowTab(false, false, false, true);
+        }
+
         private void ShowTab(bool enemies, bool pools, bool starter, bool intents = false)
         {
             FlushRows();
@@ -442,7 +474,7 @@ namespace TurnCard.Game.UI
             if (btnTabIntent != null)
             {
                 SetButtonColor(btnTabIntent, intents);
-                SetButtonCaption(btnTabIntent, "怪物意图 " + m_IntentEntries.Count);
+                UpdateIntentTabCaption();
             }
 
             if (btnAddGroup != null)
@@ -598,7 +630,10 @@ namespace TurnCard.Game.UI
                 var button = m_ListItems[i].GetComponent<Button>();
                 if (button != null)
                 {
-                    SetButtonColor(button, i == selected);
+                    bool isSelected = m_ShowIntents
+                        ? i < m_IntentView.Count && m_IntentView[i] == m_SelectedIntent
+                        : i == selected;
+                    SetButtonColor(button, isSelected);
                 }
             }
         }
@@ -718,7 +753,13 @@ namespace TurnCard.Game.UI
 
             if (goEditContent != null)
             {
-                goEditContent.sizeDelta = new Vector2(0f, 8f + fields.Length * (RowHeight + RowGap));
+                float height = 8f + fields.Length * (RowHeight + RowGap);
+                if (m_ShowEnemies)
+                {
+                    height = BuildEnemyIntentRows(fields.Length, height);
+                }
+
+                goEditContent.sizeDelta = new Vector2(0f, height);
             }
 
             SetStatus((m_ShowEnemies ? "敌人 " : "卡牌 ") +
@@ -726,6 +767,121 @@ namespace TurnCard.Game.UI
                           ? m_CurrentSo.FindProperty("m_Id").intValue.ToString()
                           : "?") +
                       " · 修改后点「保存」写回 Generated 资产");
+        }
+
+        /// <summary>
+        /// 敌人页底部列出这个敌人的意图，点一条直接跳到意图页并筛到该敌人。
+        /// 返回编辑面板内容应该有的总高度。
+        /// </summary>
+        private float BuildEnemyIntentRows(int startRow, float topHeight)
+        {
+            if (!m_IntentsLoaded)
+            {
+                LoadIntentEntries();
+            }
+
+            if (goEditContent == null || btnItemTemplate == null)
+            {
+                return topHeight;
+            }
+
+            EnemyDefinition enemy = m_Enemies[m_SelectedEnemy];
+            var intents = new List<IntentEntryEdit>();
+            foreach (IntentEntryEdit entry in m_IntentEntries)
+            {
+                if (entry.Asset != null && entry.Asset.EnemyId == enemy.Id)
+                {
+                    intents.Add(entry);
+                }
+            }
+
+            Canvas.ForceUpdateCanvases();
+            float width = Mathf.Max(220f, goEditContent.rect.width - 16f);
+            float y = topHeight + 6f;
+
+            // 标题按钮：一次打开该敌人的全部意图；没有意图时点它就是新增
+            Button header = Instantiate(btnItemTemplate, goEditContent, false);
+            header.gameObject.SetActive(true);
+            header.name = "IntentHeader";
+            var headerRect = (RectTransform)header.transform;
+            headerRect.sizeDelta = new Vector2(width, ListItemHeight);
+            headerRect.anchoredPosition = new Vector2(0f, -y);
+            SetButtonCaption(header, intents.Count > 0
+                ? "怪物意图 " + intents.Count + " 条 · 点这里编辑"
+                : "怪物意图：还没有 · 点这里新增");
+            SetListItemArt(header, EnemyArt(enemy.Id));
+            int enemyId = enemy.Id;
+            header.onClick.RemoveAllListeners();
+            header.onClick.AddListener(() =>
+            {
+                if (intents.Count > 0)
+                {
+                    JumpToIntents(enemyId, -1);
+                }
+                else
+                {
+                    AddEnemyIntent(enemyId);
+                }
+            });
+            m_EnemyIntentRows.Add(header.gameObject);
+            y += ListItemHeight + ListItemGap;
+
+            for (int i = 0; i < intents.Count; i++)
+            {
+                IntentEntryEdit entry = intents[i];
+                int entryIndex = m_IntentEntries.IndexOf(entry);
+                Button item = Instantiate(btnItemTemplate, goEditContent, false);
+                item.gameObject.SetActive(true);
+                item.name = "IntentRow_" + i;
+                var rect = (RectTransform)item.transform;
+                rect.sizeDelta = new Vector2(width, ListItemHeight);
+                rect.anchoredPosition = new Vector2(0f, -y);
+                SetButtonCaption(item, "· " + DescribeIntent(entry.Asset));
+                SetListItemArt(item, null);
+                int captured = entryIndex;
+                item.onClick.RemoveAllListeners();
+                item.onClick.AddListener(() => JumpToIntents(enemyId, captured));
+                m_EnemyIntentRows.Add(item.gameObject);
+                y += ListItemHeight + ListItemGap;
+            }
+
+            return y + 4f;
+        }
+
+        /// <summary>从敌人页跳到意图页，并只显示这个敌人的意图。</summary>
+        private void JumpToIntents(int enemyId, int entryIndex)
+        {
+            FlushRows();
+            if (!m_IntentsLoaded)
+            {
+                LoadIntentEntries();
+            }
+
+            m_IntentFilterEnemy = enemyId;
+            m_SelectedIntent = entryIndex >= 0 ? entryIndex : FirstIntentIndexFor(enemyId);
+            ShowTab(false, false, false, true);
+        }
+
+        private int FirstIntentIndexFor(int enemyId)
+        {
+            for (int i = 0; i < m_IntentEntries.Count; i++)
+            {
+                if (m_IntentEntries[i].Asset != null && m_IntentEntries[i].Asset.EnemyId == enemyId)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>给指定敌人新增一条意图，并停在筛选后的意图页。</summary>
+        private void AddEnemyIntent(int enemyId)
+        {
+            FlushRows();
+            m_IntentFilterEnemy = enemyId;
+            ShowTab(false, false, false, true);
+            AddIntentEntryFor(enemyId);
         }
 
         private void CreateRow(FieldDef def, int index)
@@ -786,7 +942,12 @@ namespace TurnCard.Game.UI
                     dropdown.gameObject.SetActive(true);
                     dropdown.onValueChanged.RemoveAllListeners();
                     dropdown.ClearOptions();
-                    var names = new List<string>(property.enumNames);
+                    var names = new List<string>(property.enumNames.Length);
+                    foreach (string enumName in property.enumNames)
+                    {
+                        names.Add(EnumLabel(def.Path, enumName));
+                    }
+
                     dropdown.AddOptions(names);
                     int current = GetPendingEnum(def, property);
                     dropdown.SetValueWithoutNotify(Mathf.Clamp(current, 0, Mathf.Max(0, names.Count - 1)));
@@ -1097,6 +1258,17 @@ namespace TurnCard.Game.UI
             }
 
             m_Rows.Clear();
+
+            foreach (GameObject row in m_EnemyIntentRows)
+            {
+                if (row != null)
+                {
+                    row.SetActive(false);
+                    Destroy(row);
+                }
+            }
+
+            m_EnemyIntentRows.Clear();
         }
 
         private void ClearMemberRows()
@@ -1800,19 +1972,21 @@ namespace TurnCard.Game.UI
 
             Canvas.ForceUpdateCanvases();
             float width = Mathf.Max(220f, goListContent.rect.width - 16f);
-            int count = m_IntentEntries.Count;
+            BuildIntentView();
+            int count = m_IntentView.Count;
 
             for (int i = 0; i < count; i++)
             {
-                int index = i;
-                EnemyIntentDefinition intent = m_IntentEntries[i].Asset;
+                int slot = i;
+                int index = m_IntentView[i];
+                EnemyIntentDefinition intent = m_IntentEntries[index].Asset;
                 Button item = Instantiate(btnItemTemplate, goListContent, false);
                 item.gameObject.SetActive(true);
-                item.name = "Item_" + index;
+                item.name = "Item_" + slot;
 
                 var rect = (RectTransform)item.transform;
                 rect.sizeDelta = new Vector2(width, ListItemHeight);
-                rect.anchoredPosition = new Vector2(0f, -4f - index * (ListItemHeight + ListItemGap));
+                rect.anchoredPosition = new Vector2(0f, -4f - slot * (ListItemHeight + ListItemGap));
 
                 SetButtonCaption(item, DescribeIntent(intent));
                 SetListItemArt(item, EnemyArt(intent.EnemyId));
@@ -1830,7 +2004,29 @@ namespace TurnCard.Game.UI
 
             goListContent.sizeDelta = new Vector2(0f,
                 8f + count * (ListItemHeight + ListItemGap));
+
+            // 筛选后选中项可能被滤掉了：退到该敌人的第一条（没有就清空选择）
+            if (m_IntentFilterEnemy > 0 &&
+                (m_SelectedIntent < 0 || !m_IntentView.Contains(m_SelectedIntent)))
+            {
+                m_SelectedIntent = count > 0 ? m_IntentView[0] : -1;
+            }
+
             RefreshItemColors();
+        }
+
+        /// <summary>按当前筛选生成「列表位置 → m_IntentEntries 下标」的映射。</summary>
+        private void BuildIntentView()
+        {
+            m_IntentView.Clear();
+            for (int i = 0; i < m_IntentEntries.Count; i++)
+            {
+                if (m_IntentFilterEnemy <= 0 ||
+                    (m_IntentEntries[i].Asset != null && m_IntentEntries[i].Asset.EnemyId == m_IntentFilterEnemy))
+                {
+                    m_IntentView.Add(i);
+                }
+            }
         }
 
         private string DescribeIntent(EnemyIntentDefinition intent)
@@ -1838,9 +2034,20 @@ namespace TurnCard.Game.UI
             string name = EnemyName(intent.EnemyId);
             string form = intent.Form == CardFaceSide.Back ? "背面" : "正面";
             string type = IntentLabel(intent.Intent);
-            string detail = intent.Intent == EnemyIntentType.Attack
-                ? type + " " + intent.Value + "×" + intent.Hits
-                : type + " " + intent.Value;
+            string detail;
+            if (intent.Intent == EnemyIntentType.Attack)
+            {
+                detail = type + " " + intent.Value + "×" + intent.Hits;
+            }
+            else if (intent.Intent == EnemyIntentType.Summon)
+            {
+                detail = type + " " + intent.SummonEnemyId + "×" + intent.SummonCount;
+            }
+            else
+            {
+                detail = type + " " + intent.Value;
+            }
+
             return name + " · " + form + " #" + GetIntentId(intent) + "  " + detail;
         }
 
@@ -1857,8 +2064,102 @@ namespace TurnCard.Game.UI
                 case EnemyIntentType.FlipSelf: return "翻面";
                 case EnemyIntentType.Heal: return "治疗";
                 case EnemyIntentType.BuffAllies: return "全体buff";
+                case EnemyIntentType.Summon: return "召唤";
                 default: return "特殊";
             }
+        }
+
+        /// <summary>
+        /// 设计者模式里的枚举显示名：英文枚举值 → 中文。
+        /// 只影响下拉框上显示的字，存进资产的还是原来的枚举下标；
+        /// 没登记的字段/枚举值原样显示，方便以后加字段时不至于看不见。
+        /// </summary>
+        private static string EnumLabel(string path, string name)
+        {
+            switch (path)
+            {
+                case "m_Quality":
+                    switch (name)
+                    {
+                        case "Common": return "普通";
+                        case "Uncommon": return "精良";
+                        case "Rare": return "稀有";
+                        case "Legendary": return "传说";
+                    }
+
+                    break;
+
+                case "m_FrontType":
+                case "m_BackType":
+                    switch (name)
+                    {
+                        case "Attack": return "攻击";
+                        case "Skill": return "技能";
+                        case "Power": return "能力";
+                        case "Status": return "状态";
+                    }
+
+                    break;
+
+                case "m_Pool":
+                    switch (name)
+                    {
+                        case "Normal": return "普通";
+                        case "Elite": return "精英";
+                        case "Boss": return "首领";
+                    }
+
+                    break;
+
+                case "m_FlipHpMode":
+                    switch (name)
+                    {
+                        case "Own": return "各自满血";
+                        case "Inherit": return "继承当前血量";
+                        case "Ratio": return "按比例";
+                    }
+
+                    break;
+
+                case "m_IntentMode":
+                    switch (name)
+                    {
+                        case "Sequence": return "顺序";
+                        case "Shuffle": return "随机";
+                    }
+
+                    break;
+
+                case "m_Intent":
+                    switch (name)
+                    {
+                        case "Attack": return "攻击";
+                        case "Defend": return "防御";
+                        case "Buff": return "强化";
+                        case "Debuff": return "易伤";
+                        case "ApplyBuff": return "施加buff";
+                        case "Stun": return "眩晕";
+                        case "FlipSelf": return "翻面";
+                        case "Heal": return "治疗";
+                        case "BuffAllies": return "全体buff";
+                        case "Summon": return "召唤";
+                        case "Special": return "特殊";
+                    }
+
+                    break;
+
+                case "m_BuffTarget":
+                    switch (name)
+                    {
+                        case "Player": return "玩家";
+                        case "Self": return "自己";
+                        case "AllAllies": return "全体友方";
+                    }
+
+                    break;
+            }
+
+            return name;
         }
 
         private Sprite EnemyArt(int id)
@@ -2007,12 +2308,22 @@ namespace TurnCard.Game.UI
 
         private void AddIntentEntry()
         {
+            AddIntentEntryFor(0);
+        }
+
+        /// <summary>新增一条意图；preferredEnemyId &gt; 0 时用它（敌人页跳过来新增）。</summary>
+        private void AddIntentEntryFor(int preferredEnemyId)
+        {
             IntentEntryEdit selected = m_SelectedIntent >= 0 && m_SelectedIntent < m_IntentEntries.Count
                 ? m_IntentEntries[m_SelectedIntent]
                 : null;
             int enemyId = selected != null
                 ? selected.Asset.EnemyId
-                : m_Enemies.Count > 0 ? m_Enemies[0].Id : 0;
+                : preferredEnemyId > 0
+                    ? preferredEnemyId
+                    : m_IntentFilterEnemy > 0
+                        ? m_IntentFilterEnemy
+                        : m_Enemies.Count > 0 ? m_Enemies[0].Id : 0;
             string form = selected != null && selected.Asset.Form == CardFaceSide.Back ? "back" : "front";
 
             var intent = ScriptableObject.CreateInstance<EnemyIntentDefinition>();
@@ -2153,10 +2464,29 @@ namespace TurnCard.Game.UI
 
         private void UpdateIntentTabCaption()
         {
-            if (btnTabIntent != null)
+            if (btnTabIntent == null)
             {
-                SetButtonCaption(btnTabIntent, "怪物意图 " + m_IntentEntries.Count);
+                return;
             }
+
+            if (m_IntentFilterEnemy > 0)
+            {
+                int visible = 0;
+                foreach (IntentEntryEdit entry in m_IntentEntries)
+                {
+                    if (entry.Asset != null && entry.Asset.EnemyId == m_IntentFilterEnemy)
+                    {
+                        visible++;
+                    }
+                }
+
+                SetButtonCaption(btnTabIntent,
+                    "怪物意图 " + visible + "/" + m_IntentEntries.Count +
+                    " · " + EnemyName(m_IntentFilterEnemy));
+                return;
+            }
+
+            SetButtonCaption(btnTabIntent, "怪物意图 " + m_IntentEntries.Count);
         }
 
         private int ApplyIntentChanges()

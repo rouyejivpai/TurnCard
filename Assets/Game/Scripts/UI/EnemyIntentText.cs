@@ -115,6 +115,17 @@ namespace TurnCard.Game.UI
                     title = "翻面意图";
                     break;
 
+                case EnemyIntentType.Summon:
+                {
+                    EnemyDefinition target = FindEnemy(intent.SummonEnemyId);
+                    string name = target != null ? target.Front.DisplayName : "敌人 " + intent.SummonEnemyId;
+                    body = intent.SummonCount > 1
+                        ? $"召唤 {intent.SummonCount} 只{name}"
+                        : $"召唤 1 只{name}";
+                    title = "召唤意图";
+                    break;
+                }
+
                 case EnemyIntentType.Special:
                 {
                     List<KeyValuePair<string, string>> abilities =
@@ -173,6 +184,34 @@ namespace TurnCard.Game.UI
                     ? "获得"
                     : "为全体友方施加";
             return $"，{verb} {name} ×{intent.BuffStacks}";
+        }
+
+        private static EnemyDefinition FindEnemy(int id)
+        {
+            if (id == 0)
+            {
+                return null;
+            }
+
+            if (s_Content == null)
+            {
+                s_Content = Resources.Load<BattleContent>("BattleContent");
+            }
+
+            if (s_Content == null || s_Content.Enemies == null)
+            {
+                return null;
+            }
+
+            foreach (EnemyDefinition enemy in s_Content.Enemies)
+            {
+                if (enemy != null && enemy.Id == id)
+                {
+                    return enemy;
+                }
+            }
+
+            return null;
         }
 
         private static BuffDefinition FindBuff(int id)

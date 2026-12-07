@@ -1160,6 +1160,13 @@ namespace Window.BattleForm
 
             state.EnemyDied += OnEnemyDied;
 
+            // 召唤：敌人区是按 m_State.Enemies 一次性建卡的，中途多出来一个就得整排重建
+            state.EnemySummoned += _ =>
+            {
+                BuildEnemyArea();
+                MarkRenderDirty();
+            };
+
             state.BattleEnded += victory =>
             {
                 // 战斗已经结束：立刻把战斗态清干净，别让它影响奖励界面的数值
