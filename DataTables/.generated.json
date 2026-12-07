@@ -2,45 +2,45 @@
     "entries": [
         {
             "table": "Cards",
-            "hash": "47F900FB6B8318404C73C2C835C1F14EDC5CEA83BAF381E7485355617648C93E",
-            "rows": 38,
-            "generatedAt": "2026-12-08 01:34:22"
+            "hash": "A60CB0986DD127A0D31E9427AEAE0A785487DE369770C595FFBC6E210115EA5B",
+            "rows": 39,
+            "generatedAt": "2026-12-08 01:42:07"
         },
         {
             "table": "Enemies",
-            "hash": "A1AD0417D42DF3C74608152858DCABF3729350CFFA0DDE5EC1E0963373B3774F",
+            "hash": "6048466C61D237E931CA79F6ACD9EA6D75F4D3BA7D4DF36F3BAAC0F27E3F09D1",
             "rows": 24,
-            "generatedAt": "2026-12-08 01:34:22"
+            "generatedAt": "2026-12-08 01:42:07"
         },
         {
             "table": "Keywords",
             "hash": "8618200877F3E1A6EF5BBAC1DB348A8FCDE20578336346476A26A0E86768A26D",
             "rows": 4,
-            "generatedAt": "2026-12-08 01:34:22"
+            "generatedAt": "2026-12-08 01:42:07"
         },
         {
             "table": "StarterDeck",
             "hash": "C89797113E9F03E4D5E5116A554990003676359C3AB73A691C746F208E7988FE",
             "rows": 17,
-            "generatedAt": "2026-12-08 01:34:22"
+            "generatedAt": "2026-12-08 01:42:07"
         },
         {
             "table": "EnemyIntents",
-            "hash": "C18E5DED106AFFA8830461B0A626F8F52AB00AF2B974E3BE62924473C8FD269B",
-            "rows": 107,
-            "generatedAt": "2026-12-08 01:34:22"
+            "hash": "B98FDAB0BD2CD690CFFA9B9D76B18C16393E1F23C2368FE1990A4760EE4A4937",
+            "rows": 109,
+            "generatedAt": "2026-12-08 01:42:07"
         },
         {
             "table": "Encounters",
             "hash": "2A50C0A66DF32C3A8FF3A9A5AE781504BC6289743477A94BD6153E7B39AE16B7",
             "rows": 25,
-            "generatedAt": "2026-12-08 01:34:22"
+            "generatedAt": "2026-12-08 01:42:07"
         },
         {
             "table": "Buffs",
             "hash": "DF78190621A7A56DDB152DDE009760CF5D56AACD549F554D7AF53D5608DF3CC9",
             "rows": 40,
-            "generatedAt": "2026-12-08 01:34:22"
+            "generatedAt": "2026-12-08 01:42:07"
         }
     ]
 }

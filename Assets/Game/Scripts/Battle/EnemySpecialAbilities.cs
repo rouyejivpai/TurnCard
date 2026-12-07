@@ -35,14 +35,26 @@ namespace TurnCard.Game.Battle
                     if (side == CardFaceSide.Front)
                     {
                         list.Add(Pair("面具剥落",
-                            "受到任何伤害后立刻翻面，由本体接管（本体 52 点生命即视为回满）。"));
+                            "挨打时不吃伤害、回满血，并立刻切到特殊意图（照单奉还）。"));
                     }
                     else
                     {
                         list.Add(Pair("特殊意图·照单奉还",
                             "获得等同于上次受到伤害数值的护甲，然后翻面。"));
+                        list.Add(Pair("特殊意图·奉还伤害",
+                            "造成等同于当前护甲值的伤害。"));
                         list.Add(Pair("开幕·全体易伤",
                             "登场时给所有角色施加 3 层易伤（已实现为背面 buff）。"));
+                    }
+
+                    break;
+
+                // 反派
+                case 15:
+                    if (side == CardFaceSide.Back)
+                    {
+                        list.Add(Pair("讨喜的反派",
+                            "场上有其他角色时回复 6 点生命；孤立无援时逃离战斗。"));
                     }
 
                     break;
@@ -53,11 +65,33 @@ namespace TurnCard.Game.Battle
                     {
                         list.Add(Pair("悲鸣",
                             "每次行动开始失去 6 点生命并获得 1 层悲怆；悲怆每层折算 2 点生命上限。"));
+                        list.Add(Pair("特殊意图·弃牌",
+                            "弃掉你手牌里的第一张牌。"));
                     }
                     else
                     {
                         list.Add(Pair("特殊意图·悲怆转力量",
                             "消耗 2 层悲怆，换取 2 层力量；不足 2 层时改为回复 5 点生命。"));
+                    }
+
+                    break;
+
+                // 苦思的编辑
+                case 17:
+                    if (side == CardFaceSide.Front)
+                    {
+                        list.Add(Pair("灵感与爪牙",
+                            "爪牙少于 3 个时召唤 2 个概念；已有 3 个时献祭全部爪牙，按数量获得灵感。"));
+                    }
+
+                    break;
+
+                // 麦克白
+                case 22:
+                    if (side == CardFaceSide.Front)
+                    {
+                        list.Add(Pair("预言之子",
+                            "这个形态死亡视作胜利；会把「破碎的预言」塞进你的抽牌堆。"));
                     }
 
                     break;

@@ -15,14 +15,14 @@ MonoBehaviour:
   m_Id: 80
   m_EnemyId: 17
   m_Form: front
-  m_Intent: 10
-  m_Value: 0
+  m_Intent: 9
+  m_Value: 1
   m_Hits: 1
   m_BuffId: 0
   m_BuffStacks: 1
   m_BuffTarget: 0
   m_Turns: -1
   m_Icon: 
-  m_SummonEnemyIds: 13;14;15
-  m_SummonCount: 2
-  m_SummonDistinct: 1
+  m_SummonEnemyIds: 
+  m_SummonCount: 0
+  m_SummonDistinct: 0

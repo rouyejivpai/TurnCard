@@ -75,6 +75,16 @@ namespace TurnCard.Game.Battle
         public EnemyForm Form => Definition.GetForm(Side);
         public bool IsDead { get; private set; }
 
+        /// <summary>召唤它上场的敌人 id（0 = 开局就在场）。献祭/逃跑要靠这个区分爪牙。</summary>
+        public int SummonedBy { get; set; }
+
+        /// <summary>直接死亡（献祭、离场等非伤害来源用；不经过翻面）。</summary>
+        public void Kill()
+        {
+            Hp = 0;
+            IsDead = true;
+        }
+
         private int m_Hp;
         private int m_Armor;
 
@@ -2854,7 +2864,7 @@ namespace TurnCard.Game.Battle
 
                     case Data.EnemyIntentType.Summon:
                         SummonEnemies(intent.SummonCandidates, intent.SummonCount,
-                            intent.SummonDistinct, log);
+                            intent.SummonDistinct, log, enemy.Definition.Id);
                         break;
                 }
 
@@ -3057,7 +3067,8 @@ namespace TurnCard.Game.Battle
         /// 场上最多 <see cref="MaxEnemiesOnField"/> 个，满了就挤掉多余的。
         /// <paramref name="distinct"/> = true 时一次召唤多只彼此不重复（候选不够就少召）。
         /// </summary>
-        public void SummonEnemies(IReadOnlyList<int> candidateIds, int count, bool distinct, List<string> log)
+        public void SummonEnemies(IReadOnlyList<int> candidateIds, int count, bool distinct,
+            List<string> log, int summonedBy = 0)
         {
             if (candidateIds == null || candidateIds.Count == 0)
             {
@@ -3103,7 +3114,7 @@ namespace TurnCard.Game.Battle
                     continue;
                 }
 
-                SpawnEnemy(definition, log);
+                SpawnEnemy(definition, log, summonedBy);
                 added++;
             }
 
@@ -3113,9 +3124,10 @@ namespace TurnCard.Game.Battle
             }
         }
 
-        private void SpawnEnemy(EnemyDefinition definition, List<string> log)
+        private void SpawnEnemy(EnemyDefinition definition, List<string> log, int summonedBy = 0)
         {
             var instance = new EnemyInstance(definition);
+            instance.SummonedBy = summonedBy;
             instance.Armor = definition.FrontArmor;
             ApplyFormBuffs(instance);
             instance.RefillIntents(IntentsFor(instance));
@@ -3184,18 +3196,78 @@ namespace TurnCard.Game.Battle
 
                     break;
 
-                // 面具捕诱者本体：获得等同于上次受到伤害的护甲，然后翻面
+                // 面具捕诱者本体：① 护甲=上次受伤并翻面 ② 造成等同于当前护甲的伤害
                 case 12:
+                    if (step == 2)
+                    {
+                        int armor12 = enemy.Armor;
+                        int absorbed12 = Math.Min(PlayerArmor, armor12);
+                        PlayerArmor -= absorbed12;
+                        int toHp12 = armor12 - absorbed12;
+                        PlayerHp = Math.Max(0, PlayerHp - toHp12);
+                        log.Add($"{who} 照单奉还：造成 {armor12} 点伤害（护甲吸收 {absorbed12}）");
+                        if (PlayerHp <= 0)
+                        {
+                            FinishBattle(false);
+                        }
+
+                        break;
+                    }
+
+                    {
+                        int armor = Math.Max(1, enemy.LastDamageTaken);
+                        enemy.Armor += armor;
+                        log.Add($"{who} 获得 {armor} 点护甲（等同于上次受到的伤害）");
+                        FlipEnemy(enemy);
+                    }
+
+                    break;
+
+                // 反派：场上有别人就回血，孤立无援就逃跑
+                case 15:
                 {
-                    int armor = Math.Max(1, enemy.LastDamageTaken);
-                    enemy.Armor += armor;
-                    log.Add($"{who} 获得 {armor} 点护甲（等同于上次受到的伤害）");
-                    FlipEnemy(enemy);
+                    bool hasAlly = false;
+                    foreach (EnemyInstance ally in m_Enemies)
+                    {
+                        if (ally != null && !ReferenceEquals(ally, enemy) && !ally.IsDead)
+                        {
+                            hasAlly = true;
+                            break;
+                        }
+                    }
+
+                    if (hasAlly)
+                    {
+                        enemy.Heal(6);
+                        log.Add($"{who} 回复 6 点生命");
+                    }
+                    else
+                    {
+                        FleeEnemy(enemy, log);
+                    }
+
                     break;
                 }
 
-                // 奥莉安娜：消耗 2 层悲怆换来 2 层力量
+                // 奥莉安娜：① 消耗 2 层悲怆换 2 层力量 ③ 弃掉玩家第一张手牌
                 case 16:
+                    if (step == 3)
+                    {
+                        if (Hand.Count > 0)
+                        {
+                            CardInstance first = Hand[0];
+                            string cardName = first.Face.DisplayName;
+                            DiscardCard(first);
+                            log.Add($"{who} 弃掉了你的「{cardName}」");
+                        }
+                        else
+                        {
+                            log.Add($"{who} 想弃掉你的手牌，但你手上没有牌");
+                        }
+
+                        break;
+                    }
+
                 {
                     Data.BuffDefinition grief = FindBuffByName("Grief");
                     Data.BuffDefinition strength = FindBuffByName("Strength");
@@ -3222,6 +3294,63 @@ namespace TurnCard.Game.Battle
 
                     break;
                 }
+
+                // 苦思的编辑：爪牙少于 3 个就召唤两个概念，否则献祭所有爪牙换灵感
+                case 17:
+                {
+                    var minions = new List<EnemyInstance>();
+                    foreach (EnemyInstance ally in m_Enemies)
+                    {
+                        if (ally != null && ally.SummonedBy == 17 && !ally.IsDead)
+                        {
+                            minions.Add(ally);
+                        }
+                    }
+
+                    if (minions.Count >= 3)
+                    {
+                        int gained = 0;
+                        foreach (EnemyInstance minion in minions)
+                        {
+                            minion.Kill();
+                            HandleEnemyDeath(minion);
+                            gained++;
+                        }
+
+                        Data.BuffDefinition inspiration = FindBuffByName("Inspiration");
+                        if (inspiration != null)
+                        {
+                            enemy.Buffs.Add(inspiration, gained, -1);
+                        }
+
+                        log.Add($"{who} 献祭 {gained} 个爪牙，获得 {gained} 层灵感");
+                    }
+                    else
+                    {
+                        var candidates = new List<int> { 13, 14, 15 };
+                        SummonEnemies(candidates, 2, true, log, 17);
+                    }
+
+                    break;
+                }
+
+                // 麦克白：往玩家抽牌堆顶塞一张「破碎的预言」
+                case 22:
+                    if (step == 3)
+                    {
+                        Data.CardDefinition prophecy = FindCardByName("破碎的预言");
+                        if (prophecy == null)
+                        {
+                            log.Add("找不到卡「破碎的预言」，预言未生成");
+                        }
+                        else
+                        {
+                            DebugAddToDrawPile(prophecy);
+                            log.Add($"{who} 把「破碎的预言」塞进了你的抽牌堆");
+                        }
+                    }
+
+                    break;
 
                 // 夏洛克：① 1x6 伤害并翻面 ② 获得 2 点力量并翻面
                 case 19:
@@ -3262,6 +3391,96 @@ namespace TurnCard.Game.Battle
                     log.Add($"{who} 的特殊意图 {step} 尚未实现，跳过");
                     break;
             }
+        }
+
+        /// <summary>把敌人的意图队列换成指定的特殊意图（按 enemy id + 步骤号查表）。</summary>
+        private void SwitchToSpecial(EnemyInstance enemy, int step)
+        {
+            if (enemy == null || m_IntentPool == null)
+            {
+                return;
+            }
+
+            // 先找当前面的，找不到就跨面找（面具捕诱者的「照单奉还」写在背面列，
+            // 但正面挨打时就要切过去，执行时再翻面）
+            Data.EnemyIntentDefinition match = FindSpecialIntent(enemy, step, true) ??
+                                               FindSpecialIntent(enemy, step, false);
+            if (match == null)
+            {
+                return;
+            }
+
+            enemy.RefillIntents(new[] { match });
+            RaiseChanged();
+        }
+
+        private Data.EnemyIntentDefinition FindSpecialIntent(EnemyInstance enemy, int step, bool sameSide)
+        {
+            foreach (Data.EnemyIntentDefinition intent in m_IntentPool)
+            {
+                if (intent == null || intent.EnemyId != enemy.Definition.Id)
+                {
+                    continue;
+                }
+
+                if (sameSide && intent.Form != enemy.Side)
+                {
+                    continue;
+                }
+
+                if (intent.Intent == Data.EnemyIntentType.Special && intent.Value == step)
+                {
+                    return intent;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>敌人逃离战斗：从场上移除，敌人卡跟着消失。</summary>
+        private void FleeEnemy(EnemyInstance enemy, List<string> log)
+        {
+            if (enemy == null || enemy.IsDead)
+            {
+                return;
+            }
+
+            log?.Add($"{enemy.Form.DisplayName} 逃离了战斗");
+            m_Enemies.Remove(enemy);
+            EnemyDied?.Invoke(enemy);
+            RaiseChanged();
+
+            // AllEnemiesDead 在「场上一个敌人都没有」时返回 false（开局空场保护），
+            // 所以逃跑要把最后一只带走的情况单独判成胜利
+            if (m_Enemies.Count == 0)
+            {
+                IsVictory = true;
+                ResetOnBattleEnd();
+                BattleEnded?.Invoke(true);
+                return;
+            }
+
+            CheckBattleEnd();
+        }
+
+        private Data.CardDefinition FindCardByName(string name)
+        {
+            BattleContent content = UnityEngine.Resources.Load<BattleContent>("BattleContent");
+            if (content == null || content.Cards == null)
+            {
+                return null;
+            }
+
+            foreach (Data.CardDefinition card in content.Cards)
+            {
+                if (card != null &&
+                    (card.Front.DisplayName == name || card.Back.DisplayName == name))
+                {
+                    return card;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>读「悲怆」当前层数。</summary>
@@ -4030,6 +4249,16 @@ namespace TurnCard.Game.Battle
                 return false;
             }
 
+            // 12 号面具捕诱者：正面挨打不破防 —— 回满血并切到特殊意图（照单奉还 → 翻面）
+            if (enemy.Definition.Id == 12 && enemy.Side == CardFaceSide.Front)
+            {
+                enemy.Heal(enemy.Form.MaxHp);
+                SwitchToSpecial(enemy, 1);
+                enemy.LastDamageTaken = amount;
+                DamageApplied?.Invoke(enemy, 0);
+                return false;
+            }
+
             // 「吸收」：重写这次受击 —— 实际只吃 0 点伤害，
             // 但「原伤害」要记成层数（吸收反噬据此换算下回合的力量流失），
             // 并且**仍然产生一次命中**，否则表现层看不到弹道和撞击反馈。
@@ -4125,6 +4354,16 @@ namespace TurnCard.Game.Battle
             enemy.Buffs.Clear();
             RunTriggers(PlayerBuffs, Data.BuffTrigger.Death, enemy);
             EnemyDied?.Invoke(enemy);
+
+            // 预言之子：麦克白正面死亡视作胜利（哪怕别的敌人还站着）
+            if (enemy.Definition.Id == 22 && enemy.Side == CardFaceSide.Front && !IsVictory)
+            {
+                IsVictory = true;
+                ResetOnBattleEnd();
+                BattleEnded?.Invoke(true);
+                return;
+            }
+
             CheckBattleEnd();
         }
 
