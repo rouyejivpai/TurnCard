@@ -59,17 +59,6 @@ namespace TurnCard.Game.UI
             public FieldKind Kind { get; }
         }
 
-        /// <summary>流程图里一个意图节点的位置，用来算箭头的起止点。</summary>
-        private sealed class FlowNode
-        {
-            public int EntryIndex;
-            public float X;
-            public float Y;
-            public float Width;
-            public float Height;
-            public EnemyIntentDefinition Intent;
-        }
-
         private sealed class Pending
         {
             public UnityEngine.Object Asset;
@@ -188,9 +177,6 @@ namespace TurnCard.Game.UI
         private readonly List<EnemyDefinition> m_Enemies = new List<EnemyDefinition>();
         private readonly List<BuffDefinition> m_DesignerBuffs = new List<BuffDefinition>();
         private bool m_DesignerBuffsLoaded;
-
-        /// <summary>流程图箭头用的三角贴图，运行时生成一次后复用。</summary>
-        private static Sprite s_ArrowHeadSprite;
         private readonly List<GameObject> m_ListItems = new List<GameObject>();
         private readonly List<Row> m_Rows = new List<Row>();
         private readonly List<MemberRow> m_MemberRows = new List<MemberRow>();
@@ -812,9 +798,8 @@ namespace TurnCard.Game.UI
             }
 
             Canvas.ForceUpdateCanvases();
-            float width = Mathf.Max(260f, goEditContent.rect.width - 16f);
+            float width = Mathf.Max(220f, goEditContent.rect.width - 16f);
             float y = topHeight + 6f;
-            int enemyId = enemy.Id;
 
             // 标题按钮：一次打开该敌人的全部意图；没有意图时点它就是新增
             Button header = Instantiate(btnItemTemplate, goEditContent, false);
@@ -824,11 +809,10 @@ namespace TurnCard.Game.UI
             headerRect.sizeDelta = new Vector2(width, ListItemHeight);
             headerRect.anchoredPosition = new Vector2(0f, -y);
             SetButtonCaption(header, intents.Count > 0
-                ? "怪物意图 " + intents.Count + " 条 · " +
-                  (enemy.IntentMode == EnemyIntentMode.Sequence ? "顺序" : "随机") +
-                  " · 点这里编辑"
+                ? "怪物意图 " + intents.Count + " 条 · 点这里编辑"
                 : "怪物意图：还没有 · 点这里新增");
             SetListItemArt(header, EnemyArt(enemy.Id));
+            int enemyId = enemy.Id;
             header.onClick.RemoveAllListeners();
             header.onClick.AddListener(() =>
             {
@@ -844,382 +828,26 @@ namespace TurnCard.Game.UI
             m_EnemyIntentRows.Add(header.gameObject);
             y += ListItemHeight + ListItemGap;
 
-            // 状态机视图：正面 / 背面各一条循环队列，翻面就是切到另一面从头开始
-            List<EnemyIntentDefinition> front = IntentsForEnemyForm(enemy, CardFaceSide.Front);
-            List<EnemyIntentDefinition> back = IntentsForEnemyForm(enemy, CardFaceSide.Back);
-
-            bool twoColumns = width >= 460f;
-            float gap = 12f;
-            float colWidth = twoColumns ? (width - gap) * 0.5f : width;
-            float leftX = twoColumns ? -(colWidth + gap) * 0.5f : 0f;
-            float rightX = twoColumns ? (colWidth + gap) * 0.5f : 0f;
-
-            var frontNodes = new List<FlowNode>();
-            var backNodes = new List<FlowNode>();
-
-            float bottom;
-            if (twoColumns)
-            {
-                float leftBottom = BuildIntentColumn(enemy, front, "正面", leftX, y, colWidth, enemyId,
-                    frontNodes, true);
-                float rightBottom = BuildIntentColumn(enemy, back, "背面", rightX, y, colWidth, enemyId,
-                    backNodes, false);
-                bottom = Mathf.Max(leftBottom, rightBottom);
-            }
-            else
-            {
-                float firstBottom = BuildIntentColumn(enemy, front, "正面", 0f, y, width, enemyId,
-                    frontNodes, false);
-                bottom = BuildIntentColumn(enemy, back, "背面", 0f, firstBottom, width, enemyId,
-                    backNodes, false);
-            }
-
-            // 程序化箭头：列内下一条、列尾循环回第一条、翻面到另一面第一条
-            DrawColumnArrows(frontNodes);
-            DrawColumnArrows(backNodes);
-            DrawFlipArrows(frontNodes, backNodes, true);
-            DrawFlipArrows(backNodes, frontNodes, false);
-
-            return bottom + 6f;
-        }
-
-        private List<EnemyIntentDefinition> IntentsForEnemyForm(EnemyDefinition enemy, CardFaceSide form)
-        {
-            var list = new List<EnemyIntentDefinition>();
-            foreach (IntentEntryEdit entry in m_IntentEntries)
-            {
-                if (entry.Asset != null && entry.Asset.EnemyId == enemy.Id && entry.Asset.Form == form)
-                {
-                    list.Add(entry.Asset);
-                }
-            }
-
-            list.Sort((a, b) => a.Id.CompareTo(b.Id));
-            return list;
-        }
-
-        /// <summary>
-        /// 画一面的意图链：标题 → ①→②→… →「循环回 ①」。
-        /// 每个节点可点，点了跳到意图页并选中它。返回这一列结束时的 y。
-        /// </summary>
-        private float BuildIntentColumn(EnemyDefinition enemy, List<EnemyIntentDefinition> intents,
-            string formName, float x, float y, float width, int enemyId,
-            List<FlowNode> nodes, bool loopOnLeft)
-        {
-            Color accent = formName == "正面"
-                ? new Color(0.20f, 0.30f, 0.42f)
-                : new Color(0.38f, 0.26f, 0.30f);
-
-            CreateFlowLabel(formName + " · " + (intents.Count == 0 ? "没有意图" : intents.Count + " 条"),
-                x, y, width, 30f, accent);
-            y += 34f;
-
-            if (intents.Count == 0)
-            {
-                CreateFlowLabel("（点上面「怪物意图」里新增）", x, y, width, 26f, null);
-                return y + 30f;
-            }
-
             for (int i = 0; i < intents.Count; i++)
             {
-                EnemyIntentDefinition intent = intents[i];
-                int entryIndex = m_IntentEntries.IndexOf(
-                    m_IntentEntries.Find(e => ReferenceEquals(e.Asset, intent)));
-                Color chipColor = IntentTypeColor(intent.Intent);
-                Button chip = CreateFlowChip(
-                    "Flow_" + formName + "_" + i,
-                    OrderMark(i) + " " + IntentChipText(intent),
-                    x, y, width, 34f, chipColor);
+                IntentEntryEdit entry = intents[i];
+                int entryIndex = m_IntentEntries.IndexOf(entry);
+                Button item = Instantiate(btnItemTemplate, goEditContent, false);
+                item.gameObject.SetActive(true);
+                item.name = "IntentRow_" + i;
+                var rect = (RectTransform)item.transform;
+                rect.sizeDelta = new Vector2(width, ListItemHeight);
+                rect.anchoredPosition = new Vector2(0f, -y);
+                SetButtonCaption(item, "· " + DescribeIntent(entry.Asset));
+                SetListItemArt(item, null);
                 int captured = entryIndex;
-                chip.onClick.RemoveAllListeners();
-                chip.onClick.AddListener(() => JumpToIntents(enemyId, captured));
-
-                nodes.Add(new FlowNode
-                {
-                    EntryIndex = entryIndex,
-                    X = x,
-                    Y = y,
-                    Width = width,
-                    Height = 34f,
-                    Intent = intent,
-                });
-
-                y += 34f;
-                if (i < intents.Count - 1)
-                {
-                    y += 22f;   // 留给节点之间的箭头
-                }
+                item.onClick.RemoveAllListeners();
+                item.onClick.AddListener(() => JumpToIntents(enemyId, captured));
+                m_EnemyIntentRows.Add(item.gameObject);
+                y += ListItemHeight + ListItemGap;
             }
 
-            // 列尾循环：沿列内侧画一条回到第一条的箭头（贴边，避免被 ScrollRect 裁掉）
-            FlowNode last = nodes[nodes.Count - 1];
-            float sideX = loopOnLeft ? x - width * 0.5f + 6f : x + width * 0.5f - 6f;
-            DrawFlowArrow(sideX, last.Y + last.Height + 4f, sideX, nodes[0].Y - 2f,
-                new Color(0.40f, 0.44f, 0.52f), 2f);
-
-            return y + 8f;
-        }
-
-        private void DrawColumnArrows(List<FlowNode> nodes)
-        {
-            for (int i = 0; i < nodes.Count - 1; i++)
-            {
-                DrawFlowArrow(nodes[i].X, nodes[i].Y + nodes[i].Height + 1f,
-                    nodes[i + 1].X, nodes[i + 1].Y - 1f,
-                    new Color(0.48f, 0.52f, 0.60f), 2.5f);
-            }
-        }
-
-        /// <summary>翻面箭头：从翻面节点指向另一面的第 1 条。</summary>
-        private void DrawFlipArrows(List<FlowNode> fromNodes, List<FlowNode> toNodes, bool fromFront)
-        {
-            if (toNodes.Count == 0)
-            {
-                return;
-            }
-
-            FlowNode target = toNodes[0];
-            float endY = target.Y + target.Height * 0.5f;
-            float endX = fromFront
-                ? target.X - target.Width * 0.5f
-                : target.X + target.Width * 0.5f;
-
-            foreach (FlowNode node in fromNodes)
-            {
-                if (node.Intent == null || node.Intent.Intent != EnemyIntentType.FlipSelf)
-                {
-                    continue;
-                }
-
-                float startX = fromFront
-                    ? node.X + node.Width * 0.5f
-                    : node.X - node.Width * 0.5f;
-                float startY = node.Y + node.Height * 0.5f;
-                DrawFlowArrow(startX, startY, endX, endY, new Color(0.38f, 0.58f, 0.80f), 2.5f);
-            }
-        }
-
-        /// <summary>程序化画箭头：一根细长矩形当杆，一个运行时生成的三角当箭头。</summary>
-        private void DrawFlowArrow(float x1, float y1, float x2, float y2, Color color, float thickness)
-        {
-            float dx = x2 - x1;
-            float dy = y2 - y1;
-            float length = Mathf.Sqrt(dx * dx + dy * dy);
-            if (length < 8f)
-            {
-                return;
-            }
-
-            float head = Mathf.Min(11f, length * 0.45f);
-            float ux = dx / length;
-            float uy = dy / length;
-            float angle = Mathf.Atan2(dx, -dy) * Mathf.Rad2Deg;
-
-            float shaftLength = Mathf.Max(1f, length - head * 0.9f);
-            RectTransform shaft = CreateFlowGraphic("FlowArrowLine", color, null);
-            shaft.sizeDelta = new Vector2(thickness, shaftLength);
-            shaft.anchoredPosition = new Vector2(
-                x1 + ux * shaftLength * 0.5f,
-                -(y1 + uy * shaftLength * 0.5f));
-            shaft.localEulerAngles = new Vector3(0f, 0f, angle);
-
-            RectTransform tip = CreateFlowGraphic("FlowArrowHead", color, ArrowHeadSprite());
-            tip.sizeDelta = new Vector2(head, head);
-            tip.anchoredPosition = new Vector2(x2, -y2);
-            tip.localEulerAngles = new Vector3(0f, 0f, angle);
-        }
-
-        private RectTransform CreateFlowGraphic(string name, Color color, Sprite sprite)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(goEditContent, false);
-            var rect = (RectTransform)go.transform;
-            rect.anchorMin = new Vector2(0.5f, 1f);
-            rect.anchorMax = new Vector2(0.5f, 1f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
-
-            var image = go.GetComponent<Image>();
-            image.color = color;
-            image.raycastTarget = false;
-            if (sprite != null)
-            {
-                image.sprite = sprite;
-            }
-
-            m_EnemyIntentRows.Add(go);
-            return rect;
-        }
-
-        /// <summary>运行时生成一个朝上的三角形箭头贴图（只建一次）。</summary>
-        private static Sprite ArrowHeadSprite()
-        {
-            if (s_ArrowHeadSprite != null)
-            {
-                return s_ArrowHeadSprite;
-            }
-
-            const int size = 24;
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            texture.filterMode = FilterMode.Bilinear;
-            texture.wrapMode = TextureWrapMode.Clamp;
-
-            var pixels = new Color32[size * size];
-            float center = (size - 1) * 0.5f;
-            for (int y = 0; y < size; y++)
-            {
-                float t = y / (float)(size - 1);        // 0 = 底部（宽），1 = 顶部（尖）
-                float half = (1f - t) * center;
-                for (int x = 0; x < size; x++)
-                {
-                    bool inside = Mathf.Abs(x - center) <= half;
-                    pixels[y * size + x] = inside
-                        ? new Color32(255, 255, 255, 255)
-                        : new Color32(255, 255, 255, 0);
-                }
-            }
-
-            texture.SetPixels32(pixels);
-            texture.Apply();
-            s_ArrowHeadSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size),
-                new Vector2(0.5f, 0.5f), 100f);
-            s_ArrowHeadSprite.name = "FlowArrowHead";
-            return s_ArrowHeadSprite;
-        }
-
-        private Button CreateFlowChip(string name, string caption, float x, float y, float width,
-            float height, Color color)
-        {
-            Button chip = Instantiate(btnItemTemplate, goEditContent, false);
-            chip.gameObject.SetActive(true);
-            chip.name = name;
-            var rect = (RectTransform)chip.transform;
-            rect.anchorMin = new Vector2(0.5f, 1f);
-            rect.anchorMax = new Vector2(0.5f, 1f);
-            rect.pivot = new Vector2(0.5f, 1f);
-            rect.sizeDelta = new Vector2(width, height);
-            rect.anchoredPosition = new Vector2(x, -y);
-
-            var image = chip.GetComponent<Image>();
-            if (image != null)
-            {
-                image.color = color;
-            }
-
-            SetButtonCaption(chip, caption);
-            SetListItemArt(chip, null);
-            m_EnemyIntentRows.Add(chip.gameObject);
-            return chip;
-        }
-
-        private void CreateFlowLabel(string caption, float x, float y, float width, float height, Color? color)
-        {
-            Button label = CreateFlowChip("FlowLabel", caption, x, y, width, height,
-                color ?? new Color(0.13f, 0.15f, 0.20f));
-            label.interactable = false;
-        }
-
-        private static string OrderMark(int index)
-        {
-            const string marks = "①②③④⑤⑥⑦⑧⑨⑩";
-            return index >= 0 && index < marks.Length ? marks[index].ToString() : "(" + (index + 1) + ")";
-        }
-
-        private static Color IntentTypeColor(EnemyIntentType type)
-        {
-            switch (type)
-            {
-                case EnemyIntentType.Attack:
-                case EnemyIntentType.Debuff:
-                    return new Color(0.42f, 0.24f, 0.24f);
-
-                case EnemyIntentType.Buff:
-                case EnemyIntentType.ApplyBuff:
-                case EnemyIntentType.BuffAllies:
-                    return new Color(0.22f, 0.34f, 0.28f);
-
-                case EnemyIntentType.Heal:
-                    return new Color(0.20f, 0.36f, 0.26f);
-
-                case EnemyIntentType.Summon:
-                    return new Color(0.30f, 0.26f, 0.44f);
-
-                case EnemyIntentType.Stun:
-                    return new Color(0.38f, 0.34f, 0.18f);
-
-                case EnemyIntentType.FlipSelf:
-                    return new Color(0.22f, 0.32f, 0.46f);
-
-                case EnemyIntentType.Defend:
-                    return new Color(0.24f, 0.29f, 0.38f);
-
-                default:
-                    return new Color(0.26f, 0.26f, 0.30f);
-            }
-        }
-
-        /// <summary>节点上的短文案：① 攻击 3×1 / ② 施buff 力量×2 / ③ 召唤 傀儡×1。</summary>
-        private string IntentChipText(EnemyIntentDefinition intent)
-        {
-            switch (intent.Intent)
-            {
-                case EnemyIntentType.Attack:
-                    return "攻击 " + intent.Value + "×" + intent.Hits;
-
-                case EnemyIntentType.Defend:
-                    return "防御 " + intent.Value;
-
-                case EnemyIntentType.Buff:
-                    return "强化 攻击+" + Mathf.Max(1, intent.Value);
-
-                case EnemyIntentType.Debuff:
-                    return "易伤 " + Mathf.Max(1, intent.Value);
-
-                case EnemyIntentType.Heal:
-                    return "治疗 " + Mathf.Max(1, intent.Value);
-
-                case EnemyIntentType.ApplyBuff:
-                case EnemyIntentType.BuffAllies:
-                    return "施buff " + BuffName(intent.BuffId) + "×" + intent.BuffStacks;
-
-                case EnemyIntentType.Stun:
-                    return "眩晕";
-
-                case EnemyIntentType.FlipSelf:
-                    return "翻面 ⇢";
-
-                case EnemyIntentType.Summon:
-                    return "召唤 " + SummonNames(intent) + "×" + intent.SummonCount +
-                           (intent.SummonDistinct && intent.SummonCount > 1 ? " 不重复" : string.Empty);
-
-                default:
-                    return "特殊 " + intent.Value;
-            }
-        }
-
-        private string BuffName(int buffId)
-        {
-            EnsureDesignerBuffs();
-            foreach (BuffDefinition buff in m_DesignerBuffs)
-            {
-                if (buff.Id == buffId)
-                {
-                    return buff.DisplayName;
-                }
-            }
-
-            return buffId > 0 ? "buff " + buffId : "buff";
-        }
-
-        private string SummonNames(EnemyIntentDefinition intent)
-        {
-            List<int> ids = intent.SummonCandidates;
-            var names = new List<string>(ids.Count);
-            foreach (int id in ids)
-            {
-                names.Add(EnemyName(id));
-            }
-
-            return names.Count > 0 ? string.Join("/", names) : "未配置";
+            return y + 4f;
         }
 
         /// <summary>从敌人页跳到意图页，并只显示这个敌人的意图。</summary>
