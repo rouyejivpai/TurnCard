@@ -951,7 +951,16 @@ namespace TurnCard.Game.UI
                     int current = GetPendingEnum(def, property);
                     dropdown.SetValueWithoutNotify(Mathf.Clamp(current, 0, Mathf.Max(0, names.Count - 1)));
                     dropdown.RefreshShownValue();
-                    dropdown.onValueChanged.AddListener(value => SetPending(def.Path, value, false));
+                    dropdown.onValueChanged.AddListener(value =>
+                    {
+                        SetPending(def.Path, value, false);
+
+                        // 意图类型决定下面显示哪些字段：改完类型要重排
+                        if (def.Path == "m_Intent")
+                        {
+                            RefreshIntentRowsDeferred();
+                        }
+                    });
                 }
 
                 if (minus != null) minus.gameObject.SetActive(false);
@@ -2191,16 +2200,24 @@ namespace TurnCard.Game.UI
             m_CurrentAsset = intent;
             m_CurrentSo = new SerializedObject(intent);
 
+            EnemyIntentType visualType = CurrentIntentType(intent);
             int row = 2;
             CreateIntentEnemyRow(intent, 0);
             CreateIntentFormRow(intent, 1);
-            for (int i = 0; i < IntentFields.Length; i++, row++)
+            for (int i = 0; i < IntentFields.Length; i++)
             {
-                CreateRow(IntentFields[i], row);
+                if (!IntentFieldApplies(visualType, IntentFields[i].Path))
+                {
+                    continue;
+                }
+
+                CreateRow(IntentFields[i], row++);
             }
 
-            CreateSummonRow(intent, row);
-            row++;
+            if (visualType == EnemyIntentType.Summon)
+            {
+                CreateSummonRow(intent, row++);
+            }
 
             if (goEditContent != null)
             {
@@ -2210,6 +2227,63 @@ namespace TurnCard.Game.UI
             SetStatus("意图 #" + GetIntentId(intent) + " · 保存后下一场战斗生效");
             if (btnDeleteIntent != null) btnDeleteIntent.interactable = true;
             UpdateIntentMoveButtons();
+        }
+
+        /// <summary>取当前编辑中的意图类型（优先用还没保存的待写值）。</summary>
+        private EnemyIntentType CurrentIntentType(EnemyIntentDefinition intent)
+        {
+            if (m_Pending.TryGetValue(intent.GetInstanceID(), out Pending pending) &&
+                pending.Values.TryGetValue("m_Intent", out object value) &&
+                value is int index)
+            {
+                return (EnemyIntentType)index;
+            }
+
+            return intent.Intent;
+        }
+
+        /// <summary>
+        /// 这个字段在该意图类型下有没有意义。没意义的字段直接不显示，
+        /// 免得配一条「眩晕」还要看 buff id / 召唤数量这些用不到的数字。
+        /// </summary>
+        private static bool IntentFieldApplies(EnemyIntentType type, string path)
+        {
+            switch (path)
+            {
+                case "m_Value":
+                    return type == EnemyIntentType.Attack ||
+                           type == EnemyIntentType.Defend ||
+                           type == EnemyIntentType.Buff ||
+                           type == EnemyIntentType.Debuff ||
+                           type == EnemyIntentType.Heal ||
+                           type == EnemyIntentType.Special;
+
+                case "m_Hits":
+                    return type == EnemyIntentType.Attack;
+
+                case "m_BuffId":
+                case "m_BuffStacks":
+                    return type == EnemyIntentType.Attack ||
+                           type == EnemyIntentType.ApplyBuff ||
+                           type == EnemyIntentType.BuffAllies;
+
+                case "m_BuffTarget":
+                    // BuffAllies 固定给全体友方，目标列没有意义
+                    return type == EnemyIntentType.Attack ||
+                           type == EnemyIntentType.ApplyBuff ||
+                           type == EnemyIntentType.Heal;
+
+                case "m_Turns":
+                    return type == EnemyIntentType.ApplyBuff ||
+                           type == EnemyIntentType.BuffAllies;
+
+                case "m_SummonCount":
+                    return type == EnemyIntentType.Summon;
+
+                default:
+                    // 图标这类所有意图都通用的字段
+                    return true;
+            }
         }
 
         private void CreateIntentEnemyRow(EnemyIntentDefinition intent, int index)
