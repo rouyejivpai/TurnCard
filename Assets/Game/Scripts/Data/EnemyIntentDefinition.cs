@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TurnCard.Game.Data
@@ -105,10 +106,10 @@ namespace TurnCard.Game.Data
         [Tooltip("意图图标资源名（Resources/Art/UI/enemy 下）；留空则按意图类型自动取")]
         [SerializeField] private string m_Icon = string.Empty;
 
-        [Tooltip("召唤意图：召唤出来的敌人 id（见 Enemies 表）")]
-        [SerializeField] private int m_SummonEnemyId;
+        [Tooltip("召唤意图：候选敌人 id（见 Enemies 表），多个用 ; 分隔，每次从里面随机抽一个")]
+        [SerializeField] private string m_SummonEnemyIds = string.Empty;
 
-        [Tooltip("召唤意图：一次召唤几只（留空按 1）")]
+        [Tooltip("召唤意图：一次召唤几只（每只独立随机，留空按 1）")]
         [SerializeField] private int m_SummonCount = 1;
 
         public int Id => m_Id;
@@ -129,10 +130,37 @@ namespace TurnCard.Game.Data
         /// <summary>意图图标资源名；为空时由视图按类型回退。</summary>
         public string Icon => m_Icon;
 
-        /// <summary>召唤意图：召唤出来的敌人 id。</summary>
-        public int SummonEnemyId => m_SummonEnemyId;
+        /// <summary>召唤意图：候选敌人 id 的原始串（如 "11;12"）。</summary>
+        public string SummonEnemyIds => m_SummonEnemyIds;
 
         /// <summary>召唤意图：一次召唤几只（最少 1）。</summary>
         public int SummonCount => Mathf.Max(1, m_SummonCount);
+
+        /// <summary>
+        /// 召唤意图的候选敌人 id 列表（分隔符接受 ; , | 和空白）。
+        /// 每次召唤从这里随机抽一个，所以填多个就是「随机召唤其中之一」。
+        /// </summary>
+        public List<int> SummonCandidates
+        {
+            get
+            {
+                var result = new List<int>();
+                if (string.IsNullOrEmpty(m_SummonEnemyIds))
+                {
+                    return result;
+                }
+
+                string[] parts = m_SummonEnemyIds.Split(';', ',', '|', ' ', '\t');
+                foreach (string part in parts)
+                {
+                    if (int.TryParse(part.Trim(), out int id) && id > 0 && !result.Contains(id))
+                    {
+                        result.Add(id);
+                    }
+                }
+
+                return result;
+            }
+        }
     }
 }

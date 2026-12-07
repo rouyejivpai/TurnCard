@@ -168,7 +168,7 @@ namespace TurnCard.Game.UI
             new FieldDef("buff 层数", "m_BuffStacks", FieldKind.Int),
             new FieldDef("buff 目标", "m_BuffTarget", FieldKind.Enum),
             new FieldDef("持续回合", "m_Turns", FieldKind.Int),
-            new FieldDef("召唤敌人 id", "m_SummonEnemyId", FieldKind.Int),
+            new FieldDef("召唤敌人 id（;分隔）", "m_SummonEnemyIds", FieldKind.Text),
             new FieldDef("召唤数量", "m_SummonCount", FieldKind.Int),
             new FieldDef("图标", "m_Icon", FieldKind.Text),
         };
@@ -2041,7 +2041,10 @@ namespace TurnCard.Game.UI
             }
             else if (intent.Intent == EnemyIntentType.Summon)
             {
-                detail = type + " " + intent.SummonEnemyId + "×" + intent.SummonCount;
+                string ids = string.IsNullOrEmpty(intent.SummonEnemyIds)
+                    ? "未配置"
+                    : intent.SummonEnemyIds.Replace(";", "/");
+                detail = type + " " + ids + "×" + intent.SummonCount;
             }
             else
             {

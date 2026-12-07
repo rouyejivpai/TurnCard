@@ -117,11 +117,12 @@ namespace TurnCard.Game.UI
 
                 case EnemyIntentType.Summon:
                 {
-                    EnemyDefinition target = FindEnemy(intent.SummonEnemyId);
-                    string name = target != null ? target.Front.DisplayName : "敌人 " + intent.SummonEnemyId;
-                    body = intent.SummonCount > 1
-                        ? $"召唤 {intent.SummonCount} 只{name}"
-                        : $"召唤 1 只{name}";
+                    List<int> candidates = intent.SummonCandidates;
+                    string names = BuildEnemyNames(candidates);
+                    int count = intent.SummonCount;
+                    body = candidates.Count > 1
+                        ? $"从 {names} 中随机召唤 {count} 只"
+                        : $"召唤 {count} 只{names}";
                     title = "召唤意图";
                     break;
                 }
@@ -184,6 +185,23 @@ namespace TurnCard.Game.UI
                     ? "获得"
                     : "为全体友方施加";
             return $"，{verb} {name} ×{intent.BuffStacks}";
+        }
+
+        private static string BuildEnemyNames(List<int> ids)
+        {
+            if (ids == null || ids.Count == 0)
+            {
+                return "（未配置）";
+            }
+
+            var names = new List<string>(ids.Count);
+            foreach (int id in ids)
+            {
+                EnemyDefinition enemy = FindEnemy(id);
+                names.Add(enemy != null ? enemy.Front.DisplayName : "敌人 " + id);
+            }
+
+            return string.Join(" / ", names);
         }
 
         private static EnemyDefinition FindEnemy(int id)

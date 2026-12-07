@@ -2853,7 +2853,7 @@ namespace TurnCard.Game.Battle
                         break;
 
                     case Data.EnemyIntentType.Summon:
-                        SummonEnemies(intent.SummonEnemyId, intent.SummonCount, log);
+                        SummonEnemies(intent.SummonCandidates, intent.SummonCount, log);
                         break;
                 }
 
@@ -3052,28 +3052,14 @@ namespace TurnCard.Game.Battle
         }
 
         /// <summary>
-        /// 召唤：把指定 id 的敌人加进战斗。召唤物当回合不行动（意图队列下一轮才走），
+        /// 召唤：从候选里随机抽敌人上场。召唤物当回合不行动（意图队列下一轮才走），
         /// 场上最多 <see cref="MaxEnemiesOnField"/> 个，满了就挤掉多余的。
         /// </summary>
-        public void SummonEnemies(int definitionId, int count, List<string> log)
+        public void SummonEnemies(IReadOnlyList<int> candidateIds, int count, List<string> log)
         {
-            BattleContent content = UnityEngine.Resources.Load<BattleContent>("BattleContent");
-            EnemyDefinition definition = null;
-            if (content != null && content.Enemies != null)
+            if (candidateIds == null || candidateIds.Count == 0)
             {
-                foreach (EnemyDefinition candidate in content.Enemies)
-                {
-                    if (candidate != null && candidate.Id == definitionId)
-                    {
-                        definition = candidate;
-                        break;
-                    }
-                }
-            }
-
-            if (definition == null)
-            {
-                log?.Add($"召唤失败：Enemies 表里找不到 id {definitionId}");
+                log?.Add("召唤失败：这条意图没有配置候选敌人");
                 return;
             }
 
@@ -3086,19 +3072,15 @@ namespace TurnCard.Game.Battle
                     break;
                 }
 
-                var instance = new EnemyInstance(definition);
-                instance.Armor = definition.FrontArmor;
-                ApplyFormBuffs(instance);
-                instance.RefillIntents(IntentsFor(instance));
-                m_Enemies.Add(instance);
+                int definitionId = candidateIds[UnityEngine.Random.Range(0, candidateIds.Count)];
+                EnemyDefinition definition = FindEnemyDefinition(definitionId);
+                if (definition == null)
+                {
+                    log?.Add($"召唤失败：Enemies 表里找不到 id {definitionId}");
+                    continue;
+                }
 
-                instance.HpChanged += _ => RaiseChanged();
-                instance.ArmorChanged += _ => RaiseChanged();
-                instance.IntentChanged += _ => RaiseChanged();
-                instance.Buffs.Changed += _ => RaiseChanged();
-
-                EnemySummoned?.Invoke(instance);
-                log?.Add($"{instance.Form.DisplayName} 被召唤上场");
+                SpawnEnemy(definition, log);
                 added++;
             }
 
@@ -3106,6 +3088,42 @@ namespace TurnCard.Game.Battle
             {
                 RaiseChanged();
             }
+        }
+
+        private void SpawnEnemy(EnemyDefinition definition, List<string> log)
+        {
+            var instance = new EnemyInstance(definition);
+            instance.Armor = definition.FrontArmor;
+            ApplyFormBuffs(instance);
+            instance.RefillIntents(IntentsFor(instance));
+            m_Enemies.Add(instance);
+
+            instance.HpChanged += _ => RaiseChanged();
+            instance.ArmorChanged += _ => RaiseChanged();
+            instance.IntentChanged += _ => RaiseChanged();
+            instance.Buffs.Changed += _ => RaiseChanged();
+
+            EnemySummoned?.Invoke(instance);
+            log?.Add($"{instance.Form.DisplayName} 被召唤上场");
+        }
+
+        private EnemyDefinition FindEnemyDefinition(int id)
+        {
+            BattleContent content = UnityEngine.Resources.Load<BattleContent>("BattleContent");
+            if (content == null || content.Enemies == null)
+            {
+                return null;
+            }
+
+            foreach (EnemyDefinition candidate in content.Enemies)
+            {
+                if (candidate != null && candidate.Id == id)
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>
