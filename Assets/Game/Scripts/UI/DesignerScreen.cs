@@ -169,11 +169,14 @@ namespace TurnCard.Game.UI
             new FieldDef("buff 目标", "m_BuffTarget", FieldKind.Enum),
             new FieldDef("持续回合", "m_Turns", FieldKind.Int),
             new FieldDef("召唤数量", "m_SummonCount", FieldKind.Int),
+            new FieldDef("候选不重复", "m_SummonDistinct", FieldKind.Bool),
             new FieldDef("图标", "m_Icon", FieldKind.Text),
         };
 
         private readonly List<CardDefinition> m_Cards = new List<CardDefinition>();
         private readonly List<EnemyDefinition> m_Enemies = new List<EnemyDefinition>();
+        private readonly List<BuffDefinition> m_DesignerBuffs = new List<BuffDefinition>();
+        private bool m_DesignerBuffsLoaded;
         private readonly List<GameObject> m_ListItems = new List<GameObject>();
         private readonly List<Row> m_Rows = new List<Row>();
         private readonly List<MemberRow> m_MemberRows = new List<MemberRow>();
@@ -2206,17 +2209,31 @@ namespace TurnCard.Game.UI
             CreateIntentFormRow(intent, 1);
             for (int i = 0; i < IntentFields.Length; i++)
             {
-                if (!IntentFieldApplies(visualType, IntentFields[i].Path))
+                FieldDef def = IntentFields[i];
+                if (!IntentFieldApplies(visualType, def.Path))
                 {
                     continue;
                 }
 
-                CreateRow(IntentFields[i], row++);
+                if (def.Path == "m_BuffId")
+                {
+                    CreateBuffRow(intent, row++);
+                }
+                else
+                {
+                    CreateRow(def, row++);
+                }
             }
 
             if (visualType == EnemyIntentType.Summon)
             {
-                CreateSummonRow(intent, row++);
+                List<int> candidates = ParseEnemyIds(CurrentSummonIds(intent));
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    CreateSummonCandidateRow(intent, i, row++);
+                }
+
+                CreateSummonAddRow(intent, row++);
             }
 
             if (goEditContent != null)
@@ -2278,6 +2295,7 @@ namespace TurnCard.Game.UI
                            type == EnemyIntentType.BuffAllies;
 
                 case "m_SummonCount":
+                case "m_SummonDistinct":
                     return type == EnemyIntentType.Summon;
 
                 default:
@@ -2374,17 +2392,117 @@ namespace TurnCard.Game.UI
         }
 
         /// <summary>
-        /// 「召唤候选」行：下拉框列出全部敌人（显示 单位名），选一个就加进候选，
-        /// 可以连续选多个；行上的「-」移除最后一个。候选存在 m_SummonEnemyIds（; 分隔），
-        /// 运行时每次召唤从里面随机抽一个。
+        /// 「buff」行：下拉框列全部 buff（显示名字 + id），选「无」就是 0。
+        /// 值仍写进 m_BuffId，运行时按 id 查表。
         /// </summary>
-        private void CreateSummonRow(EnemyIntentDefinition intent, int index)
+        private void CreateBuffRow(EnemyIntentDefinition intent, int rowIndex)
         {
             GameObject go = Instantiate(goRowTemplate.gameObject, goEditContent, false);
             go.SetActive(true);
-            go.name = "Row_" + index;
+            go.name = "Row_" + rowIndex;
             ((RectTransform)go.transform).anchoredPosition =
-                new Vector2(0f, -6f - index * (RowHeight + RowGap));
+                new Vector2(0f, -6f - rowIndex * (RowHeight + RowGap));
+            m_PoolFieldRows.Add(go);
+
+            var label = go.transform.Find("txtLabel") != null
+                ? go.transform.Find("txtLabel").GetComponent<TextMeshProUGUI>() : null;
+            var input = go.transform.Find("inputField");
+            var dropdown = go.transform.Find("dropdown") != null
+                ? go.transform.Find("dropdown").GetComponent<TMP_Dropdown>() : null;
+            var minus = go.transform.Find("btnMinus");
+            var plus = go.transform.Find("btnPlus");
+
+            if (label != null) label.text = "buff";
+            if (input != null) input.gameObject.SetActive(false);
+            if (minus != null) minus.gameObject.SetActive(false);
+            if (plus != null) plus.gameObject.SetActive(false);
+
+            if (dropdown == null)
+            {
+                return;
+            }
+
+            EnsureDesignerBuffs();
+
+            dropdown.gameObject.SetActive(true);
+            dropdown.onValueChanged.RemoveAllListeners();
+            dropdown.ClearOptions();
+            var options = new List<string> { "无" };
+            foreach (BuffDefinition buff in m_DesignerBuffs)
+            {
+                options.Add(buff.DisplayName + "（" + buff.Id + "）");
+            }
+
+            dropdown.AddOptions(options);
+            int current = CurrentBuffId(intent);
+            int selected = 0;
+            for (int i = 0; i < m_DesignerBuffs.Count; i++)
+            {
+                if (m_DesignerBuffs[i].Id == current)
+                {
+                    selected = i + 1;
+                    break;
+                }
+            }
+
+            dropdown.SetValueWithoutNotify(selected);
+            dropdown.RefreshShownValue();
+            dropdown.onValueChanged.AddListener(value =>
+            {
+                int buffId = value > 0 && value <= m_DesignerBuffs.Count
+                    ? m_DesignerBuffs[value - 1].Id
+                    : 0;
+                SetPending("m_BuffId", buffId, false);
+            });
+        }
+
+        private void EnsureDesignerBuffs()
+        {
+            if (m_DesignerBuffsLoaded)
+            {
+                return;
+            }
+
+            m_DesignerBuffsLoaded = true;
+            m_DesignerBuffs.Clear();
+            BattleContent content = Resources.Load<BattleContent>("BattleContent");
+            if (content != null && content.Buffs != null)
+            {
+                m_DesignerBuffs.AddRange(content.Buffs);
+            }
+
+            m_DesignerBuffs.Sort((a, b) => a.Id.CompareTo(b.Id));
+        }
+
+        private int CurrentBuffId(EnemyIntentDefinition intent)
+        {
+            if (m_Pending.TryGetValue(intent.GetInstanceID(), out Pending pending) &&
+                pending.Values.TryGetValue("m_BuffId", out object value) &&
+                value is int id)
+            {
+                return id;
+            }
+
+            return intent.BuffId;
+        }
+
+        /// <summary>
+        /// 「召唤候选」的第 N 行：一个下拉框选这一位候选，行上的「-」删掉这一位。
+        /// 候选按顺序存进 m_SummonEnemyIds（; 分隔），运行时从中抽取。
+        /// </summary>
+        private void CreateSummonCandidateRow(EnemyIntentDefinition intent, int candidateIndex, int rowIndex)
+        {
+            List<int> ids = ParseEnemyIds(CurrentSummonIds(intent));
+            if (candidateIndex < 0 || candidateIndex >= ids.Count)
+            {
+                return;
+            }
+
+            GameObject go = Instantiate(goRowTemplate.gameObject, goEditContent, false);
+            go.SetActive(true);
+            go.name = "Row_" + rowIndex;
+            ((RectTransform)go.transform).anchoredPosition =
+                new Vector2(0f, -6f - rowIndex * (RowHeight + RowGap));
             m_PoolFieldRows.Add(go);
 
             var label = go.transform.Find("txtLabel") != null
@@ -2396,7 +2514,7 @@ namespace TurnCard.Game.UI
                 ? go.transform.Find("btnMinus").GetComponent<Button>() : null;
             var plus = go.transform.Find("btnPlus");
 
-            if (label != null) label.text = "召唤候选";
+            if (label != null) label.text = "候选 " + (candidateIndex + 1);
             if (input != null) input.gameObject.SetActive(false);
             if (plus != null) plus.gameObject.SetActive(false);
 
@@ -2408,58 +2526,101 @@ namespace TurnCard.Game.UI
             dropdown.gameObject.SetActive(true);
             dropdown.onValueChanged.RemoveAllListeners();
             dropdown.ClearOptions();
-
-            List<int> current = ParseEnemyIds(CurrentSummonIds(intent));
-            var options = new List<string> { SummonSummary(current) };
+            var options = new List<string>(m_Enemies.Count);
             foreach (EnemyDefinition enemy in m_Enemies)
             {
                 options.Add(enemy.Front.DisplayName + "（" + enemy.Id + "）");
             }
 
             dropdown.AddOptions(options);
-            dropdown.SetValueWithoutNotify(0);
+            dropdown.SetValueWithoutNotify(Mathf.Max(0, EnemyIndex(ids[candidateIndex])));
             dropdown.RefreshShownValue();
             dropdown.onValueChanged.AddListener(value =>
             {
-                if (value <= 0 || value > m_Enemies.Count)
+                if (value < 0 || value >= m_Enemies.Count)
                 {
                     return;
                 }
 
-                List<int> ids = ParseEnemyIds(CurrentSummonIds(intent));
-                int enemyId = m_Enemies[value - 1].Id;
-                if (!ids.Contains(enemyId))
-                {
-                    ids.Add(enemyId);
-                    WriteSummonIds(intent, ids);
-                }
-
-                dropdown.SetValueWithoutNotify(0);
-                RefreshIntentRowsDeferred();
+                SetSummonCandidate(intent, candidateIndex, m_Enemies[value].Id);
             });
 
             if (minus != null)
             {
                 minus.gameObject.SetActive(true);
                 minus.onClick.RemoveAllListeners();
-                minus.onClick.AddListener(() =>
-                {
-                    List<int> ids = ParseEnemyIds(CurrentSummonIds(intent));
-                    if (ids.Count == 0)
-                    {
-                        return;
-                    }
+                minus.onClick.AddListener(() => RemoveSummonCandidate(intent, candidateIndex));
+            }
+        }
 
-                    ids.RemoveAt(ids.Count - 1);
-                    WriteSummonIds(intent, ids);
-                    RefreshIntentRowsDeferred();
-                });
-            }
-            else
+        /// <summary>「＋」行：加一位候选（先填第一个敌人，再用上面的下拉改）。</summary>
+        private void CreateSummonAddRow(EnemyIntentDefinition intent, int rowIndex)
+        {
+            GameObject go = Instantiate(goRowTemplate.gameObject, goEditContent, false);
+            go.SetActive(true);
+            go.name = "Row_" + rowIndex;
+            ((RectTransform)go.transform).anchoredPosition =
+                new Vector2(0f, -6f - rowIndex * (RowHeight + RowGap));
+            m_PoolFieldRows.Add(go);
+
+            var label = go.transform.Find("txtLabel") != null
+                ? go.transform.Find("txtLabel").GetComponent<TextMeshProUGUI>() : null;
+            var input = go.transform.Find("inputField");
+            var dropdown = go.transform.Find("dropdown");
+            var minus = go.transform.Find("btnMinus");
+            var plus = go.transform.Find("btnPlus") != null
+                ? go.transform.Find("btnPlus").GetComponent<Button>() : null;
+
+            if (label != null) label.text = "召唤候选";
+            if (input != null) input.gameObject.SetActive(false);
+            if (dropdown != null) dropdown.gameObject.SetActive(false);
+            if (minus != null) minus.gameObject.SetActive(false);
+
+            if (plus != null)
             {
-                // 没有「-」按钮时，再点一次已选中的单位可以把它移掉
-                dropdown.gameObject.SetActive(true);
+                plus.gameObject.SetActive(true);
+                plus.onClick.RemoveAllListeners();
+                plus.onClick.AddListener(() => AddSummonCandidate(intent));
             }
+        }
+
+        private void AddSummonCandidate(EnemyIntentDefinition intent)
+        {
+            if (m_Enemies.Count == 0)
+            {
+                SetStatus("没有可召唤的敌人");
+                return;
+            }
+
+            List<int> ids = ParseEnemyIds(CurrentSummonIds(intent));
+            ids.Add(m_Enemies[0].Id);
+            WriteSummonIds(intent, ids);
+            RefreshIntentRowsDeferred();
+        }
+
+        private void SetSummonCandidate(EnemyIntentDefinition intent, int candidateIndex, int enemyId)
+        {
+            List<int> ids = ParseEnemyIds(CurrentSummonIds(intent));
+            if (candidateIndex < 0 || candidateIndex >= ids.Count)
+            {
+                return;
+            }
+
+            ids[candidateIndex] = enemyId;
+            WriteSummonIds(intent, ids);
+        }
+
+        private void RemoveSummonCandidate(EnemyIntentDefinition intent, int candidateIndex)
+        {
+            List<int> ids = ParseEnemyIds(CurrentSummonIds(intent));
+            if (candidateIndex < 0 || candidateIndex >= ids.Count)
+            {
+                return;
+            }
+
+            ids.RemoveAt(candidateIndex);
+            WriteSummonIds(intent, ids);
+            RefreshIntentRowsDeferred();
         }
 
         private static List<int> ParseEnemyIds(string raw)
@@ -2479,22 +2640,6 @@ namespace TurnCard.Game.UI
             }
 
             return ids;
-        }
-
-        private string SummonSummary(List<int> ids)
-        {
-            if (ids == null || ids.Count == 0)
-            {
-                return "（未选，点这里添加）";
-            }
-
-            var names = new List<string>(ids.Count);
-            foreach (int id in ids)
-            {
-                names.Add(EnemyName(id));
-            }
-
-            return "已选：" + string.Join(" / ", names) + "（点这里添加）";
         }
 
         private string CurrentSummonIds(EnemyIntentDefinition intent)

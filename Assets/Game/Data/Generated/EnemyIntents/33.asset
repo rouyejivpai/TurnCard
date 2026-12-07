@@ -25,3 +25,4 @@ MonoBehaviour:
   m_Icon: 
   m_SummonEnemyIds: 
   m_SummonCount: 1
+  m_SummonDistinct: 0

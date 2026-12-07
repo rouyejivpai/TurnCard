@@ -120,8 +120,9 @@ namespace TurnCard.Game.UI
                     List<int> candidates = intent.SummonCandidates;
                     string names = BuildEnemyNames(candidates);
                     int count = intent.SummonCount;
+                    string suffix = intent.SummonDistinct && count > 1 ? "（不重复）" : string.Empty;
                     body = candidates.Count > 1
-                        ? $"从 {names} 中随机召唤 {count} 只"
+                        ? $"从 {names} 中随机召唤 {count} 只{suffix}"
                         : $"召唤 {count} 只{names}";
                     title = "召唤意图";
                     break;

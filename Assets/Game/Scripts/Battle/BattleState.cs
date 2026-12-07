@@ -2853,7 +2853,8 @@ namespace TurnCard.Game.Battle
                         break;
 
                     case Data.EnemyIntentType.Summon:
-                        SummonEnemies(intent.SummonCandidates, intent.SummonCount, log);
+                        SummonEnemies(intent.SummonCandidates, intent.SummonCount,
+                            intent.SummonDistinct, log);
                         break;
                 }
 
@@ -3052,15 +3053,35 @@ namespace TurnCard.Game.Battle
         }
 
         /// <summary>
-        /// 召唤：从候选里随机抽敌人上场。召唤物当回合不行动（意图队列下一轮才走），
+        /// 召唤：从候选里抽敌人上场。召唤物当回合不行动（意图队列下一轮才走），
         /// 场上最多 <see cref="MaxEnemiesOnField"/> 个，满了就挤掉多余的。
+        /// <paramref name="distinct"/> = true 时一次召唤多只彼此不重复（候选不够就少召）。
         /// </summary>
-        public void SummonEnemies(IReadOnlyList<int> candidateIds, int count, List<string> log)
+        public void SummonEnemies(IReadOnlyList<int> candidateIds, int count, bool distinct, List<string> log)
         {
             if (candidateIds == null || candidateIds.Count == 0)
             {
                 log?.Add("召唤失败：这条意图没有配置候选敌人");
                 return;
+            }
+
+            var pool = new List<int>(candidateIds);
+            if (distinct)
+            {
+                // 不重复：把候选洗一遍，按顺序取；取完就停
+                for (int i = pool.Count - 1; i > 0; i--)
+                {
+                    int j = UnityEngine.Random.Range(0, i + 1);
+                    int swap = pool[i];
+                    pool[i] = pool[j];
+                    pool[j] = swap;
+                }
+
+                if (count > pool.Count)
+                {
+                    log?.Add($"候选只有 {pool.Count} 个，最多各召唤一只");
+                    count = pool.Count;
+                }
             }
 
             int added = 0;
@@ -3072,7 +3093,9 @@ namespace TurnCard.Game.Battle
                     break;
                 }
 
-                int definitionId = candidateIds[UnityEngine.Random.Range(0, candidateIds.Count)];
+                int definitionId = distinct
+                    ? pool[i]
+                    : pool[UnityEngine.Random.Range(0, pool.Count)];
                 EnemyDefinition definition = FindEnemyDefinition(definitionId);
                 if (definition == null)
                 {

@@ -112,6 +112,9 @@ namespace TurnCard.Game.Data
         [Tooltip("召唤意图：一次召唤几只（每只独立随机，留空按 1）")]
         [SerializeField] private int m_SummonCount = 1;
 
+        [Tooltip("召唤意图：一次召唤多只时是否各不相同（不重复地抽候选）")]
+        [SerializeField] private bool m_SummonDistinct;
+
         public int Id => m_Id;
         public int EnemyId => m_EnemyId;
         public CardFaceSide Form => string.Equals(m_Form, "back", System.StringComparison.OrdinalIgnoreCase)
@@ -135,6 +138,9 @@ namespace TurnCard.Game.Data
 
         /// <summary>召唤意图：一次召唤几只（最少 1）。</summary>
         public int SummonCount => Mathf.Max(1, m_SummonCount);
+
+        /// <summary>召唤意图：一次召唤多只时是否各不相同。</summary>
+        public bool SummonDistinct => m_SummonDistinct;
 
         /// <summary>
         /// 召唤意图的候选敌人 id 列表（分隔符接受 ; , | 和空白）。
