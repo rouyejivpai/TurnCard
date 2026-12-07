@@ -26,7 +26,7 @@ MonoBehaviour:
   m_TriggerAction: 0
   m_TriggerCount: 0
   m_RuleBlock: 
-  m_TriggerEffect: buff_self:1,1,4
+  m_TriggerEffect: buff_self:1,1,5
   m_DecayTrigger: 0
   m_DecayStacks: 0
   m_Hidden: 0

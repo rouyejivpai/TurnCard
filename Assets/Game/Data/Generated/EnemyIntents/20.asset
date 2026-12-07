@@ -19,7 +19,7 @@ MonoBehaviour:
   m_Value: 5
   m_Hits: 1
   m_BuffId: 1
-  m_BuffStacks: 5
+  m_BuffStacks: 6
   m_BuffTarget: 1
   m_Turns: -1
   m_Icon: 

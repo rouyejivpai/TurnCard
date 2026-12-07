@@ -2,45 +2,45 @@
     "entries": [
         {
             "table": "Cards",
-            "hash": "A60CB0986DD127A0D31E9427AEAE0A785487DE369770C595FFBC6E210115EA5B",
+            "hash": "51E7B8C3D25928EDBE6B2A6556F2E01453411AF7DE051067FBF492453C9ED94B",
             "rows": 39,
-            "generatedAt": "2026-12-08 01:53:02"
+            "generatedAt": "2026-12-08 01:59:01"
         },
         {
             "table": "Enemies",
             "hash": "6048466C61D237E931CA79F6ACD9EA6D75F4D3BA7D4DF36F3BAAC0F27E3F09D1",
             "rows": 24,
-            "generatedAt": "2026-12-08 01:53:02"
+            "generatedAt": "2026-12-08 01:59:01"
         },
         {
             "table": "Keywords",
             "hash": "8618200877F3E1A6EF5BBAC1DB348A8FCDE20578336346476A26A0E86768A26D",
             "rows": 4,
-            "generatedAt": "2026-12-08 01:53:02"
+            "generatedAt": "2026-12-08 01:59:01"
         },
         {
             "table": "StarterDeck",
             "hash": "C89797113E9F03E4D5E5116A554990003676359C3AB73A691C746F208E7988FE",
             "rows": 17,
-            "generatedAt": "2026-12-08 01:53:02"
+            "generatedAt": "2026-12-08 01:59:01"
         },
         {
             "table": "EnemyIntents",
-            "hash": "B98FDAB0BD2CD690CFFA9B9D76B18C16393E1F23C2368FE1990A4760EE4A4937",
+            "hash": "BF2F48FE71C990005D6C4CD67D8BE0D3029690B2F672C2D477B8730F97650B8E",
             "rows": 109,
-            "generatedAt": "2026-12-08 01:53:02"
+            "generatedAt": "2026-12-08 01:59:01"
         },
         {
             "table": "Encounters",
             "hash": "2A50C0A66DF32C3A8FF3A9A5AE781504BC6289743477A94BD6153E7B39AE16B7",
             "rows": 25,
-            "generatedAt": "2026-12-08 01:53:02"
+            "generatedAt": "2026-12-08 01:59:01"
         },
         {
             "table": "Buffs",
-            "hash": "01C3309644C68DC7EE8450D569083CED9E41CD539EB2FA0B7223E1A57A7EA278",
+            "hash": "5A0BE6519B9ECD74BDF03B66A3CFEB42A8EBEAB4C308E7F25A5E27E7B58D8FDA",
             "rows": 40,
-            "generatedAt": "2026-12-08 01:53:02"
+            "generatedAt": "2026-12-08 01:59:01"
         }
     ]
 }

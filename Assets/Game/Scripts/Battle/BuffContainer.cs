@@ -340,17 +340,10 @@ namespace TurnCard.Game.Battle
                     continue;
                 }
 
-                // 刚挂上的那层在「回合开始」时先豁免一次（否则本回合刚施加的虚弱会被立刻抹掉）；
-                // 回合结束类的衰减不豁免——临时力量这类就是要当回合消失的。
-                if (buff.Fresh)
-                {
-                    bool exempt = trigger == Data.BuffTrigger.TurnStart;
-                    buff.Fresh = false;
-                    if (exempt)
-                    {
-                        continue;
-                    }
-                }
+                // 不做「刚挂上豁免」：每到这个时机就掉一层。
+                // 层数 = 持续回合数，所以配置时要把「想在 N 个回合里生效」写成 N+1 层
+                // （挂上之后到它自己的回合开始会先掉一次）。
+                buff.Fresh = false;
 
                 buff.Stacks -= buff.Definition.DecayStacks;
                 dirty = true;
