@@ -25,6 +25,7 @@ MonoBehaviour:
   m_FrontHp: 1
   m_FrontAttack: 0
   m_FrontDescription: "\u4F1F\u5927\u7684\u5267\u4F5C_\u674E\u5C14\u738B"
+  m_FrontAbility: 
   m_FrontArt: {fileID: 0}
   m_Twin: 0
   m_PairId: 0
@@ -35,4 +36,5 @@ MonoBehaviour:
   m_BackHp: 1
   m_BackAttack: 0
   m_BackDescription: "\u4F1F\u5927\u7684\u5267\u4F5C_\u674E\u5C14\u738B"
+  m_BackAbility: 
   m_BackArt: {fileID: 0}

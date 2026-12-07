@@ -83,8 +83,22 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2c2db02c492041d4399eb54f2ca67f3e, type: 2}
   m_StarterDeck:
   - {fileID: 11400000, guid: 8198ec94807d6454d92548b7d5f75074, type: 2}
+  - {fileID: 11400000, guid: 4ed1e4b19f560494ab1452c149e5a97b, type: 2}
+  - {fileID: 11400000, guid: db5489bbce742b84bbc6f9bd1cca68be, type: 2}
+  - {fileID: 11400000, guid: e87d2603f6296fb408a6af1aae26ad6a, type: 2}
+  - {fileID: 11400000, guid: 3ae2ee878f2567249961c302d59c0231, type: 2}
+  - {fileID: 11400000, guid: 9505af79342c5d34b9f5f2bdd2bf5bef, type: 2}
+  - {fileID: 11400000, guid: e4b5d5577b5f486408201c9aa3219ee0, type: 2}
+  - {fileID: 11400000, guid: b1cef38f8e1411943a3164ba8ac2d94e, type: 2}
+  - {fileID: 11400000, guid: d51fcf1daaed7834fac5a04ea3e24c7e, type: 2}
   - {fileID: 11400000, guid: 9118c69603f28444791e2c751b31835a, type: 2}
   - {fileID: 11400000, guid: 82135e6b31277b1458cf511ef2fe87b0, type: 2}
+  - {fileID: 11400000, guid: d81a569b962476243bfe2aa3506ddba5, type: 2}
+  - {fileID: 11400000, guid: 55ff3c8a1cd79dc4e9c0e9bf467434fd, type: 2}
+  - {fileID: 11400000, guid: fadefd9ca39a298428ae67cb2c8b9eb3, type: 2}
+  - {fileID: 11400000, guid: 41a8cf635e2fb234397aa0b95b1aec35, type: 2}
+  - {fileID: 11400000, guid: b44058d8861da0e41903626d3585d374, type: 2}
+  - {fileID: 11400000, guid: 2afd725b075400e418d453b025ed8438, type: 2}
   m_EnemyIntents:
   - {fileID: 11400000, guid: daa1efedc99d8cf4daec459d00a670fc, type: 2}
   - {fileID: 11400000, guid: ff935c5c7e81bf544af9546fe5f1106f, type: 2}
@@ -94,6 +108,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e49c8afc2756c5a4abfa1c0f75b1c250, type: 2}
   - {fileID: 11400000, guid: b04e5dd1e6e124b45b357a5e78e7604c, type: 2}
   - {fileID: 11400000, guid: f2caa970692a8da4094d621cf86db3b5, type: 2}
+  - {fileID: 11400000, guid: 50a5e11344375ee4d9e05b483cc7f211, type: 2}
+  - {fileID: 11400000, guid: 226193bd3f6a53e44b8d08e60efcb845, type: 2}
   - {fileID: 11400000, guid: f21394792da265d4ab2e8064cb1d1e3c, type: 2}
   - {fileID: 11400000, guid: 94c43aa2e73d5404883e4765ae81ea77, type: 2}
   - {fileID: 11400000, guid: da15b13e67e7c534aa111be543fa341c, type: 2}
@@ -250,6 +266,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 15ab21fea23574c4e813af80d82096f5, type: 2}
   - {fileID: 11400000, guid: 807ce3ac1609fb94ead0026c16f27319, type: 2}
   - {fileID: 11400000, guid: cbc79bb9b43d36d4aa1688a31c0d9d3f, type: 2}
+  - {fileID: 11400000, guid: 3e25ad7b498a4284dabcfbd4ea17fd68, type: 2}
   - {fileID: 11400000, guid: 8935323beaef89a4fa145a2fc46cb9ff, type: 2}
   - {fileID: 11400000, guid: c3509b0f23fcb274eb49a567a2c7ee2f, type: 2}
   - {fileID: 11400000, guid: 3a622652474ced640b6da35a0c3e4ca3, type: 2}

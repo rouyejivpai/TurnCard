@@ -25,6 +25,7 @@ MonoBehaviour:
   m_FrontHp: 20
   m_FrontAttack: 0
   m_FrontDescription: "\u6545\u4E8B\u7684\u6982\u5FF5"
+  m_FrontAbility: 
   m_FrontArt: {fileID: 21300000, guid: 875631197b745334abe6085e261897d1, type: 3}
   m_Twin: 0
   m_PairId: 0
@@ -36,4 +37,5 @@ MonoBehaviour:
   m_BackHp: 20
   m_BackAttack: 0
   m_BackDescription: "\u6545\u4E8B\u7684\u6982\u5FF5"
+  m_BackAbility: 
   m_BackArt: {fileID: 21300000, guid: c8422384a0c2c4d468aee37a234aed73, type: 3}

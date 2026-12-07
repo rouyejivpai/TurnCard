@@ -173,9 +173,8 @@ namespace TurnCard.Game.Battle
 
             if (Side == CardFaceSide.Front)
             {
-                int before = Hp;
-                Side = CardFaceSide.Back;
-                Hp = ResolveFlipHp(before);
+                // 自伤把正面打空：走统一的「死亡翻面」（双生 = 整只死亡，独立血条 = 换面满血）
+                EnterBackFormOnDeath();
                 return;
             }
 
@@ -189,7 +188,10 @@ namespace TurnCard.Game.Battle
         /// <summary>本回合有没有对玩家造成过伤害（「未造成伤害」类特性用）。</summary>
         public bool DealtDamageThisTurn { get; set; }
 
-        /// <summary>按配置的策略算出翻面后的血量。</summary>
+        /// <summary>
+        /// 按配置的策略算出**非致命**翻面后的血量（buff 强制翻面走这里，此时血量仍大于 0）。
+        /// 死亡翻面不走这里，见 <see cref="ResolveDeathFlipHp"/>。
+        /// </summary>
         private int ResolveFlipHp(int current)
         {
             switch (Definition.FlipHpMode)
@@ -217,6 +219,45 @@ namespace TurnCard.Game.Battle
             Side = Side == CardFaceSide.Front ? CardFaceSide.Back : CardFaceSide.Front;
             Hp = ResolveFlipHp(current);
             return true;
+        }
+
+        /// <summary>
+        /// 正面被打空（或被自伤打空）时的统一处理。
+        /// 双生（twin）：正反共用一条血条，正面归零即整只单位死亡，不翻面；
+        /// 独立血条：翻到背面，用背面自己的满血重新登场。
+        /// 返回是否真的发生了翻面。
+        /// </summary>
+        private bool EnterBackFormOnDeath()
+        {
+            if (Definition != null && Definition.Twin)
+            {
+                Hp = 0;
+                IsDead = true;
+                return false;
+            }
+
+            Side = CardFaceSide.Back;
+            Hp = ResolveDeathFlipHp();
+            return true;
+        }
+
+        /// <summary>
+        /// 死亡翻面时的入场血量。调用时 <see cref="Side"/> 已经是背面，
+        /// 所以 <see cref="Form"/> 的 MaxHp 就是背面自己的上限。
+        /// inherit 的含义是「继承翻面时的当前血量」，但死亡翻面时血量已经归零，
+        /// 没有可继承的值，因此同样退回背面满血（否则会退化成一滴血）。
+        /// </summary>
+        private int ResolveDeathFlipHp()
+        {
+            switch (Definition.FlipHpMode)
+            {
+                case EnemyFlipHpMode.Own:
+                case EnemyFlipHpMode.Inherit:
+                    return Form.MaxHp;
+
+                default:
+                    return Math.Max(1, (int)Math.Round(Form.MaxHp * Definition.FlipHpRatio));
+            }
         }
 
         /// <summary>身上的 buff（加攻、易伤、护盾等）。</summary>
@@ -305,11 +346,8 @@ namespace TurnCard.Game.Battle
 
             if (Side == CardFaceSide.Front)
             {
-                // 第一形态被打空：按配置的翻面血量策略进入第二形态
-                int before = Hp;
-                Side = CardFaceSide.Back;
-                Hp = ResolveFlipHp(before);
-                return true;
+                // 第一形态被打空：双生（共用一条血条）整只死亡；独立血条则换到背面并用自己的满血
+                return EnterBackFormOnDeath();
             }
 
             Hp = 0;
@@ -2708,7 +2746,8 @@ namespace TurnCard.Game.Battle
 
                         if (intent.BuffTarget == BuffTarget.AllAllies)
                         {
-                            int stacks = Math.Max(1, intent.Value);
+                            // 层数以 buffStacks 列为准（留空 = 1 层）；value 列在 buff 类意图里不参与层数
+                            int stacks = intent.BuffStacks;
                             foreach (EnemyInstance ally in m_Enemies)
                             {
                                 if (ally == null || ally.IsDead)
@@ -2725,8 +2764,8 @@ namespace TurnCard.Game.Battle
 
                         bool onSelf = intent.BuffTarget == BuffTarget.Self;
                         BuffContainer target = onSelf ? enemy.Buffs : PlayerBuffs;
-                        target.Add(buff, Math.Max(1, intent.Value), intent.Turns);
-                        log.Add($"{enemy.Form.DisplayName} {(onSelf ? "获得" : "施加")} {buff.DisplayName} x{Math.Max(1, intent.Value)}");
+                        target.Add(buff, intent.BuffStacks, intent.Turns);
+                        log.Add($"{enemy.Form.DisplayName} {(onSelf ? "获得" : "施加")} {buff.DisplayName} x{intent.BuffStacks}");
                         break;
                     }
 
@@ -2763,7 +2802,7 @@ namespace TurnCard.Game.Battle
                             break;
                         }
 
-                        int stacks = Math.Max(1, intent.Value);
+                        int stacks = intent.BuffStacks;
                         foreach (EnemyInstance ally in m_Enemies)
                         {
                             if (ally == null || ally.IsDead)

@@ -29,3 +29,4 @@ MonoBehaviour:
   m_DecayTrigger: 2
   m_DecayStacks: 99
   m_Hidden: 0
+  m_IsAbility: 0
