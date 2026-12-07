@@ -2608,6 +2608,9 @@ namespace TurnCard.Game.UI
 
             ids[candidateIndex] = enemyId;
             WriteSummonIds(intent, ids);
+
+            // 选到已有候选时会被去重，行数要跟着变，所以延迟重建一次
+            RefreshIntentRowsDeferred();
         }
 
         private void RemoveSummonCandidate(EnemyIntentDefinition intent, int candidateIndex)
