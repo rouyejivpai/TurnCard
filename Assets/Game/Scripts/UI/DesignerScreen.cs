@@ -798,8 +798,9 @@ namespace TurnCard.Game.UI
             }
 
             Canvas.ForceUpdateCanvases();
-            float width = Mathf.Max(220f, goEditContent.rect.width - 16f);
+            float width = Mathf.Max(260f, goEditContent.rect.width - 16f);
             float y = topHeight + 6f;
+            int enemyId = enemy.Id;
 
             // 标题按钮：一次打开该敌人的全部意图；没有意图时点它就是新增
             Button header = Instantiate(btnItemTemplate, goEditContent, false);
@@ -809,10 +810,11 @@ namespace TurnCard.Game.UI
             headerRect.sizeDelta = new Vector2(width, ListItemHeight);
             headerRect.anchoredPosition = new Vector2(0f, -y);
             SetButtonCaption(header, intents.Count > 0
-                ? "怪物意图 " + intents.Count + " 条 · 点这里编辑"
+                ? "怪物意图 " + intents.Count + " 条 · " +
+                  (enemy.IntentMode == EnemyIntentMode.Sequence ? "顺序" : "随机") +
+                  " · 点这里编辑"
                 : "怪物意图：还没有 · 点这里新增");
             SetListItemArt(header, EnemyArt(enemy.Id));
-            int enemyId = enemy.Id;
             header.onClick.RemoveAllListeners();
             header.onClick.AddListener(() =>
             {
@@ -828,26 +830,252 @@ namespace TurnCard.Game.UI
             m_EnemyIntentRows.Add(header.gameObject);
             y += ListItemHeight + ListItemGap;
 
-            for (int i = 0; i < intents.Count; i++)
+            // 状态机视图：正面 / 背面各一条循环队列，翻面就是切到另一面从头开始
+            List<EnemyIntentDefinition> front = IntentsForEnemyForm(enemy, CardFaceSide.Front);
+            List<EnemyIntentDefinition> back = IntentsForEnemyForm(enemy, CardFaceSide.Back);
+
+            bool twoColumns = width >= 460f;
+            float gap = 12f;
+            float colWidth = twoColumns ? (width - gap) * 0.5f : width;
+            float leftX = twoColumns ? -(colWidth + gap) * 0.5f : 0f;
+            float rightX = twoColumns ? (colWidth + gap) * 0.5f : 0f;
+
+            float bottom;
+            if (twoColumns)
             {
-                IntentEntryEdit entry = intents[i];
-                int entryIndex = m_IntentEntries.IndexOf(entry);
-                Button item = Instantiate(btnItemTemplate, goEditContent, false);
-                item.gameObject.SetActive(true);
-                item.name = "IntentRow_" + i;
-                var rect = (RectTransform)item.transform;
-                rect.sizeDelta = new Vector2(width, ListItemHeight);
-                rect.anchoredPosition = new Vector2(0f, -y);
-                SetButtonCaption(item, "· " + DescribeIntent(entry.Asset));
-                SetListItemArt(item, null);
-                int captured = entryIndex;
-                item.onClick.RemoveAllListeners();
-                item.onClick.AddListener(() => JumpToIntents(enemyId, captured));
-                m_EnemyIntentRows.Add(item.gameObject);
-                y += ListItemHeight + ListItemGap;
+                float leftBottom = BuildIntentColumn(enemy, front, "正面", leftX, y, colWidth, enemyId);
+                float rightBottom = BuildIntentColumn(enemy, back, "背面", rightX, y, colWidth, enemyId);
+                bottom = Mathf.Max(leftBottom, rightBottom);
+            }
+            else
+            {
+                float firstBottom = BuildIntentColumn(enemy, front, "正面", 0f, y, width, enemyId);
+                bottom = BuildIntentColumn(enemy, back, "背面", 0f, firstBottom, width, enemyId);
             }
 
-            return y + 4f;
+            // 翻面去向说明：把「哪一面的第几条会翻到对面」写清楚
+            bottom += 2f;
+            bottom = AddFlipNotes(front, "正面", "背面", width, bottom);
+            bottom = AddFlipNotes(back, "背面", "正面", width, bottom);
+
+            return bottom + 6f;
+        }
+
+        private List<EnemyIntentDefinition> IntentsForEnemyForm(EnemyDefinition enemy, CardFaceSide form)
+        {
+            var list = new List<EnemyIntentDefinition>();
+            foreach (IntentEntryEdit entry in m_IntentEntries)
+            {
+                if (entry.Asset != null && entry.Asset.EnemyId == enemy.Id && entry.Asset.Form == form)
+                {
+                    list.Add(entry.Asset);
+                }
+            }
+
+            list.Sort((a, b) => a.Id.CompareTo(b.Id));
+            return list;
+        }
+
+        /// <summary>
+        /// 画一面的意图链：标题 → ①→②→… →「走完回到 ①」。
+        /// 每个节点可点，点了跳到意图页并选中它。返回这一列结束时的 y。
+        /// </summary>
+        private float BuildIntentColumn(EnemyDefinition enemy, List<EnemyIntentDefinition> intents,
+            string formName, float x, float y, float width, int enemyId)
+        {
+            Color accent = formName == "正面"
+                ? new Color(0.20f, 0.30f, 0.42f)
+                : new Color(0.38f, 0.26f, 0.30f);
+
+            CreateFlowLabel(formName + " · " + (intents.Count == 0 ? "没有意图" : intents.Count + " 条"),
+                x, y, width, 30f, accent);
+            y += 34f;
+
+            if (intents.Count == 0)
+            {
+                CreateFlowLabel("（点上面「怪物意图」里新增）", x, y, width, 26f, null);
+                return y + 30f;
+            }
+
+            for (int i = 0; i < intents.Count; i++)
+            {
+                EnemyIntentDefinition intent = intents[i];
+                int entryIndex = m_IntentEntries.IndexOf(
+                    m_IntentEntries.Find(e => ReferenceEquals(e.Asset, intent)));
+                Color chipColor = IntentTypeColor(intent.Intent);
+                Button chip = CreateFlowChip(
+                    "Flow_" + formName + "_" + i,
+                    OrderMark(i) + " " + IntentChipText(intent),
+                    x, y, width, 34f, chipColor);
+                int captured = entryIndex;
+                chip.onClick.RemoveAllListeners();
+                chip.onClick.AddListener(() => JumpToIntents(enemyId, captured));
+                y += 34f;
+
+                // 节点之间画箭头；最后一个直接接「循环」说明
+                if (i < intents.Count - 1)
+                {
+                    CreateFlowLabel("↓", x, y, width, 20f, null);
+                    y += 20f;
+                }
+            }
+
+            CreateFlowLabel("↺ 走完回到 " + formName + " " + OrderMark(0), x, y + 2f, width, 26f, null);
+            return y + 32f;
+        }
+
+        private float AddFlipNotes(List<EnemyIntentDefinition> intents, string fromForm, string toForm,
+            float width, float y)
+        {
+            for (int i = 0; i < intents.Count; i++)
+            {
+                if (intents[i].Intent != EnemyIntentType.FlipSelf)
+                {
+                    continue;
+                }
+
+                CreateFlowLabel("⇢ " + fromForm + " " + OrderMark(i) + " 翻面后，从" + toForm + " " + OrderMark(0) + " 重新开始",
+                    0f, y, width, 26f, new Color(0.24f, 0.34f, 0.46f));
+                y += 30f;
+            }
+
+            return y;
+        }
+
+        private Button CreateFlowChip(string name, string caption, float x, float y, float width,
+            float height, Color color)
+        {
+            Button chip = Instantiate(btnItemTemplate, goEditContent, false);
+            chip.gameObject.SetActive(true);
+            chip.name = name;
+            var rect = (RectTransform)chip.transform;
+            rect.anchorMin = new Vector2(0.5f, 1f);
+            rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.sizeDelta = new Vector2(width, height);
+            rect.anchoredPosition = new Vector2(x, -y);
+
+            var image = chip.GetComponent<Image>();
+            if (image != null)
+            {
+                image.color = color;
+            }
+
+            SetButtonCaption(chip, caption);
+            SetListItemArt(chip, null);
+            m_EnemyIntentRows.Add(chip.gameObject);
+            return chip;
+        }
+
+        private void CreateFlowLabel(string caption, float x, float y, float width, float height, Color? color)
+        {
+            Button label = CreateFlowChip("FlowLabel", caption, x, y, width, height,
+                color ?? new Color(0.13f, 0.15f, 0.20f));
+            label.interactable = false;
+        }
+
+        private static string OrderMark(int index)
+        {
+            const string marks = "①②③④⑤⑥⑦⑧⑨⑩";
+            return index >= 0 && index < marks.Length ? marks[index].ToString() : "(" + (index + 1) + ")";
+        }
+
+        private static Color IntentTypeColor(EnemyIntentType type)
+        {
+            switch (type)
+            {
+                case EnemyIntentType.Attack:
+                case EnemyIntentType.Debuff:
+                    return new Color(0.42f, 0.24f, 0.24f);
+
+                case EnemyIntentType.Buff:
+                case EnemyIntentType.ApplyBuff:
+                case EnemyIntentType.BuffAllies:
+                    return new Color(0.22f, 0.34f, 0.28f);
+
+                case EnemyIntentType.Heal:
+                    return new Color(0.20f, 0.36f, 0.26f);
+
+                case EnemyIntentType.Summon:
+                    return new Color(0.30f, 0.26f, 0.44f);
+
+                case EnemyIntentType.Stun:
+                    return new Color(0.38f, 0.34f, 0.18f);
+
+                case EnemyIntentType.FlipSelf:
+                    return new Color(0.22f, 0.32f, 0.46f);
+
+                case EnemyIntentType.Defend:
+                    return new Color(0.24f, 0.29f, 0.38f);
+
+                default:
+                    return new Color(0.26f, 0.26f, 0.30f);
+            }
+        }
+
+        /// <summary>节点上的短文案：① 攻击 3×1 / ② 施buff 力量×2 / ③ 召唤 傀儡×1。</summary>
+        private string IntentChipText(EnemyIntentDefinition intent)
+        {
+            switch (intent.Intent)
+            {
+                case EnemyIntentType.Attack:
+                    return "攻击 " + intent.Value + "×" + intent.Hits;
+
+                case EnemyIntentType.Defend:
+                    return "防御 " + intent.Value;
+
+                case EnemyIntentType.Buff:
+                    return "强化 攻击+" + Mathf.Max(1, intent.Value);
+
+                case EnemyIntentType.Debuff:
+                    return "易伤 " + Mathf.Max(1, intent.Value);
+
+                case EnemyIntentType.Heal:
+                    return "治疗 " + Mathf.Max(1, intent.Value);
+
+                case EnemyIntentType.ApplyBuff:
+                case EnemyIntentType.BuffAllies:
+                    return "施buff " + BuffName(intent.BuffId) + "×" + intent.BuffStacks;
+
+                case EnemyIntentType.Stun:
+                    return "眩晕";
+
+                case EnemyIntentType.FlipSelf:
+                    return "翻面 ⇢";
+
+                case EnemyIntentType.Summon:
+                    return "召唤 " + SummonNames(intent) + "×" + intent.SummonCount +
+                           (intent.SummonDistinct && intent.SummonCount > 1 ? " 不重复" : string.Empty);
+
+                default:
+                    return "特殊 " + intent.Value;
+            }
+        }
+
+        private string BuffName(int buffId)
+        {
+            EnsureDesignerBuffs();
+            foreach (BuffDefinition buff in m_DesignerBuffs)
+            {
+                if (buff.Id == buffId)
+                {
+                    return buff.DisplayName;
+                }
+            }
+
+            return buffId > 0 ? "buff " + buffId : "buff";
+        }
+
+        private string SummonNames(EnemyIntentDefinition intent)
+        {
+            List<int> ids = intent.SummonCandidates;
+            var names = new List<string>(ids.Count);
+            foreach (int id in ids)
+            {
+                names.Add(EnemyName(id));
+            }
+
+            return names.Count > 0 ? string.Join("/", names) : "未配置";
         }
 
         /// <summary>从敌人页跳到意图页，并只显示这个敌人的意图。</summary>
