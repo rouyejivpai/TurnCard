@@ -16,7 +16,7 @@ namespace TurnCard.Game.UI
 
         /// <summary>卡牌特效挂点：比卡面外扩一圈，特效画在这里就不会被卡面矩形裁出硬边。</summary>
         private const string AnchorName = "FxAnchor";
-        private const float FxPadding = 28f;
+        private static float FxPadding => DrainFxSettings.Current.Padding;
 
         private static Material s_CardMaterial;
         private static Material s_BeamMaterial;
@@ -43,7 +43,7 @@ namespace TurnCard.Game.UI
                     s_MarkMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
                     s_MarkMaterial.SetFloat("_EdgeOnly", 1f);
                     s_MarkMaterial.SetFloat("_Progress", -1f);
-                    s_MarkMaterial.SetFloat("_Intensity", 1.0f);
+                    s_MarkMaterial.SetFloat("_Intensity", DrainFxSettings.Current.MarkIntensity);
                 }
 
                 return s_MarkMaterial;
@@ -113,16 +113,18 @@ namespace TurnCard.Game.UI
             group.blocksRaycasts = false;
             group.interactable = false;
 
+            DrainFxSettings cfg = DrainFxSettings.Current;
+
             var cardMaterial = new Material(cardBase) { name = "CardDrain(Runtime)" };
             // 关键：噪声贴图必须显式绑上，否则采样到全黑，雾气 alpha 恒为 0（完全不可见）
             cardMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
             cardMaterial.SetFloat("_Progress", 0f);
-            cardMaterial.SetFloat("_Intensity", 1.15f);
+            cardMaterial.SetFloat("_Intensity", cfg.MistIntensity);
 
             var beamMaterial = new Material(beamBase) { name = "DrainBeam(Runtime)" };
             beamMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
             beamMaterial.SetFloat("_Progress", 0f);
-            beamMaterial.SetFloat("_Intensity", 1.25f);
+            beamMaterial.SetFloat("_Intensity", cfg.BeamIntensity);
 
             // 卡面雾：挂在卡牌的特效挂点上（外扩一圈），不会被卡面矩形裁出硬边
             RectTransform anchor = GetFxAnchor(caster.Rect);
@@ -138,21 +140,21 @@ namespace TurnCard.Game.UI
 
             // 光束：从玩家血条指向敌卡
             RawImage beam = CreateQuad(hostRect, "Beam", beamMaterial);
-            PlaceBeam(beam.rectTransform, hostRect, canvas, playerHpBar, caster.Rect);
+            PlaceBeam(beam.rectTransform, hostRect, canvas, playerHpBar, caster.Rect, cfg.BeamWidth);
 
             Sequence seq = DOTween.Sequence();
 
             // 雾：扫过 + 亮度衰减
             seq.Join(DOTween.To(() => cardMaterial.GetFloat("_Progress"),
-                v => cardMaterial.SetFloat("_Progress", v), 1.15f, 0.55f).SetEase(Ease.OutQuad));
-            seq.Insert(0.15f, DOTween.To(() => cardMaterial.GetFloat("_Intensity"),
-                v => cardMaterial.SetFloat("_Intensity", v), 0f, 0.6f));
+                v => cardMaterial.SetFloat("_Progress", v), 1.15f, cfg.MistSweep).SetEase(Ease.OutQuad));
+            seq.Insert(cfg.MistSweep * 0.27f, DOTween.To(() => cardMaterial.GetFloat("_Intensity"),
+                v => cardMaterial.SetFloat("_Intensity", v), 0f, cfg.MistFade));
 
             // 光束：生长 → 亮度衰减
             seq.Join(DOTween.To(() => beamMaterial.GetFloat("_Progress"),
-                v => beamMaterial.SetFloat("_Progress", v), 1f, 0.34f).SetEase(Ease.OutCubic));
-            seq.Insert(0.4f, DOTween.To(() => beamMaterial.GetFloat("_Intensity"),
-                v => beamMaterial.SetFloat("_Intensity", v), 0f, 0.45f));
+                v => beamMaterial.SetFloat("_Progress", v), 1f, cfg.BeamGrow).SetEase(Ease.OutCubic));
+            seq.Insert(cfg.BeamGrow + 0.06f, DOTween.To(() => beamMaterial.GetFloat("_Intensity"),
+                v => beamMaterial.SetFloat("_Intensity", v), 0f, cfg.BeamFade));
 
             seq.OnComplete(() =>
             {
@@ -189,7 +191,7 @@ namespace TurnCard.Game.UI
         }
 
         private static void PlaceBeam(RectTransform beam, RectTransform host, Canvas canvas,
-            RectTransform from, RectTransform to)
+            RectTransform from, RectTransform to, float width)
         {
             Camera cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
 
@@ -200,7 +202,7 @@ namespace TurnCard.Game.UI
 
             beam.pivot = new Vector2(0.5f, 0f);
             beam.anchoredPosition = fromLocal;
-            beam.sizeDelta = new Vector2(34f, Mathf.Max(1f, length));
+            beam.sizeDelta = new Vector2(Mathf.Max(1f, width), Mathf.Max(1f, length));
             beam.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f);
         }
 

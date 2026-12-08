@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5eb37ab7fb9c37d45b4c2ddb5eafefdc, type: 3}
+  m_Name: DrainFxSettings
+  m_EditorClassIdentifier: 
+  m_Padding: 28
+  m_MistIntensity: 1.15
+  m_MarkIntensity: 1
+  m_BeamIntensity: 1.25
+  m_BeamWidth: 34
+  m_MistSweep: 0.55
+  m_MistFade: 0.6
+  m_BeamGrow: 0.34
+  m_BeamFade: 0.45

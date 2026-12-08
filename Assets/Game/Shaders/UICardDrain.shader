@@ -16,6 +16,10 @@ Shader "TurnCard/UICardDrain"
         _Warp ("Warp", Range(0, 1)) = 0.22
         _Softness ("Softness", Range(0.01, 1)) = 0.35
         _CardEdge ("Card Edge (xy ratio to quad)", Vector) = (1, 1, 0, 0)
+        _InnerFalloff ("Inner Falloff (x card half)", Range(0.05, 1.5)) = 0.55
+        _OuterFalloff ("Outer Falloff (x padding)", Range(0.05, 2)) = 0.9
+        _FarStart ("Far Fade Start", Range(0, 1)) = 0.5
+        _FarEnd ("Far Fade End", Range(0, 1)) = 0.95
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -88,6 +92,10 @@ Shader "TurnCard/UICardDrain"
             float _Warp;
             float _Softness;
             float4 _CardEdge;
+            float _InnerFalloff;
+            float _OuterFalloff;
+            float _FarStart;
+            float _FarEnd;
 
             v2f vert(appdata_t v)
             {
@@ -126,8 +134,8 @@ Shader "TurnCard/UICardDrain"
                 // 向内、向外用不同的衰减宽度：
                 //   向外只有垫出来的那一圈（pad），要快；
                 //   向内是整张卡，太窄会导致「贴着卡边就透明」。
-                float innerWidth = max(0.001, min(b.x, b.y) * 0.55);
-                float outerWidth = max(0.001, pad * 0.9);
+                float innerWidth = max(0.001, min(b.x, b.y) * _InnerFalloff);
+                float outerWidth = max(0.001, pad * _OuterFalloff);
                 float width = dist >= 0.0 ? outerWidth : innerWidth;
 
                 float edgeAlpha = exp(-pow(dist / width, 2.0));
@@ -135,7 +143,7 @@ Shader "TurnCard/UICardDrain"
                 float outerFade = 1.0 - smoothstep(0.0, pad, max(dist, 0.0));
                 // 只有卡外才继续压暗；卡内不压，避免边缘一圈被「掏空」
                 float farFade = dist > 0.0
-                    ? 1.0 - smoothstep(0.5, 0.95, dist / pad)
+                    ? 1.0 - smoothstep(_FarStart, _FarEnd, dist / pad)
                     : 1.0;
 
                 float mask = edgeAlpha * outerFade;
