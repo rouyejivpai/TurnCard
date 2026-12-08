@@ -16,6 +16,8 @@ Shader "TurnCard/UICardDrain"
         _FlowSpeed ("Flow Speed", Float) = 0.18
         _Warp ("Warp", Range(0, 1)) = 0.22
         _Softness ("Softness", Range(0.01, 1)) = 0.35
+        _Threshold ("Sparse Threshold", Range(0, 1)) = 0.35
+        _Stretch ("Vertical Stretch", Range(0.2, 4)) = 1.8
         _CardEdge ("Card Edge (xy ratio to quad)", Vector) = (1, 1, 0, 0)
         _InnerFalloff ("Inner Falloff (x card half)", Range(0.05, 1.5)) = 0.55
         _OuterFalloff ("Outer Falloff (x padding)", Range(0.05, 2)) = 0.9
@@ -92,6 +94,8 @@ Shader "TurnCard/UICardDrain"
             float _FlowSpeed;
             float _Warp;
             float _Softness;
+            float _Threshold;
+            float _Stretch;
             float _Phase;
             float4 _CardEdge;
             float _InnerFalloff;
@@ -119,12 +123,14 @@ Shader "TurnCard/UICardDrain"
                 // 域扭曲：先取一层低频噪声扰动 UV，再取细节层
                 float2 n0 = tex2D(_NoiseTex, uv * _NoiseScale * 0.7 + flow).rg;
                 float2 warp = (n0 - 0.5) * _Warp;
-                float2 uv2 = uv * _NoiseScale + flow * 1.6 + warp;
+                // 纵向拉伸：烟是竖着走的丝，不是等比的云块
+                float2 uv2 = uv * float2(_NoiseScale, _NoiseScale * _Stretch) + flow * 1.6 + warp;
 
                 float n1 = tex2D(_NoiseTex, uv2).r;
                 float n2 = tex2D(_NoiseTex, uv2 * 2.3 + float2(t * 0.07, -t * 0.11)).g;
-                float mist = n1 * 0.62 + n2 * 0.38;
-                mist = smoothstep(0.5 - _Softness * 0.5, 0.5 + _Softness * 0.5, mist);
+                float mist = n1 * 0.8 + n2 * 0.2;
+                // 稀疏化：只留高值区域，中间调直接压成透明
+                mist = smoothstep(_Threshold, 1.0, mist);
 
                 // 卡面矩形 SDF：dist < 0 在卡内、0 在卡边、> 0 在卡外
                 float2 q = abs(uv - 0.5) * 2.0;

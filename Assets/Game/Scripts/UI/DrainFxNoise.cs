@@ -33,8 +33,8 @@ namespace TurnCard.Game.UI
                 filterMode = FilterMode.Bilinear,
             };
 
-            float[] r = ZoomCrop(Fbm(4, 5, 11), 2f);
-            float[] g = ZoomCrop(Fbm(6, 4, 977), 2f);
+            float[] r = Contrast(ZoomCrop(Fbm(4, 5, 11), 2f), 0.52f, 0.86f);
+            float[] g = Contrast(ZoomCrop(Fbm(6, 4, 977), 2f), 0.5f, 0.85f);
             float[] b = ZoomCrop(Fbm(16, 3, 4241), 2f);
 
             var pixels = new Color32[Size * Size];
@@ -80,6 +80,22 @@ namespace TurnCard.Game.UI
                     float bottom = Mathf.Lerp(source[y1 * Size + x0], source[y1 * Size + x1], tx);
                     result[y * Size + x] = Mathf.Lerp(top, bottom, ty);
                 }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// 稀疏化：把中间调压掉，只留下少数高值区域。
+        /// 不做这一步，fbm 大部分像素都在中间灰，转成 alpha 就是一整片有色面积。
+        /// </summary>
+        private static float[] Contrast(float[] source, float low, float high)
+        {
+            var result = new float[source.Length];
+            for (int i = 0; i < source.Length; i++)
+            {
+                float t = Mathf.InverseLerp(low, high, source[i]);
+                result[i] = t * t * (3f - 2f * t);
             }
 
             return result;
