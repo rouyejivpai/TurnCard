@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: DrainFxSettings
   m_EditorClassIdentifier: 
   m_Padding: 15.8
-  m_MistIntensity: 2.6
+  m_MistIntensity: 2.9
   m_MarkIntensity: 1.4
   m_BeamIntensity: 2.6
-  m_BeamWidth: 56
+  m_BeamWidth: 40
   m_MistSweep: 0.55
   m_MistFade: 0.6
   m_BeamGrow: 0.34

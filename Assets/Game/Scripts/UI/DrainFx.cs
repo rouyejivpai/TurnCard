@@ -138,7 +138,7 @@ namespace TurnCard.Game.UI
             backMaterial.SetColor("_ColorB", new Color(0.55f, 0.04f, 0.06f, 1f));
             backMaterial.SetFloat("_Progress", 0f);
             backMaterial.SetFloat("_Phase", 0f);
-            backMaterial.SetFloat("_NoiseScale", 0.9f);
+            backMaterial.SetFloat("_NoiseScale", 1.4f);
             backMaterial.SetFloat("_FlowSpeed", 0.13f);
             backMaterial.SetFloat("_Intensity", cfg.MistIntensity * 0.7f);
 
@@ -148,7 +148,7 @@ namespace TurnCard.Game.UI
             frontMaterial.SetVector("_CardEdge", cardEdge);
             frontMaterial.SetFloat("_Progress", 0f);
             frontMaterial.SetFloat("_Phase", 3.7f);
-            frontMaterial.SetFloat("_NoiseScale", 1.9f);
+            frontMaterial.SetFloat("_NoiseScale", 3.0f);
             frontMaterial.SetFloat("_FlowSpeed", 0.3f);
             frontMaterial.SetFloat("_Intensity", cfg.MistIntensity * 0.75f);
 

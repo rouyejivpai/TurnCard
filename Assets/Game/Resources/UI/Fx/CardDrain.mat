@@ -52,9 +52,9 @@ Material:
     - _StencilOp: 0
     - _StencilReadMask: 255
     - _StencilWriteMask: 255
-    - _Stretch: 2
-    - _Threshold: 0.16
-    - _Warp: 0.45
+    - _Stretch: 2.6
+    - _Threshold: 0.22
+    - _Warp: 0.55
     m_Colors:
     - _CardEdge: {r: 1, g: 1, b: 0, a: 0}
     - _ColorA: {r: 0.42, g: 0.02, b: 0.06, a: 1}

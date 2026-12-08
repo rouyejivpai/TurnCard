@@ -43,7 +43,7 @@ Material:
     - _StencilOp: 0
     - _StencilReadMask: 255
     - _StencilWriteMask: 255
-    - _Thickness: 0.28
+    - _Thickness: 0.2
     - _Wobble: 0.12
     m_Colors:
     - _ColorA: {r: 0.45, g: 0.02, b: 0.04, a: 1}
