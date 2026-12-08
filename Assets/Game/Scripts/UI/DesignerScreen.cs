@@ -136,6 +136,7 @@ namespace TurnCard.Game.UI
             new FieldDef("敌人池", "m_Pool", FieldKind.Enum),
             new FieldDef("翻面血量", "m_FlipHpMode", FieldKind.Enum),
             new FieldDef("翻面比例", "m_FlipHpRatio", FieldKind.Float),
+            new FieldDef("死亡机制", "m_DeathRule", FieldKind.Enum),
             new FieldDef("意图模式", "m_IntentMode", FieldKind.Enum),
             new FieldDef("双生", "m_Twin", FieldKind.Bool),
             new FieldDef("羁绊配对", "m_PairId", FieldKind.Int),
@@ -2131,6 +2132,18 @@ namespace TurnCard.Game.UI
                         case "Own": return "各自满血";
                         case "Inherit": return "继承当前血量";
                         case "Ratio": return "按比例";
+                    }
+
+                    break;
+
+                case "m_DeathRule":
+                    switch (name)
+                    {
+                        case "Unset": return "未配置（按双生）";
+                        case "FrontDies": return "正面死亡时死亡";
+                        case "BackDies": return "反面死亡时死亡";
+                        case "BothForms": return "双面都死亡时死亡";
+                        case "SharedHp": return "双面共享血量";
                     }
 
                     break;

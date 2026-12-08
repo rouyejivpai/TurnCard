@@ -26,6 +26,25 @@ namespace TurnCard.Game.Data
         Shuffle,
     }
 
+    /// <summary>死亡机制：什么情况下算整只敌人死亡。</summary>
+    public enum EnemyDeathRule
+    {
+        /// <summary>未配置：沿用 twin 的旧逻辑（twin=1 共享血量，twin=0 反面死才死）。</summary>
+        Unset = 0,
+
+        /// <summary>正面死亡时整只死亡，不翻面。</summary>
+        FrontDies = 1,
+
+        /// <summary>反面死亡时整只死亡；正面死亡会先翻到反面。</summary>
+        BackDies = 2,
+
+        /// <summary>两个形态都要被打空才死亡（每面各一条命，轮流翻面）。</summary>
+        BothForms = 3,
+
+        /// <summary>正反共享一条血量，任意一面归零即死亡。</summary>
+        SharedHp = 4,
+    }
+
     public readonly struct EnemyForm
     {
         public EnemyForm(string displayName, int maxHp, int attack, string description,
@@ -93,6 +112,9 @@ namespace TurnCard.Game.Data
         [Tooltip("正面立绘（48×64 网格；空值走占位）")]
         [SerializeField] private Sprite m_FrontArt;
 
+        [Tooltip("死亡机制：unset=沿用 twin；front=正面死即死；back=反面死才死；both=两面都死才死；shared=共享血量")]
+        [SerializeField] private EnemyDeathRule m_DeathRule = EnemyDeathRule.Unset;
+
         [Tooltip("双生：正反面共用一份血量与 buff（翻面时不清 buff、不加载反面初始 buff）")]
         [SerializeField] private int m_Twin;
 
@@ -129,6 +151,9 @@ namespace TurnCard.Game.Data
 
         /// <summary>双生：正反面共用血量与 buff。表里 twin=1。</summary>
         public bool Twin => m_Twin != 0;
+
+        /// <summary>死亡机制；未配置时按 twin 回退。</summary>
+        public EnemyDeathRule DeathRule => m_DeathRule;
 
         /// <summary>羁绊配对 id，0 表示没有配对。</summary>
         public int PairId => m_PairId;

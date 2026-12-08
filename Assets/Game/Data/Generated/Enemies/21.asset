@@ -27,6 +27,7 @@ MonoBehaviour:
   m_FrontDescription: "\u4F1F\u5927\u7684\u5267\u4F5C_\u674E\u5C14\u738B"
   m_FrontAbility: 
   m_FrontArt: {fileID: 0}
+  m_DeathRule: 2
   m_Twin: 0
   m_PairId: 0
   m_Note: "\u5360\u4F4D\uFF1A\u6570\u503C/\u7279\u6027/\u610F\u56FE\u5F85\u8865\uFF08\u539F\u8868\u4E3A

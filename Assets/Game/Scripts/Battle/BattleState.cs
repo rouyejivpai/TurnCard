@@ -78,6 +78,10 @@ namespace TurnCard.Game.Battle
         /// <summary>召唤它上场的敌人 id（0 = 开局就在场）。献祭/逃跑要靠这个区分爪牙。</summary>
         public int SummonedBy { get; set; }
 
+        /// <summary>「两面都死才死」用：记录哪一面已经死过一次。</summary>
+        private bool m_FrontKilled;
+        private bool m_BackKilled;
+
         /// <summary>直接死亡（献祭、离场等非伤害来源用；不经过翻面）。</summary>
         public void Kill()
         {
@@ -181,15 +185,7 @@ namespace TurnCard.Game.Battle
                 return;
             }
 
-            if (Side == CardFaceSide.Front)
-            {
-                // 自伤把正面打空：走统一的「死亡翻面」（双生 = 整只死亡，独立血条 = 换面满血）
-                EnterBackFormOnDeath();
-                return;
-            }
-
-            Hp = 0;
-            IsDead = true;
+            HandleLethalFormDeath();
         }
 
         /// <summary>晕眩：本回合跳过行动。</summary>
@@ -227,28 +223,95 @@ namespace TurnCard.Game.Battle
 
             int current = Hp;
             Side = Side == CardFaceSide.Front ? CardFaceSide.Back : CardFaceSide.Front;
-            Hp = ResolveFlipHp(current);
+
+            // 共享血量：翻面只是换面，血条保持不动
+            Hp = EffectiveDeathRule == EnemyDeathRule.SharedHp
+                ? current
+                : ResolveFlipHp(current);
             return true;
         }
 
         /// <summary>
-        /// 正面被打空（或被自伤打空）时的统一处理。
-        /// 双生（twin）：正反共用一条血条，正面归零即整只单位死亡，不翻面；
-        /// 独立血条：翻到背面，用背面自己的满血重新登场。
-        /// 返回是否真的发生了翻面。
+        /// 当前形态被打空后的统一处理（按死亡机制）。返回是否翻面。
         /// </summary>
-        private bool EnterBackFormOnDeath()
+        private bool HandleLethalFormDeath()
         {
-            if (Definition != null && Definition.Twin)
+            EnemyDeathRule rule = EffectiveDeathRule;
+
+            if (Side == CardFaceSide.Front)
             {
-                Hp = 0;
-                IsDead = true;
-                return false;
+                switch (rule)
+                {
+                    // 正面死即死 / 共享血量：不翻面，整只单位死亡
+                    case EnemyDeathRule.FrontDies:
+                    case EnemyDeathRule.SharedHp:
+                        Hp = 0;
+                        IsDead = true;
+                        return false;
+
+                    // 两面都死才死：记下正面已死，换背面继续
+                    case EnemyDeathRule.BothForms:
+                        m_FrontKilled = true;
+                        if (m_BackKilled)
+                        {
+                            Hp = 0;
+                            IsDead = true;
+                            return false;
+                        }
+
+                        Side = CardFaceSide.Back;
+                        Hp = ResolveDeathFlipHp();
+                        return true;
+
+                    // 反面死才死：正面先翻面
+                    default:
+                        Side = CardFaceSide.Back;
+                        Hp = ResolveDeathFlipHp();
+                        return true;
+                }
             }
 
-            Side = CardFaceSide.Back;
-            Hp = ResolveDeathFlipHp();
-            return true;
+            // 背面被打空
+            switch (rule)
+            {
+                // 两面都死才死：背面死了但正面没死过 → 翻回正面继续打
+                case EnemyDeathRule.BothForms:
+                    m_BackKilled = true;
+                    if (m_FrontKilled)
+                    {
+                        Hp = 0;
+                        IsDead = true;
+                        return false;
+                    }
+
+                    Side = CardFaceSide.Front;
+                    Hp = ResolveDeathFlipHp();
+                    return true;
+
+                default:
+                    Hp = 0;
+                    IsDead = true;
+                    return false;
+            }
+        }
+
+        /// <summary>实际生效的死亡机制：没配置时按 twin 回退到旧行为。</summary>
+        public EnemyDeathRule EffectiveDeathRule
+        {
+            get
+            {
+                if (Definition == null)
+                {
+                    return EnemyDeathRule.FrontDies;
+                }
+
+                if (Definition.DeathRule != EnemyDeathRule.Unset)
+                {
+                    return Definition.DeathRule;
+                }
+
+                return Definition.Twin ? EnemyDeathRule.SharedHp : EnemyDeathRule.BackDies;
+            }
         }
 
         /// <summary>
@@ -354,15 +417,7 @@ namespace TurnCard.Game.Battle
                 return false;
             }
 
-            if (Side == CardFaceSide.Front)
-            {
-                // 第一形态被打空：双生（共用一条血条）整只死亡；独立血条则换到背面并用自己的满血
-                return EnterBackFormOnDeath();
-            }
-
-            Hp = 0;
-            IsDead = true;
-            return false;
+            return HandleLethalFormDeath();
         }
     }
 
