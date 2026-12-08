@@ -653,16 +653,18 @@ namespace TurnCard.Game.UI
                 valueWidth = Mathf.Max(16f, m_IntentValue.preferredWidth);
             }
 
-            float width = pad * 2f + iconSize;
+            // 先算内容宽度，再按最终气泡宽度把内容整体居中
+            float content = iconSize;
             if (showValue)
             {
-                width += gap + valueWidth;
+                content += gap + valueWidth;
             }
 
-            width += extraCount * (gap + iconSize);
-            root.sizeDelta = new Vector2(Mathf.Max(96f, width), root.sizeDelta.y);
+            content += extraCount * (gap + iconSize);
+            float width = Mathf.Max(96f, content + pad * 2f);
+            root.sizeDelta = new Vector2(width, root.sizeDelta.y);
 
-            float x = pad;
+            float x = (width - content) * 0.5f;
             if (m_IntentIcon != null)
             {
                 var rect = (RectTransform)m_IntentIcon.transform;
