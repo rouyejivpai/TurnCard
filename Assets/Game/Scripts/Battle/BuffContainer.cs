@@ -65,6 +65,12 @@ namespace TurnCard.Game.Battle
                 return;
             }
 
+            // 回合制 buff 没写回合数时默认 1 回合（例如「力量流失」：下回合攻击 -1 后恢复）
+            if (definition.Consume == BuffConsume.Turn && turns < 0)
+            {
+                turns = 1;
+            }
+
             BuffInstance existing = Find(definition.Id);
             if (existing == null)
             {
@@ -393,6 +399,41 @@ namespace TurnCard.Game.Battle
                 buff.Stacks -= amount;
                 dirty = true;
                 if (buff.Stacks <= 0)
+                {
+                    m_Buffs.RemoveAt(i);
+                }
+            }
+
+            if (dirty)
+            {
+                Raise();
+            }
+        }
+
+        /// <summary>
+        /// 回合结束时推进「回合制」buff（consume = turn）：每个回合开始扣 1 回合，
+        /// 归零即移除。力量流失这种「下回合恢复」的 buff 靠它退场。
+        /// </summary>
+        public void TickTurnBuffs()
+        {
+            bool dirty = false;
+            for (int i = m_Buffs.Count - 1; i >= 0; i--)
+            {
+                BuffInstance buff = m_Buffs[i];
+                if (buff == null || buff.Definition == null ||
+                    buff.Definition.Consume != BuffConsume.Turn)
+                {
+                    continue;
+                }
+
+                if (buff.Remaining < 0)
+                {
+                    continue;
+                }
+
+                buff.Remaining -= 1;
+                dirty = true;
+                if (buff.Remaining <= 0)
                 {
                     m_Buffs.RemoveAt(i);
                 }

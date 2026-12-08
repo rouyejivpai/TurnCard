@@ -2630,6 +2630,8 @@ namespace TurnCard.Game.Battle
 
             // 玩家回合结束的被动要按「弃牌之前的手牌」结算（佯攻、损伤都数手牌里的状态牌）
             RunTriggers(PlayerBuffs, Data.BuffTrigger.TurnEnd, PickRandomAliveEnemy());
+            // 玩家身上的回合制 buff 在这里退场（如「力量流失」）
+            PlayerBuffs.TickTurnBuffs();
 
             // 双月这类「数手牌」的特性必须在弃牌前冻结：弃牌后手牌就没了，
             // 等到敌人回合再数只能数到保留牌，意图/实际伤害都会少算。
@@ -3093,6 +3095,8 @@ namespace TurnCard.Game.Battle
                 }
 
                 RunTriggers(enemy.Buffs, Data.BuffTrigger.TurnEnd, PickRandomAliveEnemy(), enemy);
+                // 敌人身上的回合制 buff 在敌人回合结束时退场（如「力量流失」）
+                enemy.Buffs.TickTurnBuffs();
             }
 
             if (AllEnemiesDead())
