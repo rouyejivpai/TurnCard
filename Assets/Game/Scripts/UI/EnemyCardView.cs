@@ -149,6 +149,12 @@ namespace TurnCard.Game.UI
         {
             IsDying = hidden;
 
+            if (hidden)
+            {
+                // 死亡：把「悬停固定看背面」一起收掉
+                EnemyAbilityHover.NotifyEnemyDied(Enemy);
+            }
+
             if (m_Body != null)
             {
                 m_Body.gameObject.SetActive(!hidden);
@@ -197,11 +203,43 @@ namespace TurnCard.Game.UI
             return s_Prefab;
         }
 
+        /// <summary>
+        /// 垫一张铺满卡面的全透明 Image 当射线靶：卡面上的立绘/文字默认不吃射线，
+        /// 不铺这一层的话悬停只在血条附近生效。
+        /// </summary>
+        private void EnsureHoverRaycast()
+        {
+            const string catcherName = "HoverCatcher";
+            if (transform.Find(catcherName) != null)
+            {
+                return;
+            }
+
+            var go = new GameObject(catcherName, typeof(RectTransform), typeof(Image));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(transform, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.localScale = Vector3.one;
+
+            var image = go.GetComponent<Image>();
+            image.color = new Color(0f, 0f, 0f, 0f);
+            image.raycastTarget = true;
+
+            // 放在最底层：不遮立绘，也不抢意图气泡的射线
+            go.transform.SetAsFirstSibling();
+        }
+
         private void Bind(EnemyInstance enemy)
         {
             Enemy = enemy;
             m_BaseScale = transform.localScale.x;
             m_BodyBaseScale = m_Body != null ? m_Body.localScale.x : 1f;
+
+            // 整张卡都能接悬停 / 点击（之前只有血条那一条 Image 吃射线）
+            EnsureHoverRaycast();
 
             // buff 图标条挂在「血条下方的 buff 区」；没有配这块就退回卡框左下角
             if (m_BuffStrip == null && Enemy.Buffs != null)
