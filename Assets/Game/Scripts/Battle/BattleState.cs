@@ -78,6 +78,12 @@ namespace TurnCard.Game.Battle
         /// <summary>召唤它上场的敌人 id（0 = 开局就在场）。献祭/逃跑要靠这个区分爪牙。</summary>
         public int SummonedBy { get; set; }
 
+        /// <summary>持剑贤者：从「一棵树」翻回正面后的第二阶段（意图改为 8×3 / 翻面）。</summary>
+        public bool SageSecondPhase { get; set; }
+
+        /// <summary>持剑贤者：半血自动翻面只触发一次。</summary>
+        public bool SageHalfFlipped { get; set; }
+
         /// <summary>「两面都死才死」用：记录哪一面已经死过一次。</summary>
         private bool m_FrontKilled;
         private bool m_BackKilled;
@@ -2406,6 +2412,10 @@ namespace TurnCard.Game.Battle
         private const int BuffStrengthDown = 30;
         private const int BuffFreeHand = 31;
 
+        // 持剑贤者第二阶段的专用意图 id（数据表里固定用这两个）
+        private const int SageSecondPhaseAttackId = 120;
+        private const int SageSecondPhaseFlipId = 121;
+
         /// <summary>本回合已经打出过几张牌（贪婪的计数器，每回合清零）。</summary>
         private int m_PlaysThisTurn;
 
@@ -3703,6 +3713,15 @@ namespace TurnCard.Game.Battle
             {
                 FlipEnemy(enemy);
             }
+            // 持剑贤者：正面第一次掉到半血以下时翻面
+            if (enemy.Definition.Id == 4 && enemy.Side == Data.CardFaceSide.Front &&
+                !enemy.IsDead && !enemy.SageHalfFlipped &&
+                enemy.Hp > 0 && enemy.Hp * 2 <= enemy.Form.MaxHp)
+            {
+                enemy.SageHalfFlipped = true;
+                FlipEnemy(enemy);
+            }
+
             RunTriggers(enemy.Buffs, Data.BuffTrigger.Damaged, null, enemy);
 
             if (armorWas && enemy.Armor <= 0)
@@ -3743,6 +3762,12 @@ namespace TurnCard.Game.Battle
             }
 
             ApplyFormBuffs(enemy);
+
+            // 持剑贤者：翻回正面即进入第二阶段
+            if (enemy.Definition.Id == 4 && enemy.Side == CardFaceSide.Front)
+            {
+                enemy.SageSecondPhase = true;
+            }
 
             // 新形态自己的「开幕」特性：换面即生效（例如呼啸山庄的开幕力量+荆棘）
             RunTriggers(enemy.Buffs, Data.BuffTrigger.BattleStart, null, enemy);
@@ -3824,12 +3849,34 @@ namespace TurnCard.Game.Battle
             CardFaceSide side = enemy.Side;
             int id = enemy.Definition.Id;
             var list = new List<EnemyIntentDefinition>();
+
+            // 持剑贤者：从树翻回正面后，正面意图改成「8×3 / 翻面」两招
+            bool sageSecondPhase = id == 4 && side == CardFaceSide.Front && enemy.SageSecondPhase;
+
             foreach (EnemyIntentDefinition intent in m_IntentPool)
             {
-                if (intent != null && intent.EnemyId == id && intent.Form == side)
+                if (intent == null || intent.EnemyId != id || intent.Form != side)
                 {
-                    list.Add(intent);
+                    continue;
                 }
+
+                if (sageSecondPhase)
+                {
+                    if (intent.Id == SageSecondPhaseAttackId || intent.Id == SageSecondPhaseFlipId)
+                    {
+                        list.Add(intent);
+                    }
+
+                    continue;
+                }
+
+                // 二阶段的专用意图不参与第一阶段的循环
+                if (intent.Id == SageSecondPhaseAttackId || intent.Id == SageSecondPhaseFlipId)
+                {
+                    continue;
+                }
+
+                list.Add(intent);
             }
 
             return list;
