@@ -116,26 +116,20 @@ Shader "TurnCard/UICardDrain"
                 float mist = n1 * 0.62 + n2 * 0.38;
                 mist = smoothstep(0.5 - _Softness * 0.5, 0.5 + _Softness * 0.5, mist);
 
-                // 归一化到卡面：按卡面宽高比做椭圆距离，1.0 = 卡边
-                // 不用矩形 SDF——那会贴着卡面矩形走，看起来始终是「方」的
-                float2 p = (uv - 0.5) * 2.0;
-                float2 halfExtent = max(_CardEdge.xy, 0.001);
-                float2 e = p / halfExtent;
-                float r = length(e);
+                // 卡面矩形 SDF：dist < 0 在卡内、0 在卡边、> 0 在卡外
+                float2 q = abs(uv - 0.5) * 2.0;
+                float2 b = max(_CardEdge.xy, 0.001);
+                float2 d = abs(q) - b;
+                float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
 
-                // 用噪声扰动边缘，破掉几何感，让轮廓像雾而不像形状
-                float edgeNoise = (n2 - 0.5) * 0.5 + (n1 - 0.5) * 0.25;
-                r += edgeNoise * 0.22;
+                float pad = max(0.001, max(1.0 - b.x, 1.0 - b.y));
+                // 离卡边越近越不透明：在卡边达到峰值，向内/向外按距离衰减
+                float falloff = max(0.001, pad * 1.1);
+                float edgeAlpha = exp(-pow(dist / falloff, 2.0));
+                // 外层再收一道，保证挂点边界处已经是 0
+                float outerFade = 1.0 - smoothstep(0.0, pad, max(dist, 0.0));
 
-                float padRatio = max(0.001, 1.0 - min(halfExtent.x, halfExtent.y));
-                // 卡边一圈的辉光，向内/外快速衰减
-                float ring = exp(-pow((r - 1.0) / 0.34, 2.0));
-                // 外层：从卡边向外淡出到 0
-                float outerFade = 1.0 - smoothstep(1.0, 1.0 + padRatio * 1.15, r);
-                // 卡内薄雾：中心弱、靠边略强
-                float innerMask = saturate(1.0 - r) * 0.35;
-
-                float mask = lerp(innerMask + ring * 0.9, ring, _EdgeOnly) * outerFade;
+                float mask = edgeAlpha * outerFade;
 
                 // 一次性扫描带（_Progress < 0 时不生效）
                 float band = 0.0;
