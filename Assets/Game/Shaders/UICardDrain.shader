@@ -56,7 +56,7 @@ Shader "TurnCard/UICardDrain"
         Lighting Off
         ZWrite Off
         ZTest [unity_GUIZTestMode]
-        Blend SrcAlpha OneMinusSrcAlpha
+        Blend SrcAlpha One
         ColorMask [_ColorMask]
 
         Pass
@@ -172,8 +172,8 @@ Shader "TurnCard/UICardDrain"
                 // 常驻标记的呼吸感（幅度小，不影响扫过时的亮度）
                 alpha *= 0.82 + 0.18 * sin(t * 1.6 + uv.y * 3.0);
 
-                // 颜色分层：稠密处压暗（烟芯），稀薄处提亮（边缘受光）
-                float3 rgb = lerp(_ColorB.rgb, _ColorA.rgb, saturate(mist * 1.15));
+                // 加法混合下颜色要往亮走：稠密处更亮，不要压暗
+                float3 rgb = _ColorB.rgb * (0.55 + 0.9 * mist);
                 return fixed4(rgb, saturate(alpha));
             }
             ENDCG
