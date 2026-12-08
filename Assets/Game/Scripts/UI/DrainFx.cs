@@ -140,7 +140,7 @@ namespace TurnCard.Game.UI
             backMaterial.SetFloat("_Phase", 0f);
             backMaterial.SetFloat("_NoiseScale", 0.9f);
             backMaterial.SetFloat("_FlowSpeed", 0.13f);
-            backMaterial.SetFloat("_Intensity", cfg.MistIntensity * 0.55f);
+            backMaterial.SetFloat("_Intensity", cfg.MistIntensity * 0.7f);
 
             // 前层：加法混合的亮红丝，负责发光细节
             var frontMaterial = new Material(cardBase) { name = "CardSmokeFront" };

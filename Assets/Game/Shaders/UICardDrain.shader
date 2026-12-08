@@ -162,7 +162,7 @@ Shader "TurnCard/UICardDrain"
                     band = 1.0 - smoothstep(0.0, 0.16, abs(uv.y - _Progress));
                 }
 
-                float alpha = (0.12 + 0.88 * mist) * mask * _Intensity * (0.55 + 0.9 * band) * farFade;
+                float alpha = (0.16 + 0.84 * mist) * mask * _Intensity * (0.55 + 0.9 * band) * farFade;
                 alpha *= i.color.a;
 
                 // 常驻标记的呼吸感（幅度小，不影响扫过时的亮度）
