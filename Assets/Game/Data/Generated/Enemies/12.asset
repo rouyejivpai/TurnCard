@@ -18,7 +18,7 @@ MonoBehaviour:
   m_FlipHpRatio: 1
   m_IntentMode: 0
   m_FrontBuffs: 
-  m_BackBuffs: 42
+  m_BackBuffs: 
   m_FrontArmor: 0
   m_BackArmor: 0
   m_FrontName: "\u9762\u5177\u6355\u8BF1\u8005"

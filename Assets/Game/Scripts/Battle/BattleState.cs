@@ -242,14 +242,14 @@ namespace TurnCard.Game.Battle
             {
                 switch (rule)
                 {
-                    // 正面死即死 / 共享血量：不翻面，整只单位死亡
-                    case EnemyDeathRule.FrontDies:
+                    // 一面死 / 共享血条：正面归零即整只死亡，不翻面
+                    case EnemyDeathRule.SingleForm:
                     case EnemyDeathRule.SharedHp:
                         Hp = 0;
                         IsDead = true;
                         return false;
 
-                    // 两面都死才死：记下正面已死，换背面继续
+                    // 双面死：记下正面已死，换背面继续
                     case EnemyDeathRule.BothForms:
                         m_FrontKilled = true;
                         if (m_BackKilled)
@@ -263,18 +263,17 @@ namespace TurnCard.Game.Battle
                         Hp = ResolveDeathFlipHp();
                         return true;
 
-                    // 反面死才死：正面先翻面
                     default:
-                        Side = CardFaceSide.Back;
-                        Hp = ResolveDeathFlipHp();
-                        return true;
+                        Hp = 0;
+                        IsDead = true;
+                        return false;
                 }
             }
 
             // 背面被打空
             switch (rule)
             {
-                // 两面都死才死：背面死了但正面没死过 → 翻回正面继续打
+                // 双面死：背面死了但正面没死过 → 翻回正面继续打
                 case EnemyDeathRule.BothForms:
                     m_BackKilled = true;
                     if (m_FrontKilled)
@@ -295,14 +294,14 @@ namespace TurnCard.Game.Battle
             }
         }
 
-        /// <summary>实际生效的死亡机制：没配置时按 twin 回退到旧行为。</summary>
+        /// <summary>实际生效的死亡机制：没配置时按 twin 回退（共享血条 / 双面死）。</summary>
         public EnemyDeathRule EffectiveDeathRule
         {
             get
             {
                 if (Definition == null)
                 {
-                    return EnemyDeathRule.FrontDies;
+                    return EnemyDeathRule.SingleForm;
                 }
 
                 if (Definition.DeathRule != EnemyDeathRule.Unset)
@@ -310,7 +309,7 @@ namespace TurnCard.Game.Battle
                     return Definition.DeathRule;
                 }
 
-                return Definition.Twin ? EnemyDeathRule.SharedHp : EnemyDeathRule.BackDies;
+                return Definition.Twin ? EnemyDeathRule.SharedHp : EnemyDeathRule.BothForms;
             }
         }
 

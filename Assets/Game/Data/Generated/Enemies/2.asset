@@ -29,7 +29,7 @@ MonoBehaviour:
   m_FrontAbility: "\u53CC\u751F\xB7\u7761\u7720\uFF1A\u53D7\u5230\u4F24\u5BB3\u6216\u7ECF\u8FC7
     2 \u56DE\u5408\u540E\u7FFB\u9762\u3002"
   m_FrontArt: {fileID: 21300000, guid: 977bf7d5a9f1b7c47a3c03dd0fecd9d4, type: 3}
-  m_DeathRule: 4
+  m_DeathRule: 3
   m_Twin: 1
   m_PairId: 0
   m_Note: "\u53CC\u751F: \u5171\u7528\u8840\u91CF\u4E0Ebuff\uFF1B\u4E45\u77612\u56DE\u5408/\u53D7\u51FB\u60CA\u9192\uFF1B\u88AB\u52A8\u6FC0\u6012"

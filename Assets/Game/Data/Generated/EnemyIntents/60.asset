@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Id: 60
   m_EnemyId: 12
-  m_Form: front
+  m_Form: back
   m_Intent: 9
   m_Value: 1
   m_Hits: 1

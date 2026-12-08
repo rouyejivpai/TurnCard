@@ -2140,10 +2140,9 @@ namespace TurnCard.Game.UI
                     switch (name)
                     {
                         case "Unset": return "未配置（按双生）";
-                        case "FrontDies": return "正面死亡时死亡";
-                        case "BackDies": return "反面死亡时死亡";
-                        case "BothForms": return "双面都死亡时死亡";
-                        case "SharedHp": return "双面共享血量";
+                        case "SingleForm": return "一面死";
+                        case "BothForms": return "双面死";
+                        case "SharedHp": return "共享血条";
                     }
 
                     break;
