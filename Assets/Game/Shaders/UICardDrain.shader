@@ -23,6 +23,8 @@ Shader "TurnCard/UICardDrain"
         _OuterFalloff ("Outer Falloff (x padding)", Range(0.05, 2)) = 0.9
         _FarStart ("Far Fade Start", Range(0, 1)) = 0.5
         _FarEnd ("Far Fade End", Range(0, 1)) = 0.95
+        _CenterStart ("Center Falloff Start", Range(0, 1.5)) = 0.1
+        _CenterEnd ("Center Falloff End", Range(0.2, 2)) = 1.15
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -102,6 +104,8 @@ Shader "TurnCard/UICardDrain"
             float _OuterFalloff;
             float _FarStart;
             float _FarEnd;
+            float _CenterStart;
+            float _CenterEnd;
 
             v2f vert(appdata_t v)
             {
@@ -135,29 +139,20 @@ Shader "TurnCard/UICardDrain"
                 // 稀疏化：只留高值区域，中间调直接压成透明
                 mist = smoothstep(_Threshold, _Threshold + 0.4, mist);
 
-                // 卡面矩形 SDF：dist < 0 在卡内、0 在卡边、> 0 在卡外
-                float2 q = abs(uv - 0.5) * 2.0;
+                // 中心强、边缘弱：按到卡面中心的归一化距离衰减
+                float2 q = (uv - 0.5) * 2.0;
                 float2 b = max(_CardEdge.xy, 0.001);
-                float2 d = abs(q) - b;
-                float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+                float2 e = q / b;                    // 卡边 = 1
+                float r = length(e);
 
                 float pad = max(0.001, max(1.0 - b.x, 1.0 - b.y));
-                // 向内、向外用不同的衰减宽度：
-                //   向外只有垫出来的那一圈（pad），要快；
-                //   向内是整张卡，太窄会导致「贴着卡边就透明」。
-                float innerWidth = max(0.001, min(b.x, b.y) * _InnerFalloff);
-                float outerWidth = max(0.001, pad * _OuterFalloff);
-                float width = dist >= 0.0 ? outerWidth : innerWidth;
+                float centerMask = 1.0 - smoothstep(_CenterStart, _CenterEnd, r);
+                // 挂点外沿再兜一道，保证到边界时已经是 0
+                float outerLimit = 1.0 + pad / max(0.001, min(b.x, b.y)) * 1.2;
+                float outerFade = 1.0 - smoothstep(outerLimit * 0.8, outerLimit, r);
 
-                float edgeAlpha = exp(-pow(dist / width, 2.0));
-                // 外层再收一道，保证挂点边界处已经是 0
-                float outerFade = 1.0 - smoothstep(0.0, pad, max(dist, 0.0));
-                // 只有卡外才继续压暗；卡内不压，避免边缘一圈被「掏空」
-                float farFade = dist > 0.0
-                    ? 1.0 - smoothstep(_FarStart, _FarEnd, dist / pad)
-                    : 1.0;
-
-                float mask = edgeAlpha * outerFade;
+                float mask = centerMask * outerFade;
+                float farFade = 1.0;
 
                 // 一次性扫描带（_Progress < 0 时不生效）
                 float band = 0.0;
