@@ -12,6 +12,7 @@ namespace TurnCard.Game.UI
     public static class DrainFx
     {
         private const string CardMaterialPath = "UI/Fx/CardDrain";
+        private const string CardAlphaMaterialPath = "UI/Fx/CardDrainAlpha";
         private const string BeamMaterialPath = "UI/Fx/DrainBeam";
 
         /// <summary>卡牌特效挂点：比卡面外扩一圈，特效画在这里就不会被卡面矩形裁出硬边。</summary>
@@ -65,6 +66,18 @@ namespace TurnCard.Game.UI
             return s_CardMaterial;
         }
 
+        private static Material LoadCardAlphaMaterial()
+        {
+            if (s_CardAlphaMaterial == null)
+            {
+                s_CardAlphaMaterial = Resources.Load<Material>(CardAlphaMaterialPath);
+            }
+
+            return s_CardAlphaMaterial;
+        }
+
+        private static Material s_CardAlphaMaterial;
+
         private static Material LoadBeamMaterial()
         {
             if (s_BeamMaterial == null)
@@ -116,16 +129,20 @@ namespace TurnCard.Game.UI
             DrainFxSettings cfg = DrainFxSettings.Current;
             Vector4 cardEdge = CardEdgeFor(caster.Rect);
 
-            // 两层雾：后层大而慢、前层小而快，叠出体积感
-            var backMaterial = new Material(cardBase) { name = "CardSmokeBack" };
+            // 后层：Alpha 混合的暗红烟，负责压暗卡面、给出体积
+            Material alphaBase = LoadCardAlphaMaterial();
+            var backMaterial = new Material(alphaBase != null ? alphaBase : cardBase) { name = "CardSmokeBack" };
             backMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
             backMaterial.SetVector("_CardEdge", cardEdge);
+            backMaterial.SetColor("_ColorA", new Color(0.32f, 0.01f, 0.04f, 1f));
+            backMaterial.SetColor("_ColorB", new Color(0.55f, 0.04f, 0.06f, 1f));
             backMaterial.SetFloat("_Progress", 0f);
             backMaterial.SetFloat("_Phase", 0f);
             backMaterial.SetFloat("_NoiseScale", 0.9f);
             backMaterial.SetFloat("_FlowSpeed", 0.13f);
-            backMaterial.SetFloat("_Intensity", cfg.MistIntensity);
+            backMaterial.SetFloat("_Intensity", cfg.MistIntensity * 0.55f);
 
+            // 前层：加法混合的亮红丝，负责发光细节
             var frontMaterial = new Material(cardBase) { name = "CardSmokeFront" };
             frontMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
             frontMaterial.SetVector("_CardEdge", cardEdge);
