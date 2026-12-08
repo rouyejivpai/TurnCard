@@ -3644,8 +3644,8 @@ namespace TurnCard.Game.Battle
 
         /// <summary>
         /// 敌人翻面后的统一处理。
-        /// 普通 buff（力量/虚弱/易伤/自愈…）**所有怪物正反共享**，翻面不动；
-        /// 只有「卡面能力」（isAbility=1）属于当前面，翻面时摘掉旧面的、挂上新面的。
+        /// 只有**双生**（twin）敌人才正反共享普通 buff；非双生换面会清空旧面的 buff。
+        /// 卡面能力（isAbility=1）无论双生与否都属于当前面，随面切换。
         /// </summary>
         private void OnEnemyFlipped(EnemyInstance enemy)
         {
@@ -3654,8 +3654,16 @@ namespace TurnCard.Game.Battle
                 return;
             }
 
-            // 能力只属于当前面：摘掉旧面的卡面能力，普通 buff 原样保留
-            enemy.Buffs.RemoveAbility();
+            if (enemy.Definition.Twin)
+            {
+                // 双生：普通 buff 共享，只摘掉旧面的卡面能力
+                enemy.Buffs.RemoveAbility();
+            }
+            else
+            {
+                // 非双生：两面 buff 不共享，换面时全部清空再挂新面的
+                enemy.Buffs.Clear();
+            }
 
             ApplyFormBuffs(enemy);
 
