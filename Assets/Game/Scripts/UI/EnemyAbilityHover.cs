@@ -15,6 +15,8 @@ namespace TurnCard.Game.UI
     /// </summary>
     public sealed class EnemyAbilityHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
+        private static EnemyInspectPanel s_Inspect;
+
         private RectTransform m_Anchor;
         private EnemyInstance m_Enemy;
 
@@ -120,10 +122,39 @@ namespace TurnCard.Game.UI
             }
 
             KeywordTooltipPanel.Ensure(canvas.transform).ShowEntries(m_Anchor, entries);
+
+            // 同时弹出「翻面后」的卡面预览（和卡牌悬停看背面一致）
+            EnemyInspectPanel panel = EnsureInspect(canvas);
+            if (panel != null)
+            {
+                panel.Show(m_Enemy, m_Anchor);
+            }
+        }
+
+        private static EnemyInspectPanel EnsureInspect(Canvas canvas)
+        {
+            if (s_Inspect != null)
+            {
+                return s_Inspect;
+            }
+
+            if (canvas == null)
+            {
+                return null;
+            }
+
+            Transform root = canvas.rootCanvas != null ? canvas.rootCanvas.transform : canvas.transform;
+            s_Inspect = EnemyInspectPanel.Create(root);
+            return s_Inspect;
         }
 
         private void Hide()
         {
+            if (s_Inspect != null)
+            {
+                s_Inspect.Hide();
+            }
+
             Canvas canvas = m_Anchor != null ? m_Anchor.GetComponentInParent<Canvas>() : null;
             if (canvas == null)
             {
