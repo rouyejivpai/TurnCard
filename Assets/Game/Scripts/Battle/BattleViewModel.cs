@@ -210,6 +210,10 @@ namespace TurnCard.Game.Battle
                 BattleState.ValuePreview attack = state.PreviewEnemyAttack(enemy);
                 BattleState.ValuePreview armor = state.PreviewEnemyArmor(enemy);
                 Data.EnemyIntentDefinition intent = enemy.CurrentIntent;
+
+                string intentText = intent != null && !string.IsNullOrWhiteSpace(intent.TextOverride)
+                    ? intent.TextOverride
+                    : DescribeIntent(intent, attack.Value, armor.Value);
                 bool defending = intent != null && intent.Intent == Data.EnemyIntentType.Defend;
 
                 Enemies.Add(new EnemyVm
@@ -230,7 +234,7 @@ namespace TurnCard.Game.Battle
                     IntentModified = attack.Modified || (defending && armor.Modified),
                     Intent = intent,
                     IntentType = intent == null ? Data.EnemyIntentType.Attack : intent.Intent,
-                    IntentText = DescribeIntent(intent, attack.Value, armor.Value),
+                    IntentText = intentText,
                 });
             }
 

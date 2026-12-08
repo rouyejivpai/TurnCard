@@ -577,7 +577,8 @@ namespace TurnCard.Game.UI
             // 只有攻击 / 防御显示数字，其它意图只显示图标
             bool showValue = intent != null &&
                 (intent.Intent == EnemyIntentType.Attack ||
-                 intent.Intent == EnemyIntentType.Defend);
+                 intent.Intent == EnemyIntentType.Defend ||
+                 !string.IsNullOrWhiteSpace(intent.TextOverride));
             if (m_IntentValue != null)
             {
                 m_IntentValue.gameObject.SetActive(showValue);

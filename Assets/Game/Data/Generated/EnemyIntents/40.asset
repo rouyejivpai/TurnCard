@@ -24,6 +24,7 @@ MonoBehaviour:
   m_Turns: -1
   m_Icon: intent_apply_buff
   m_Effects: buff:1,2,-1,player;flip_self
+  m_Text: "\u5F3A\u5316\xB7\u6613\u4F24\xB7\u7FFB\u9762"
   m_SummonEnemyIds: 
   m_SummonCount: 1
   m_SummonDistinct: 0
