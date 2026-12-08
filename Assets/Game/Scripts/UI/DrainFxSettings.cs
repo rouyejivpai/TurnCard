@@ -19,10 +19,10 @@ namespace TurnCard.Game.UI
 
         [Header("强度")]
         [Tooltip("打出时卡面雾的强度")]
-        [SerializeField] private float m_MistIntensity = 1.15f;
+        [SerializeField] private float m_MistIntensity = 1.9f;
 
         [Tooltip("手牌常驻标记的强度")]
-        [SerializeField] private float m_MarkIntensity = 1f;
+        [SerializeField] private float m_MarkIntensity = 1.3f;
 
         [Tooltip("光束强度")]
         [SerializeField] private float m_BeamIntensity = 1.25f;

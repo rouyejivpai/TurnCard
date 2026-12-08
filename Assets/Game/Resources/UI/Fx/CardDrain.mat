@@ -35,9 +35,14 @@ Material:
     m_Floats:
     - _ColorMask: 15
     - _EdgeOnly: 0
+    - _FarEnd: 0.95
+    - _FarStart: 0.5
     - _FlowSpeed: 0.18
+    - _InnerFalloff: 0.55
     - _Intensity: 1
     - _NoiseScale: 2.2
+    - _OuterFalloff: 0.9
+    - _Phase: 0
     - _Progress: -1
     - _Softness: 0.35
     - _Stencil: 0
@@ -45,8 +50,11 @@ Material:
     - _StencilOp: 0
     - _StencilReadMask: 255
     - _StencilWriteMask: 255
-    - _Warp: 0.22
+    - _Stretch: 2
+    - _Threshold: 0.28
+    - _Warp: 0.45
     m_Colors:
+    - _CardEdge: {r: 1, g: 1, b: 0, a: 0}
     - _ColorA: {r: 0.42, g: 0.02, b: 0.06, a: 1}
     - _ColorB: {r: 1, g: 0.22, b: 0.16, a: 1}
   m_BuildTextureStacks: []

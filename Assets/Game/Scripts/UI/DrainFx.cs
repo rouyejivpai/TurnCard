@@ -124,7 +124,7 @@ namespace TurnCard.Game.UI
             backMaterial.SetFloat("_Phase", 0f);
             backMaterial.SetFloat("_NoiseScale", 0.9f);
             backMaterial.SetFloat("_FlowSpeed", 0.13f);
-            backMaterial.SetFloat("_Intensity", cfg.MistIntensity * 0.8f);
+            backMaterial.SetFloat("_Intensity", cfg.MistIntensity);
 
             var frontMaterial = new Material(cardBase) { name = "CardSmokeFront" };
             frontMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
@@ -133,7 +133,7 @@ namespace TurnCard.Game.UI
             frontMaterial.SetFloat("_Phase", 3.7f);
             frontMaterial.SetFloat("_NoiseScale", 1.9f);
             frontMaterial.SetFloat("_FlowSpeed", 0.3f);
-            frontMaterial.SetFloat("_Intensity", cfg.MistIntensity * 0.55f);
+            frontMaterial.SetFloat("_Intensity", cfg.MistIntensity * 0.75f);
 
             var beamMaterial = new Material(beamBase) { name = "DrainBeam(Runtime)" };
             beamMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
