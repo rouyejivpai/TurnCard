@@ -82,6 +82,14 @@ namespace TurnCard.Game.Battle
         private bool m_FrontKilled;
         private bool m_BackKilled;
 
+        /// <summary>预览用：直接摆到指定面并写入血量/护甲（纯显示，不参与战斗逻辑）。</summary>
+        public void SetPreviewState(CardFaceSide side, int hp, int armor)
+        {
+            Side = side;
+            Hp = Math.Max(0, hp);
+            Armor = Math.Max(0, armor);
+        }
+
         /// <summary>直接死亡（献祭、离场等非伤害来源用；不经过翻面）。</summary>
         public void Kill()
         {

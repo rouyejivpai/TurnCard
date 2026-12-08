@@ -36,8 +36,9 @@ namespace TurnCard.Game.UI
             go.AddComponent<GraphicRaycaster>();
 
             var group = go.AddComponent<CanvasGroup>();
-            group.blocksRaycasts = false;
-            group.interactable = false;
+            // 要能悬停预览卡上的 buff 图标，所以吃射线；固定状态下面板本身就是浮层
+            group.blocksRaycasts = true;
+            group.interactable = true;
 
             var root = (RectTransform)go.transform;
             root.anchorMin = new Vector2(0.5f, 0.5f);
@@ -60,6 +61,19 @@ namespace TurnCard.Game.UI
             float height = (card.y > 0f ? card.y : 256f) * PreviewScale;
             m_Root.sizeDelta = new Vector2(width, height + 76f);
 
+            // 面板要吃射线：预览卡上的 buff 图标要能悬停。垫一层透明底，
+            // 免得鼠标落在空白处时穿透到下面的真卡上。
+            var blocker = new GameObject("Blocker", typeof(RectTransform), typeof(Image));
+            var blockerRect = (RectTransform)blocker.transform;
+            blockerRect.SetParent(m_Root, false);
+            blockerRect.anchorMin = Vector2.zero;
+            blockerRect.anchorMax = Vector2.one;
+            blockerRect.offsetMin = Vector2.zero;
+            blockerRect.offsetMax = Vector2.zero;
+            var blockerImage = blocker.GetComponent<Image>();
+            blockerImage.color = new Color(0f, 0f, 0f, 0.001f);
+            blockerImage.raycastTarget = true;
+
             m_Title = UiFactory.CreateLabel(m_Root, "Title", "翻面后", 20,
                 new Color(0.72f, 0.74f, 0.80f), new Vector2(width, 28f),
                 new Vector2(0.5f, 1f), new Vector2(0f, -6f));
@@ -80,15 +94,40 @@ namespace TurnCard.Game.UI
                 return;
             }
 
-            // 造一个只用于预览的实例，朝向取与当前相反的一面
+            CardFaceSide side = enemy.Side == CardFaceSide.Front
+                ? CardFaceSide.Back
+                : CardFaceSide.Front;
+            EnemyForm form = enemy.Definition.GetForm(side);
+            EnemyDeathRule rule = enemy.EffectiveDeathRule;
+
+            // 翻面后血量：共享血条跟当前一致；其它规则按「换面时登场的那一管血」
+            int hp = rule == EnemyDeathRule.SharedHp ? enemy.Hp : form.MaxHp;
+
             var preview = new EnemyInstance(enemy.Definition);
-            if (enemy.Side == CardFaceSide.Front)
+            preview.SetPreviewState(side, hp, enemy.Armor);
+
+            // 普通 buff 正反共享：复制当前身上的（不含卡面能力）
+            foreach (BuffInstance buff in enemy.Buffs.Buffs)
             {
-                preview.ForceFlip();
+                if (buff == null || buff.Definition == null ||
+                    buff.Definition.IsAbility || buff.Definition.Hidden)
+                {
+                    continue;
+                }
+
+                preview.Buffs.Add(buff.Definition, buff.Stacks, buff.Remaining);
             }
+
+            // 目标面的卡面能力 buff（开幕类）也挂上，和真翻面后一致
+            string spec = side == CardFaceSide.Back
+                ? enemy.Definition.BackBuffs
+                : enemy.Definition.FrontBuffs;
+            AddFormBuffs(preview, spec);
 
             if (m_Face != null)
             {
+                // 先隐藏再销毁：Destroy 要等到帧末，两个卡面会同时存在一帧
+                m_Face.gameObject.SetActive(false);
                 Destroy(m_Face.gameObject);
                 m_Face = null;
             }
@@ -100,6 +139,13 @@ namespace TurnCard.Game.UI
                 return;
             }
 
+            // 预览卡不参与悬停交互，避免套娃
+            var previewHover = m_Face.GetComponent<EnemyAbilityHover>();
+            if (previewHover != null)
+            {
+                Destroy(previewHover);
+            }
+
             var faceRect = (RectTransform)m_Face.transform;
             faceRect.anchorMin = new Vector2(0.5f, 0f);
             faceRect.anchorMax = new Vector2(0.5f, 0f);
@@ -107,9 +153,9 @@ namespace TurnCard.Game.UI
             faceRect.anchoredPosition = new Vector2(0f, 4f);
             faceRect.localScale = Vector3.one;
 
-            m_Title.text = preview.Side == CardFaceSide.Back ? "翻面后 · 背面" : "翻面后 · 正面";
+            m_Title.text = side == CardFaceSide.Back ? "翻面后 · 背面" : "翻面后 · 正面";
 
-            string ability = enemy.Definition.GetAbility(preview.Side);
+            string ability = enemy.Definition.GetAbility(side);
             m_Ability.text = string.IsNullOrWhiteSpace(ability)
                 ? "（这一面没有卡面能力）"
                 : ability;
@@ -118,6 +164,58 @@ namespace TurnCard.Game.UI
             m_Root.SetAsLastSibling();
             PlaceNear(cardRect);
             PlayPop();
+        }
+
+        /// <summary>把形态初始 buff（"id:层数:回合"）挂到预览实例上。</summary>
+        private static void AddFormBuffs(EnemyInstance preview, string spec)
+        {
+            if (string.IsNullOrWhiteSpace(spec))
+            {
+                return;
+            }
+
+            foreach (string token in spec.Split(';'))
+            {
+                string entry = token.Trim();
+                if (entry.Length == 0)
+                {
+                    continue;
+                }
+
+                string[] parts = entry.Split(':');
+                if (!int.TryParse(parts[0].Trim(), out int buffId))
+                {
+                    continue;
+                }
+
+                int stacks = parts.Length > 1 && int.TryParse(parts[1].Trim(), out int s) ? s : 1;
+                int turns = parts.Length > 2 && int.TryParse(parts[2].Trim(), out int t) ? t : -1;
+
+                BuffDefinition definition = FindBuff(buffId);
+                if (definition != null)
+                {
+                    preview.Buffs.Add(definition, stacks, turns);
+                }
+            }
+        }
+
+        private static BuffDefinition FindBuff(int id)
+        {
+            BattleContent content = Resources.Load<BattleContent>("BattleContent");
+            if (content == null || content.Buffs == null)
+            {
+                return null;
+            }
+
+            foreach (BuffDefinition buff in content.Buffs)
+            {
+                if (buff != null && buff.Id == id)
+                {
+                    return buff;
+                }
+            }
+
+            return null;
         }
 
         public void Hide()
