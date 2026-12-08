@@ -420,6 +420,9 @@ namespace TurnCard.Game.Battle
         public Data.EnemyIntentDefinition CurrentIntent =>
             m_Intents.Count > 0 ? m_Intents[0] : null;
 
+        /// <summary>当前队列（[0] 是正在执行的这条，后面是接下来的）。UI 用来预览多个意图图标。</summary>
+        public IReadOnlyList<Data.EnemyIntentDefinition> Intents => m_Intents;
+
         /// <summary>
         /// 用当前形态的招式池洗牌生成队列（一轮内不重复）。
         /// </summary>

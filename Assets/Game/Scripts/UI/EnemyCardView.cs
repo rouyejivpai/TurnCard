@@ -265,6 +265,60 @@ namespace TurnCard.Game.UI
         // ---------------------------------------------------------------- 刷新
 
         /// <summary>整体刷新（形态、血量、护甲、buff、意图）。跟随逻辑朝向。</summary>
+        // ---- 意图队列预览：主图标显示当前这条，下面一排小图标显示接下来的 1~2 条 ----
+        private RectTransform m_IntentQueueRoot;
+        private readonly System.Collections.Generic.List<Image> m_IntentQueueIcons =
+            new System.Collections.Generic.List<Image>();
+
+        private void RefreshIntentQueue()
+        {
+            if (Enemy == null)
+            {
+                return;
+            }
+
+            if (m_IntentQueueRoot == null)
+            {
+                var go = new GameObject("goIntentQueue", typeof(RectTransform));
+                m_IntentQueueRoot = (RectTransform)go.transform;
+                m_IntentQueueRoot.SetParent(transform, false);
+                m_IntentQueueRoot.anchorMin = new Vector2(0.5f, 1f);
+                m_IntentQueueRoot.anchorMax = new Vector2(0.5f, 1f);
+                m_IntentQueueRoot.pivot = new Vector2(0.5f, 0f);
+                m_IntentQueueRoot.anchoredPosition = new Vector2(0f, 66f);
+                m_IntentQueueRoot.sizeDelta = new Vector2(160f, 24f);
+            }
+
+            var queue = Enemy.Intents;
+            int count = Mathf.Clamp(queue.Count - 1, 0, 3);
+
+            while (m_IntentQueueIcons.Count < count)
+            {
+                var iconGo = new GameObject("QueueIcon", typeof(RectTransform), typeof(Image));
+                var iconRect = (RectTransform)iconGo.transform;
+                iconRect.SetParent(m_IntentQueueRoot, false);
+                iconRect.sizeDelta = new Vector2(20f, 20f);
+                var image = iconGo.GetComponent<Image>();
+                image.preserveAspect = true;
+                image.raycastTarget = false;
+                m_IntentQueueIcons.Add(image);
+            }
+
+            for (int i = 0; i < m_IntentQueueIcons.Count; i++)
+            {
+                Image icon = m_IntentQueueIcons[i];
+                bool active = i < count;
+                icon.gameObject.SetActive(active);
+                if (!active)
+                {
+                    continue;
+                }
+
+                icon.sprite = ResolveIntentIcon(queue[i + 1]);
+                var rect = (RectTransform)icon.transform;
+                rect.anchoredPosition = new Vector2((i - (count - 1) * 0.5f) * 24f, 0f);
+            }
+        }
         public void RefreshVisual()
         {
             if (Enemy == null)
@@ -276,6 +330,7 @@ namespace TurnCard.Game.UI
             RefreshArt(m_ShownSide);
             RefreshName();
             RefreshIntent();
+            RefreshIntentQueue();
             RefreshHp();
             RefreshArmor();
         }
