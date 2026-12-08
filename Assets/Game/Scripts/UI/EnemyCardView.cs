@@ -638,6 +638,11 @@ namespace TurnCard.Game.UI
             const float gap = 5f;
             const float iconSize = 40f;
             const float extraSize = 18f;
+            if (m_IntentValue != null)
+            {
+                m_IntentValue.ForceMeshUpdate();
+            }
+
             float valueWidth = m_IntentValue != null
                 ? Mathf.Max(18f, m_IntentValue.preferredWidth)
                 : 18f;
@@ -653,7 +658,7 @@ namespace TurnCard.Game.UI
 
             root.sizeDelta = new Vector2(Mathf.Max(96f, width), root.sizeDelta.y);
 
-            float x = -root.sizeDelta.x * 0.5f + pad;
+            float x = pad;   // 子节点锚点都在左边（0,0.5），从左边开始排
             if (m_IntentIcon != null)
             {
                 var rect = (RectTransform)m_IntentIcon.transform;
