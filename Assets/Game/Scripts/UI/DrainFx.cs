@@ -16,7 +16,7 @@ namespace TurnCard.Game.UI
 
         /// <summary>卡牌特效挂点：比卡面外扩一圈，特效画在这里就不会被卡面矩形裁出硬边。</summary>
         private const string AnchorName = "FxAnchor";
-        private const float FxPadding = 56f;
+        private const float FxPadding = 28f;
 
         private static Material s_CardMaterial;
         private static Material s_BeamMaterial;

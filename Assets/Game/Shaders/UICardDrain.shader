@@ -117,17 +117,23 @@ Shader "TurnCard/UICardDrain"
                 mist = smoothstep(0.5 - _Softness * 0.5, 0.5 + _Softness * 0.5, mist);
 
                 // 卡面坐标：quad 比卡面大一圈（外扩），_CardEdge = 卡面半尺寸 / quad 半尺寸
-                float2 pc = abs(uv - 0.5) * 2.0 / max(_CardEdge.xy, 0.001);
-                float outside = max(pc.x, pc.y);
+                // 用矩形 SDF 的欧氏距离，等值线在四角天然是圆弧，不会出现方形硬角
+                float2 q = abs(uv - 0.5) * 2.0;
+                float2 b = max(_CardEdge.xy, 0.001);
+                float2 d = abs(q) - b;
+                float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
 
-                // 卡边一圈：在卡边最强，向外/向内衰减
-                float ringMask = 1.0 - smoothstep(0.0, 0.5, abs(outside - 1.0));
-                // 卡内薄雾
-                float innerMask = 1.0 - smoothstep(0.75, 1.0, min(outside, 1.0));
-                // 外扩区域整体淡出，彻底消除 quad 边界硬边
-                float outerFade = 1.0 - smoothstep(1.0, 1.45, outside);
+                float pad = max(1.0 - b.x, 1.0 - b.y);
+                float fadeWidth = max(0.001, pad);
 
-                float mask = lerp(innerMask * 0.5 + ringMask * 0.7, ringMask, _EdgeOnly) * outerFade;
+                // 外层：从卡边向外淡出到 0（不做硬切）
+                float outerFade = 1.0 - smoothstep(0.0, fadeWidth, dist);
+                // 卡边环：贴着卡边的一圈，向内外快速衰减
+                float ring = exp(-pow(dist / max(0.001, fadeWidth * 0.55), 2.0));
+                // 卡内薄雾：越靠中心越弱，靠近边缘略强
+                float innerMask = saturate(1.0 - abs(dist) / 0.55) * 0.45;
+
+                float mask = lerp(innerMask + ring * 0.85, ring, _EdgeOnly) * outerFade;
 
                 // 一次性扫描带（_Progress < 0 时不生效）
                 float band = 0.0;
