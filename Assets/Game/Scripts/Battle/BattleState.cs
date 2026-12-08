@@ -2522,16 +2522,25 @@ namespace TurnCard.Game.Battle
         {
             foreach (EnemyInstance enemy in m_Enemies)
             {
-                if (enemy == null || enemy.IsDead || !enemy.Buffs.Has(BuffPrice))
+                if (enemy == null || enemy.IsDead)
                 {
                     continue;
                 }
 
-                enemy.Heal(3);
+                BuffInstance price = enemy.Buffs.Find(BuffPrice);
+                if (price == null)
+                {
+                    continue;
+                }
 
-                int absorbed = Math.Min(PlayerArmor, 3);
+                // 「代价」的层数就是吸血数值：回多少、打多少都按层数来
+                int amount = Math.Max(1, price.Stacks);
+
+                enemy.Heal(amount);
+
+                int absorbed = Math.Min(PlayerArmor, amount);
                 PlayerArmor -= absorbed;
-                int toHp = 3 - absorbed;
+                int toHp = amount - absorbed;
                 if (toHp > 0)
                 {
                     PlayerHp = Math.Max(0, PlayerHp - toHp);

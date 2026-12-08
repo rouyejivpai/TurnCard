@@ -16,8 +16,8 @@ MonoBehaviour:
   m_EnemyId: 6
   m_Form: back
   m_Intent: 0
-  m_Value: 10
-  m_Hits: 1
+  m_Value: 6
+  m_Hits: 3
   m_BuffId: 0
   m_BuffStacks: 0
   m_BuffTarget: 0
