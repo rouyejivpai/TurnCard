@@ -20,10 +20,10 @@ MonoBehaviour:
   m_Hits: 1
   m_BuffId: 2
   m_BuffStacks: 1
-  m_BuffTarget: 0
+  m_BuffTarget: 1
   m_Turns: -1
   m_Icon: 
-  m_Effects: 
+  m_Effects: buff:2,1,-1,player
   m_SummonEnemyIds: 
   m_SummonCount: 1
   m_SummonDistinct: 0

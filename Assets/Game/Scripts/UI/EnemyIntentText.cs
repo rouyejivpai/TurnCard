@@ -207,9 +207,16 @@ namespace TurnCard.Game.UI
                         string target = args.Length > 3 ? args[3].Trim() : "enemy";
                         BuffDefinition buff = FindBuff(id);
                         string name = buff != null ? buff.DisplayName : "buff " + id;
-                        parts.Add(target.Equals("player", System.StringComparison.OrdinalIgnoreCase)
-                            ? $"对玩家施加 {stacks} 层{name}"
-                            : $"自身获得 {stacks} 层{name}");
+                        if (target.Equals("player", System.StringComparison.OrdinalIgnoreCase))
+                        {
+                            parts.Add(IsDebuffBuff(id)
+                                ? $"对玩家施加 {stacks} 层{name}"
+                                : $"玩家获得 {stacks} 层{name}");
+                        }
+                        else
+                        {
+                            parts.Add($"自身获得 {stacks} 层{name}");
+                        }
                         break;
                     }
 
@@ -230,6 +237,12 @@ namespace TurnCard.Game.UI
             }
 
             return parts.Count == 0 ? string.Empty : "，" + string.Join("，", parts);
+        }
+
+        /// <summary>这些 buff 挂到玩家身上算减益（图标用减益、文案用「施加」）。</summary>
+        public static bool IsDebuffBuff(int id)
+        {
+            return id == 1 || id == 3 || id == 29 || id == 30;
         }
 
         private static int ArgOr(string[] args, int index, int fallback)

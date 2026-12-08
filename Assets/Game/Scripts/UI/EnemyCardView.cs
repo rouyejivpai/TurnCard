@@ -774,7 +774,9 @@ namespace TurnCard.Game.UI
                         bool toPlayer = args.Length >= 4 &&
                                         args[3].Trim().Equals("player",
                                             System.StringComparison.OrdinalIgnoreCase);
-                        icon = LoadIntentSprite(toPlayer ? "intent_debuff" : "intent_buff");
+                        int buffId = args.Length > 0 && int.TryParse(args[0], out int bid) ? bid : 0;
+                        bool debuff = toPlayer && EnemyIntentText.IsDebuffBuff(buffId);
+                        icon = LoadIntentSprite(debuff ? "intent_debuff" : "intent_buff");
                         break;
                     }
                 }
