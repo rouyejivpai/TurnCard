@@ -116,24 +116,26 @@ Shader "TurnCard/UICardDrain"
                 float mist = n1 * 0.62 + n2 * 0.38;
                 mist = smoothstep(0.5 - _Softness * 0.5, 0.5 + _Softness * 0.5, mist);
 
-                // 卡面坐标：quad 比卡面大一圈（外扩），_CardEdge = 卡面半尺寸 / quad 半尺寸
-                // 用矩形 SDF 的欧氏距离，等值线在四角天然是圆弧，不会出现方形硬角
-                float2 q = abs(uv - 0.5) * 2.0;
-                float2 b = max(_CardEdge.xy, 0.001);
-                float2 d = abs(q) - b;
-                float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+                // 归一化到卡面：按卡面宽高比做椭圆距离，1.0 = 卡边
+                // 不用矩形 SDF——那会贴着卡面矩形走，看起来始终是「方」的
+                float2 p = (uv - 0.5) * 2.0;
+                float2 halfExtent = max(_CardEdge.xy, 0.001);
+                float2 e = p / halfExtent;
+                float r = length(e);
 
-                float pad = max(1.0 - b.x, 1.0 - b.y);
-                float fadeWidth = max(0.001, pad);
+                // 用噪声扰动边缘，破掉几何感，让轮廓像雾而不像形状
+                float edgeNoise = (n2 - 0.5) * 0.5 + (n1 - 0.5) * 0.25;
+                r += edgeNoise * 0.22;
 
-                // 外层：从卡边向外淡出到 0（不做硬切）
-                float outerFade = 1.0 - smoothstep(0.0, fadeWidth, dist);
-                // 卡边环：贴着卡边的一圈，向内外快速衰减
-                float ring = exp(-pow(dist / max(0.001, fadeWidth * 0.55), 2.0));
-                // 卡内薄雾：越靠中心越弱，靠近边缘略强
-                float innerMask = saturate(1.0 - abs(dist) / 0.55) * 0.45;
+                float padRatio = max(0.001, 1.0 - min(halfExtent.x, halfExtent.y));
+                // 卡边一圈的辉光，向内/外快速衰减
+                float ring = exp(-pow((r - 1.0) / 0.34, 2.0));
+                // 外层：从卡边向外淡出到 0
+                float outerFade = 1.0 - smoothstep(1.0, 1.0 + padRatio * 1.15, r);
+                // 卡内薄雾：中心弱、靠边略强
+                float innerMask = saturate(1.0 - r) * 0.35;
 
-                float mask = lerp(innerMask + ring * 0.85, ring, _EdgeOnly) * outerFade;
+                float mask = lerp(innerMask + ring * 0.9, ring, _EdgeOnly) * outerFade;
 
                 // 一次性扫描带（_Progress < 0 时不生效）
                 float band = 0.0;
