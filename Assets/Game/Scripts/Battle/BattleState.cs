@@ -2333,7 +2333,6 @@ namespace TurnCard.Game.Battle
             }
 
             ResolveAbsorbBacklash();
-            RefreshGreedBuff();
             DrawCards(DrawPerTurn);
             RefreshPowerCards();
         }
@@ -2344,7 +2343,6 @@ namespace TurnCard.Game.Battle
         private const int BuffPrice = 28;
         private const int BuffAbsorbBacklash = 29;
         private const int BuffStrengthDown = 30;
-        private const int BuffFreeHand = 31;
 
         /// <summary>本回合已经打出过几张牌（贪婪的计数器，每回合清零）。</summary>
         private int m_PlaysThisTurn;
@@ -2389,15 +2387,23 @@ namespace TurnCard.Game.Battle
             }
         }
 
-        /// <summary>玩家手上是否还有「费用归零」buff（UI 据此把手牌显示成 0）。</summary>
-        public bool FreeCardAvailable => PlayerBuffs.Has(BuffFreeHand);
+        /// <summary>
+        /// 这一回合还有没有「贪婪」给的免费额度：
+        /// 直接读场上活着的浮士德身上的贪婪层数，不再往玩家身上挂 buff。
+        /// </summary>
+        public bool FreeCardAvailable => m_PlaysThisTurn < GreedStacks;
 
         /// <summary>
         /// 实际要付的费用：卡面费用 + 玩家身上所有 cost 修饰（下限 0）。
-        /// 「贪婪」给玩家挂的 31 号 buff 就是 cost:-99，所以这里自然变成 0。
+        /// 贪婪的免费额度内直接为 0（UI 显示也走这里，保证和实际扣费一致）。
         /// </summary>
         public int EffectiveCost(CardFace face)
         {
+            if (FreeCardAvailable)
+            {
+                return 0;
+            }
+
             // X 费牌：费用等于按来源算出来的 X（energy 来源就是当前全部能量）
             if (HasXCost(face))
             {
@@ -2410,43 +2416,11 @@ namespace TurnCard.Game.Battle
         }
 
         /// <summary>
-        /// 每回合开始时按「贪婪」层数给玩家补上费用归零 buff。
-        /// </summary>
-        private void RefreshGreedBuff()
-        {
-            int allowance = GreedStacks;
-            if (allowance <= 0)
-            {
-                PlayerBuffs.Remove(BuffFreeHand);
-                return;
-            }
-
-            if (!PlayerBuffs.Has(BuffFreeHand))
-            {
-                BuffDefinition freeHand = FindBuff(BuffFreeHand);
-                if (freeHand != null)
-                {
-                    PlayerBuffs.Add(freeHand, 1, -1);
-                }
-            }
-        }
-
-        /// <summary>
-        /// 出牌后推进贪婪的计数器：本回合打出的张数达到层数就把费用归零 buff 摘掉。
+        /// 出牌后推进贪婪的计数器（免费额度 = 浮士德身上的贪婪层数，不再挂玩家 buff）。
         /// </summary>
         private void TickGreedCounter()
         {
-            int allowance = GreedStacks;
-            if (allowance <= 0)
-            {
-                PlayerBuffs.Remove(BuffFreeHand);
-                return;
-            }
-
-            if (m_PlaysThisTurn >= allowance)
-            {
-                PlayerBuffs.Remove(BuffFreeHand);
-            }
+            // 预留钩子：以后贪婪如果要按「打出过几张」做别的结算，在这里加
         }
 
         /// <summary>「代价」：梅菲斯特回 3 点血，玩家吃 3 点伤害（先扣护甲）。</summary>
