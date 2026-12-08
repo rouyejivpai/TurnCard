@@ -64,6 +64,7 @@ namespace TurnCard.Game.Battle
             {
                 { "damage", new DamageEffect() },
                 { "armor", new ArmorEffect() },
+                { "armor_self", new SelfArmorEffect() },
                 { "draw", new DrawEffect() },
                 { "heal", new HealEffect() },
                 { "energy", new EnergyEffect() },
@@ -846,6 +847,20 @@ namespace TurnCard.Game.Battle
             public void Apply(CardEffectContext context, string[] args)
             {
                 context.State.GainArmor(Arg(args, 0));
+            }
+        }
+
+        /// <summary>给触发者自己加护甲：<c>armor_self:&lt;点数&gt;</c>（敌人意图用）。</summary>
+        private sealed class SelfArmorEffect : ICardEffect
+        {
+            public void Apply(CardEffectContext context, string[] args)
+            {
+                if (context.SelfEnemy == null)
+                {
+                    return;
+                }
+
+                context.SelfEnemy.Armor += Arg(args, 0, 0);
             }
         }
 

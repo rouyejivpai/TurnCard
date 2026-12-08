@@ -170,6 +170,7 @@ namespace TurnCard.Game.UI
             new FieldDef("持续回合", "m_Turns", FieldKind.Int),
             new FieldDef("召唤数量", "m_SummonCount", FieldKind.Int),
             new FieldDef("候选不重复", "m_SummonDistinct", FieldKind.Bool),
+            new FieldDef("附加效果", "m_Effects", FieldKind.Text),
             new FieldDef("图标", "m_Icon", FieldKind.Text),
         };
 

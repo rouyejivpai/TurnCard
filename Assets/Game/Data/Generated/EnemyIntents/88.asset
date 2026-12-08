@@ -23,6 +23,7 @@ MonoBehaviour:
   m_BuffTarget: 0
   m_Turns: -1
   m_Icon: 
+  m_Effects: buff:3,3,-1,player
   m_SummonEnemyIds: 
   m_SummonCount: 1
   m_SummonDistinct: 0

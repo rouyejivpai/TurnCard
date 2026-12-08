@@ -16,13 +16,14 @@ MonoBehaviour:
   m_EnemyId: 3
   m_Form: front
   m_Intent: 0
-  m_Value: 5
-  m_Hits: 2
+  m_Value: 8
+  m_Hits: 1
   m_BuffId: 0
   m_BuffStacks: 0
   m_BuffTarget: 0
   m_Turns: -1
   m_Icon: 
+  m_Effects: buff:3,3,-1,player
   m_SummonEnemyIds: 
   m_SummonCount: 1
   m_SummonDistinct: 0

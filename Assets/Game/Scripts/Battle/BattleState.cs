@@ -2870,6 +2870,52 @@ namespace TurnCard.Game.Battle
                         break;
                 }
 
+                // 附加效果串：一条意图做多件事（原设计里的「造成10伤+7甲+翻面」这类）
+                if (!string.IsNullOrWhiteSpace(intent.Effects))
+                {
+                    var remaining = new List<string>();
+                    bool wantFlip = false;
+                    foreach (string token in intent.Effects.Split(';'))
+                    {
+                        string entry = token.Trim();
+                        if (entry.Length == 0)
+                        {
+                            continue;
+                        }
+
+                        if (string.Equals(entry, "flip_self", StringComparison.OrdinalIgnoreCase))
+                        {
+                            // 卡牌效果里的 flip_self 翻的是卡；敌人意图要翻敌人自己
+                            wantFlip = true;
+                            continue;
+                        }
+
+                        remaining.Add(entry);
+                    }
+
+                    if (remaining.Count > 0)
+                    {
+                        var context = new CardEffectContext
+                        {
+                            State = this,
+                            Card = null,
+                            Target = null,
+                            SelfEnemy = enemy,
+                            Face = new CardFace("意图", 0, CardType.Skill, 0, 0,
+                                string.Empty, string.Join(";", remaining), null, null),
+                        };
+                        CardEffects.ExecuteAll(context);
+                    }
+
+                    if (wantFlip && !enemy.IsDead)
+                    {
+                        FlipEnemy(enemy);
+                        skipIntentPop = true;   // 翻面换了新队列，别再 Pop 新面的第一招
+                    }
+
+                    log.Add($"{enemy.Form.DisplayName} 附加效果：{intent.Effects}");
+                }
+
                 // 招式用掉，轮到队列里的下一个；翻面动作已经换了新队列，跳过这次 Pop
                 if (!skipIntentPop)
                 {
