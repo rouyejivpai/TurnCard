@@ -38,7 +38,7 @@ namespace TurnCard.Game.UI
                     };
                     s_MarkMaterial.SetFloat("_EdgeOnly", 1f);
                     s_MarkMaterial.SetFloat("_Progress", -1f);
-                    s_MarkMaterial.SetFloat("_Intensity", 0.55f);
+                    s_MarkMaterial.SetFloat("_Intensity", 1.0f);
                 }
 
                 return s_MarkMaterial;
@@ -183,7 +183,7 @@ namespace TurnCard.Game.UI
 
             beam.pivot = new Vector2(0.5f, 0f);
             beam.anchoredPosition = fromLocal;
-            beam.sizeDelta = new Vector2(90f, Mathf.Max(1f, length));
+            beam.sizeDelta = new Vector2(34f, Mathf.Max(1f, length));
             beam.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f);
         }
 
@@ -230,11 +230,11 @@ namespace TurnCard.Game.UI
 
             RawImage mark = CreateQuad(cardRect, markName, material);
             RectTransform rect = mark.rectTransform;
-            rect.anchorMin = new Vector2(0.5f, 0.5f);
-            rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = Vector2.zero;
-            rect.sizeDelta = cardRect.rect.size;
+            // 铺满整张卡：手牌尺寸由布局决定，用锚点铺满比记 sizeDelta 可靠
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
             rect.localRotation = Quaternion.identity;
             rect.SetAsLastSibling();
         }

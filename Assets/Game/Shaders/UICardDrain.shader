@@ -6,8 +6,8 @@ Shader "TurnCard/UICardDrain"
     {
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _NoiseTex ("Noise (RGBA)", 2D) = "gray" {}
-        _ColorA ("Color A (deep violet)", Color) = (0.36, 0.12, 0.62, 1)
-        _ColorB ("Color B (bright magenta)", Color) = (0.86, 0.32, 1, 1)
+        _ColorA ("Color A (deep crimson)", Color) = (0.42, 0.02, 0.06, 1)
+        _ColorB ("Color B (bright red)", Color) = (1.0, 0.22, 0.16, 1)
         _Intensity ("Intensity", Range(0, 2)) = 1
         _Progress ("Sweep Progress (-1 = off)", Range(-1, 1)) = -1
         _EdgeOnly ("Edge Only", Range(0, 1)) = 0
@@ -130,6 +130,9 @@ Shader "TurnCard/UICardDrain"
 
                 float alpha = mist * mask * _Intensity * (0.55 + 0.9 * band);
                 alpha *= i.color.a;
+
+                // 常驻标记的呼吸感（幅度小，不影响扫过时的亮度）
+                alpha *= 0.82 + 0.18 * sin(t * 1.6 + uv.y * 3.0);
 
                 float3 rgb = lerp(_ColorA.rgb, _ColorB.rgb, saturate(n2 * 1.4 + band * 0.8));
                 return fixed4(rgb, saturate(alpha));

@@ -6,14 +6,14 @@ Shader "TurnCard/UIDrainBeam"
     {
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _NoiseTex ("Noise (RGBA)", 2D) = "gray" {}
-        _ColorA ("Color A (tail)", Color) = (0.45, 0.10, 0.75, 1)
-        _ColorB ("Color B (head)", Color) = (1.0, 0.45, 1.0, 1)
+        _ColorA ("Color A (tail, deep red)", Color) = (0.45, 0.02, 0.04, 1)
+        _ColorB ("Color B (head, bright red)", Color) = (1.0, 0.16, 0.10, 1)
         _Intensity ("Intensity", Range(0, 3)) = 1
         _Progress ("Head Progress (0..1)", Range(0, 1)) = 1
-        _Thickness ("Thickness", Range(0.05, 1)) = 0.55
-        _Softness ("Softness", Range(0.01, 1)) = 0.45
+        _Thickness ("Thickness", Range(0.05, 1)) = 0.22
+        _Softness ("Softness", Range(0.01, 1)) = 0.5
         _FlowSpeed ("Flow Speed", Float) = 0.9
-        _Wobble ("Wobble", Range(0, 0.2)) = 0.04
+        _Wobble ("Wobble", Range(0, 0.3)) = 0.12
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -99,13 +99,16 @@ Shader "TurnCard/UIDrainBeam"
                 float2 uv = i.uv;
                 float t = _Time.y;
 
-                // 横向摆动，让光束不是一条直尺
-                float wobble = sin(uv.y * 6.2831 + t * 2.2) * _Wobble;
+                // 波纹：两条不同频率的正弦叠加，再用噪声打散，避免机器感的纯正弦
+                float wave = sin(uv.y * 7.0 + t * 2.4) * _Wobble
+                           + sin(uv.y * 15.0 - t * 1.3) * _Wobble * 0.45;
+                float lineNoise = tex2D(_NoiseTex, float2(uv.y * 1.3 - t * 0.25, 0.5)).r - 0.5;
+                float offset = wave + lineNoise * _Wobble * 0.8;
 
-                // 横截面：中心亮、边缘羽化
-                float across = abs(uv.x - 0.5 + wobble) * 2.0;
+                // 横截面：中心亮、边缘羽化（细长）
+                float across = abs(uv.x - 0.5 + offset) * 2.0;
                 float core = 1.0 - smoothstep(0.0, _Thickness, across);
-                float halo = 1.0 - smoothstep(_Thickness * 0.6, 1.0, across);
+                float halo = 1.0 - smoothstep(_Thickness * 0.8, 1.0, across);
 
                 // 沿长度滚动的噪声，做出「流动的丝」
                 float n = tex2D(_NoiseTex, float2(uv.x * 2.0 + t * 0.15, uv.y * 3.0 - t * _FlowSpeed)).r;

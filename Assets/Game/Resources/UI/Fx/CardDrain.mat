@@ -47,6 +47,6 @@ Material:
     - _StencilWriteMask: 255
     - _Warp: 0.22
     m_Colors:
-    - _ColorA: {r: 0.35999998, g: 0.11999995, b: 0.62, a: 1}
-    - _ColorB: {r: 0.86, g: 0.31999996, b: 1, a: 1}
+    - _ColorA: {r: 0.42, g: 0.02, b: 0.06, a: 1}
+    - _ColorB: {r: 1, g: 0.22, b: 0.16, a: 1}
   m_BuildTextureStacks: []
