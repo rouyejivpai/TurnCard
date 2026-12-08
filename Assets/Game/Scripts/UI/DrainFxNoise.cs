@@ -33,9 +33,9 @@ namespace TurnCard.Game.UI
                 filterMode = FilterMode.Bilinear,
             };
 
-            float[] r = Fbm(4, 5, 11);
-            float[] g = Fbm(6, 4, 977);
-            float[] b = Fbm(16, 3, 4241);
+            float[] r = ZoomCrop(Fbm(4, 5, 11), 2f);
+            float[] g = ZoomCrop(Fbm(6, 4, 977), 2f);
+            float[] b = ZoomCrop(Fbm(16, 3, 4241), 2f);
 
             var pixels = new Color32[Size * Size];
             for (int i = 0; i < pixels.Length; i++)
@@ -50,6 +50,39 @@ namespace TurnCard.Game.UI
             tex.SetPixels32(pixels);
             tex.Apply(false, true);
             return tex;
+        }
+
+        /// <summary>
+        /// 取一张噪声的中心局部放大成整张：局部细节被放大后频率变低，
+        /// 雾看起来是大团而不是细密颗粒。
+        /// </summary>
+        private static float[] ZoomCrop(float[] source, float zoom)
+        {
+            int cropSize = Mathf.Clamp(Mathf.RoundToInt(Size / Mathf.Max(1f, zoom)), 2, Size);
+            int offset = (Size - cropSize) / 2;
+            var result = new float[Size * Size];
+
+            for (int y = 0; y < Size; y++)
+            {
+                float sy = offset + (y + 0.5f) * cropSize / Size - 0.5f;
+                int y0 = Mathf.Clamp(Mathf.FloorToInt(sy), 0, Size - 1);
+                int y1 = Mathf.Clamp(y0 + 1, 0, Size - 1);
+                float ty = Mathf.Clamp01(sy - y0);
+
+                for (int x = 0; x < Size; x++)
+                {
+                    float sx = offset + (x + 0.5f) * cropSize / Size - 0.5f;
+                    int x0 = Mathf.Clamp(Mathf.FloorToInt(sx), 0, Size - 1);
+                    int x1 = Mathf.Clamp(x0 + 1, 0, Size - 1);
+                    float tx = Mathf.Clamp01(sx - x0);
+
+                    float top = Mathf.Lerp(source[y0 * Size + x0], source[y0 * Size + x1], tx);
+                    float bottom = Mathf.Lerp(source[y1 * Size + x0], source[y1 * Size + x1], tx);
+                    result[y * Size + x] = Mathf.Lerp(top, bottom, ty);
+                }
+            }
+
+            return result;
         }
 
         private static float[] Fbm(int baseCells, int octaves, int seed)

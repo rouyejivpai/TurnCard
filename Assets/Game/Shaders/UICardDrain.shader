@@ -11,7 +11,7 @@ Shader "TurnCard/UICardDrain"
         _Intensity ("Intensity", Range(0, 2)) = 1
         _Progress ("Sweep Progress (-1 = off)", Range(-1, 1)) = -1
         _EdgeOnly ("Edge Only", Range(0, 1)) = 0
-        _NoiseScale ("Noise Scale", Float) = 2.2
+        _NoiseScale ("Noise Scale", Float) = 1.0
         _FlowSpeed ("Flow Speed", Float) = 0.18
         _Warp ("Warp", Range(0, 1)) = 0.22
         _Softness ("Softness", Range(0.01, 1)) = 0.35
@@ -124,10 +124,12 @@ Shader "TurnCard/UICardDrain"
 
                 float pad = max(0.001, max(1.0 - b.x, 1.0 - b.y));
                 // 离卡边越近越不透明：在卡边达到峰值，向内/向外按距离衰减
-                float falloff = max(0.001, pad * 1.1);
+                float falloff = max(0.001, pad * 0.8);
                 float edgeAlpha = exp(-pow(dist / falloff, 2.0));
                 // 外层再收一道，保证挂点边界处已经是 0
                 float outerFade = 1.0 - smoothstep(0.0, pad, max(dist, 0.0));
+                // 远离卡边的地方进一步压暗，越远越接近全透明
+                float farFade = 1.0 - smoothstep(0.35, 0.95, abs(dist) / pad);
 
                 float mask = edgeAlpha * outerFade;
 
@@ -138,7 +140,7 @@ Shader "TurnCard/UICardDrain"
                     band = 1.0 - smoothstep(0.0, 0.16, abs(uv.y - _Progress));
                 }
 
-                float alpha = (0.12 + 0.88 * mist) * mask * _Intensity * (0.55 + 0.9 * band);
+                float alpha = (0.03 + 0.97 * mist) * mask * _Intensity * (0.55 + 0.9 * band) * farFade;
                 alpha *= i.color.a;
 
                 // 常驻标记的呼吸感（幅度小，不影响扫过时的亮度）
