@@ -82,6 +82,66 @@ namespace TurnCard.Game.Battle
         private bool m_FrontKilled;
         private bool m_BackKilled;
 
+        private readonly struct SavedBuff
+        {
+            public SavedBuff(Data.BuffDefinition definition, int stacks, int turns)
+            {
+                Definition = definition;
+                Stacks = stacks;
+                Turns = turns;
+            }
+
+            public Data.BuffDefinition Definition { get; }
+            public int Stacks { get; }
+            public int Turns { get; }
+        }
+
+        // 每一面自己的 buff 区：翻面时把当前面的普通 buff 收进暂存区，
+        // 再把另一面的暂存区放回 Buffs，于是「只是不显示」而不是清除。
+        private readonly Dictionary<CardFaceSide, List<SavedBuff>> m_BuffStash =
+            new Dictionary<CardFaceSide, List<SavedBuff>>();
+
+        /// <summary>把某一面的普通 buff 收进暂存区并清空当前容器（能力不存）。</summary>
+        public void StashBuffs(CardFaceSide side)
+        {
+            var keep = new List<SavedBuff>();
+            foreach (BuffInstance buff in Buffs.Buffs)
+            {
+                if (buff == null || buff.Definition == null || buff.Definition.IsAbility)
+                {
+                    continue;
+                }
+
+                keep.Add(new SavedBuff(buff.Definition, buff.Stacks, buff.Remaining));
+            }
+
+            m_BuffStash[side] = keep;
+            Buffs.Clear();
+        }
+
+        /// <summary>把某一面暂存的 buff 放回当前容器。</summary>
+        public void RestoreBuffs(CardFaceSide side)
+        {
+            if (!m_BuffStash.TryGetValue(side, out List<SavedBuff> saved) || saved == null)
+            {
+                return;
+            }
+
+            foreach (SavedBuff buff in saved)
+            {
+                if (buff.Definition != null)
+                {
+                    Buffs.Add(buff.Definition, buff.Stacks, buff.Turns);
+                }
+            }
+        }
+
+        /// <summary>死亡时清空两面的暂存。</summary>
+        public void ClearBuffStash()
+        {
+            m_BuffStash.Clear();
+        }
+
         /// <summary>预览用：直接摆到指定面并写入血量/护甲（纯显示，不参与战斗逻辑）。</summary>
         public void SetPreviewState(CardFaceSide side, int hp, int armor)
         {
@@ -3661,8 +3721,16 @@ namespace TurnCard.Game.Battle
             }
             else
             {
-                // 非双生：两面 buff 不共享，换面时全部清空再挂新面的
-                enemy.Buffs.Clear();
+                // 非双生：两面各有一个 buff 区。把旧面的普通 buff 收进暂存区，
+                // 再把新面的暂存区放回来 —— 视觉上只是「换了一栏」，不是清除。
+                CardFaceSide newSide = enemy.Side;
+                CardFaceSide oldSide = newSide == CardFaceSide.Front
+                    ? CardFaceSide.Back
+                    : CardFaceSide.Front;
+
+                enemy.StashBuffs(oldSide);
+                enemy.RestoreBuffs(newSide);
+                enemy.Buffs.RemoveAbility();
             }
 
             ApplyFormBuffs(enemy);
@@ -4472,6 +4540,7 @@ namespace TurnCard.Game.Battle
             }
 
             enemy.Buffs.Clear();
+            enemy.ClearBuffStash();
             RunTriggers(PlayerBuffs, Data.BuffTrigger.Death, enemy);
             EnemyDied?.Invoke(enemy);
 
