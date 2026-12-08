@@ -4,43 +4,43 @@
             "table": "Cards",
             "hash": "51E7B8C3D25928EDBE6B2A6556F2E01453411AF7DE051067FBF492453C9ED94B",
             "rows": 39,
-            "generatedAt": "2026-12-08 23:17:08"
+            "generatedAt": "2026-12-08 23:23:47"
         },
         {
             "table": "Enemies",
             "hash": "A48B14C8396ED6395D26F99739DBFB757B8F19113661285C9DE9B3D0397D8FE4",
             "rows": 24,
-            "generatedAt": "2026-12-08 23:17:08"
+            "generatedAt": "2026-12-08 23:23:47"
         },
         {
             "table": "Keywords",
             "hash": "8618200877F3E1A6EF5BBAC1DB348A8FCDE20578336346476A26A0E86768A26D",
             "rows": 4,
-            "generatedAt": "2026-12-08 23:17:08"
+            "generatedAt": "2026-12-08 23:23:47"
         },
         {
             "table": "StarterDeck",
             "hash": "C89797113E9F03E4D5E5116A554990003676359C3AB73A691C746F208E7988FE",
             "rows": 17,
-            "generatedAt": "2026-12-08 23:17:08"
+            "generatedAt": "2026-12-08 23:23:47"
         },
         {
             "table": "EnemyIntents",
-            "hash": "A1806C61FE33F73D44130C5905AAB2EA69E31519316931E055688DC02B1E0188",
+            "hash": "0474106C7A7728072AB646C194A369D1EFBF539A9462E3122B9287F412DA9277",
             "rows": 105,
-            "generatedAt": "2026-12-08 23:17:08"
+            "generatedAt": "2026-12-08 23:23:47"
         },
         {
             "table": "Encounters",
             "hash": "2A50C0A66DF32C3A8FF3A9A5AE781504BC6289743477A94BD6153E7B39AE16B7",
             "rows": 25,
-            "generatedAt": "2026-12-08 23:17:08"
+            "generatedAt": "2026-12-08 23:23:47"
         },
         {
             "table": "Buffs",
             "hash": "7696A7A1A1E285C7A1EC84D3E2FF7590405C4DBFB73BB788AB3387AF3A643E89",
             "rows": 42,
-            "generatedAt": "2026-12-08 23:17:08"
+            "generatedAt": "2026-12-08 23:23:47"
         }
     ]
 }

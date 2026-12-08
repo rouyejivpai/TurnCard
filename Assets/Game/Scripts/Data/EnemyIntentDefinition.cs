@@ -109,8 +109,6 @@ namespace TurnCard.Game.Data
         [Tooltip("附加效果串：主效果执行完后按卡牌效果语言再跑一遍，如 armor:7;flip_self")]
         [SerializeField] private string m_Effects = string.Empty;
 
-        [Tooltip("意图文本覆盖：留空则按类型自动生成（攻击/防御显示数值，其它显示图标）")]
-        [SerializeField] private string m_Text = string.Empty;
 
         [Tooltip("召唤意图：候选敌人 id（见 Enemies 表），多个用 ; 分隔，每次从里面随机抽一个")]
         [SerializeField] private string m_SummonEnemyIds = string.Empty;
@@ -141,9 +139,6 @@ namespace TurnCard.Game.Data
 
         /// <summary>附加效果串（卡牌效果语言），主效果之后执行；空 = 没有。</summary>
         public string Effects => m_Effects;
-
-        /// <summary>意图文本覆盖（配置里有就用它，否则按类型自动生成）。</summary>
-        public string TextOverride => m_Text;
 
         /// <summary>召唤意图：候选敌人 id 的原始串（如 "11;12"）。</summary>
         public string SummonEnemyIds => m_SummonEnemyIds;
