@@ -80,6 +80,14 @@ namespace TurnCard.Game.UI
                 screen.AddButton("保存并回到主菜单", SaveAndReturnToMenu);
             }
 
+            screen.AddButton(
+                "动画速度：" + GameSettings.AnimSpeed.ToString("0.0") + "×",
+                () =>
+                {
+                    GameSettings.CycleAnimSpeed();
+                    BuildContent(screen, inRun);
+                });
+
             screen.AddButton("退出游戏", QuitGame);
             screen.AddButton(inRun ? "返回游戏" : "返回", Close);
         }
