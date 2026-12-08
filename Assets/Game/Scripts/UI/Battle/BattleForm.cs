@@ -1005,7 +1005,7 @@ namespace Window.BattleForm
                 if (view != null)
                 {
                     view.SetValuePreview(vm.Damage, vm.Armor, true, vm.Tokens);   // 只给和原值不同的数字染色
-                    view.SetCostPreview(vm.CostIsX ? vm.Cost : (int?)null);        // X 费交给 VM 显示，普通费用仍用卡面
+                    view.SetCostPreview(vm.Cost);   // 费用由 VM 按 buff / 光环算好，普通牌也用 VM 值
                 }
             }
 

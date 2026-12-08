@@ -912,27 +912,16 @@ namespace TurnCard.Game.UI
         /// </summary>
         private string CostTextFor(int cost, CardFace? data)
         {
-            BattleState playerState = BelongsToPlayer ? CardPreviewSource.State : null;
-
             if (data.HasValue && data.Value.Params != null && data.Value.Params.ContainsKey("xcost"))
             {
                 // 不属于玩家的卡（奖励 / 商店）不按当前场面算费用
-                if (playerState != null)
+                BattleState state = BelongsToPlayer ? CardPreviewSource.State : null;
+                if (state != null)
                 {
-                    return playerState.EffectiveCostFor(data.Value).ToString();
+                    return state.EffectiveCostFor(data.Value).ToString();
                 }
 
                 return "X";
-            }
-
-            // 普通费用也要反映「贪婪免费 / cost 修饰」，否则手牌显示和实际扣费对不上
-            if (playerState != null && data.HasValue)
-            {
-                int effective = playerState.EffectiveCostFor(data.Value);
-                if (effective != cost)
-                {
-                    return effective.ToString();
-                }
             }
 
             return cost >= 0 ? cost.ToString() : string.Empty;
