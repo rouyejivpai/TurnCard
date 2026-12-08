@@ -1287,6 +1287,7 @@ namespace TurnCard.Game.Battle
             PlayerArmorChanged = null;
             EnergyChanged = null;
             DamageApplied = null;
+            EnemyHealed = null;
             EnemyFlipped = null;
             EnemyDied = null;
             BattleEnded = null;
@@ -2186,6 +2187,24 @@ namespace TurnCard.Game.Battle
 
                 owner.ResetCounter(buff);
 
+                // 「下回合力量流失」这类延迟 buff：回合结束时按层数转成目标 buff，然后自己消失
+                if (enemyOwner != null && buff.Definition.TriggerEffect != null &&
+                    buff.Definition.TriggerEffect.StartsWith("convert_stacks:", StringComparison.OrdinalIgnoreCase))
+                {
+                    string idText = buff.Definition.TriggerEffect.Substring("convert_stacks:".Length).Trim();
+                    if (int.TryParse(idText, out int targetId) && buff.Stacks > 0)
+                    {
+                        Data.BuffDefinition converted = FindBuff(targetId);
+                        if (converted != null)
+                        {
+                            enemyOwner.Buffs.Add(converted, buff.Stacks, -1);
+                        }
+                    }
+
+                    owner.Consume(buff, buff.Stacks);
+                    continue;
+                }
+
                 // 「自愈」要按层数回血并清零，单独处理
                 if (enemyOwner != null &&
                     string.Equals(buff.Definition.TriggerEffect, "heal_by_stacks",
@@ -2194,7 +2213,7 @@ namespace TurnCard.Game.Battle
                     int healAmount = buff.Stacks;
                     if (healAmount > 0)
                     {
-                        enemyOwner.Heal(healAmount);
+                        HealEnemy(enemyOwner, healAmount);
                     }
 
                     owner.Consume(buff, buff.Stacks);
@@ -2274,6 +2293,12 @@ namespace TurnCard.Game.Battle
 
         /// <summary>一次伤害真正落地时触发（延迟扣血后的提交点）。</summary>
         public event Action<EnemyInstance, int> DamageApplied;
+
+        /// <summary>
+        /// 敌人**实际**回了多少血（超出当前形态上限的部分不算）。
+        /// 界面据此弹「+N」跳字；所有回血都必须走 <see cref="HealEnemy"/> 才会触发。
+        /// </summary>
+        public event Action<EnemyInstance, int> EnemyHealed;
 
         /// <summary>敌人死亡。</summary>
         public event Action<EnemyInstance> EnemyDied;
@@ -2546,7 +2571,7 @@ namespace TurnCard.Game.Battle
                 // 「代价」的层数就是吸血数值：回多少、打多少都按层数来
                 int amount = Math.Max(1, price.Stacks);
 
-                enemy.Heal(amount);
+                HealEnemy(enemy, amount);
 
                 int absorbed = Math.Min(PlayerArmor, amount);
                 PlayerArmor -= absorbed;
@@ -2628,10 +2653,10 @@ namespace TurnCard.Game.Battle
             IsPlayerTurn = false;
             TurnEnded?.Invoke();
 
+            // 回合制 buff 先退场，再跑「回合结束」触发（触发里新挂的 buff 要留到下个回合）
+            PlayerBuffs.TickTurnBuffs();
             // 玩家回合结束的被动要按「弃牌之前的手牌」结算（佯攻、损伤都数手牌里的状态牌）
             RunTriggers(PlayerBuffs, Data.BuffTrigger.TurnEnd, PickRandomAliveEnemy());
-            // 玩家身上的回合制 buff 在这里退场（如「力量流失」）
-            PlayerBuffs.TickTurnBuffs();
 
             // 双月这类「数手牌」的特性必须在弃牌前冻结：弃牌后手牌就没了，
             // 等到敌人回合再数只能数到保留牌，意图/实际伤害都会少算。
@@ -2953,14 +2978,14 @@ namespace TurnCard.Game.Battle
                                     continue;
                                 }
 
-                                ally.Heal(amount);
+                                HealEnemy(ally, amount);
                             }
 
                             log.Add($"{enemy.Form.DisplayName} 为全体友方恢复 {amount} 点生命");
                             break;
                         }
 
-                        enemy.Heal(amount);
+                        HealEnemy(enemy, amount);
                         log.Add($"{enemy.Form.DisplayName} 恢复 {amount} 点生命");
                         break;
                     }
@@ -3094,9 +3119,10 @@ namespace TurnCard.Game.Battle
                     RunTriggers(enemy.Buffs, Data.BuffTrigger.NoDamageDealt, null, enemy);
                 }
 
-                RunTriggers(enemy.Buffs, Data.BuffTrigger.TurnEnd, PickRandomAliveEnemy(), enemy);
-                // 敌人身上的回合制 buff 在敌人回合结束时退场（如「力量流失」）
+                // 先结算回合制 buff 的退场，再跑回合结束触发：
+                // 回合结束才挂上的「临时力量流失」要活过下个敌人回合，不能被当场扣掉
                 enemy.Buffs.TickTurnBuffs();
+                RunTriggers(enemy.Buffs, Data.BuffTrigger.TurnEnd, PickRandomAliveEnemy(), enemy);
             }
 
             if (AllEnemiesDead())
@@ -3382,7 +3408,7 @@ namespace TurnCard.Game.Battle
                             FlipEnemy(enemy);
                         }
 
-                        enemy.Heal(enemy.Form.MaxHp);
+                        HealEnemy(enemy, enemy.Form.MaxHp);
                         log.Add($"{who} 把傀儡的生命回满");
                     }
                     else
@@ -3441,7 +3467,7 @@ namespace TurnCard.Game.Battle
 
                     if (hasAlly)
                     {
-                        enemy.Heal(6);
+                        HealEnemy(enemy, 6);
                         log.Add($"{who} 回复 6 点生命");
                     }
                     else
@@ -3492,7 +3518,7 @@ namespace TurnCard.Game.Battle
                         : $"{who} 悲怆不足 2 层，改为恢复 5 点生命");
                     if (!spent)
                     {
-                        enemy.Heal(5);
+                        HealEnemy(enemy, 5);
                     }
 
                     break;
@@ -4500,7 +4526,8 @@ namespace TurnCard.Game.Battle
             // 12 号面具捕诱者：正面挨打不破防 —— 回满血并切到特殊意图（照单奉还 → 翻面）
             if (enemy.Definition.Id == 12 && enemy.Side == CardFaceSide.Front)
             {
-                enemy.Heal(enemy.Form.MaxHp);
+                // 这里本来就会弹「吸收」，别再叠一个「+N」
+                HealEnemy(enemy, enemy.Form.MaxHp, false);
                 SwitchToSpecial(enemy, 1);
                 enemy.LastDamageTaken = amount;
                 DamageApplied?.Invoke(enemy, 0);
@@ -4661,7 +4688,33 @@ namespace TurnCard.Game.Battle
         /// <summary>敌人自己回血，用于「嗜血」「自愈」。</summary>
         public void ApplySelfHeal(EnemyInstance enemy, int amount)
         {
-            enemy?.Heal(amount);
+            HealEnemy(enemy, amount);
+        }
+
+        /// <summary>
+        /// 敌人回血的**唯一入口**：先算实际回复量（上限截断），再广播 <see cref="EnemyHealed"/>。
+        /// 直接调 <c>enemy.Heal()</c> 不会弹跳字，改代码时别绕开这里。
+        /// </summary>
+        /// <param name="announce">false = 只回血不弹字（调用方自己已经有别的反馈时用）。</param>
+        public void HealEnemy(EnemyInstance enemy, int amount, bool announce = true)
+        {
+            if (enemy == null || enemy.IsDead || amount <= 0)
+            {
+                return;
+            }
+
+            int before = enemy.Hp;
+            enemy.Heal(amount);
+            int healed = enemy.Hp - before;
+            if (healed <= 0)
+            {
+                return;
+            }
+
+            if (announce)
+            {
+                EnemyHealed?.Invoke(enemy, healed);
+            }
         }
 
         /// <summary>

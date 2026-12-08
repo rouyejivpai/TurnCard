@@ -14,9 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Id: 30
   m_BuffName: StrengthDown
-  m_DisplayName: "\u529B\u91CF\u6D41\u5931"
-  m_Description: "\u653B\u51FB\u529B -1\uFF08\u5438\u6536\u53CD\u566C\u9020\u6210\uFF0C1
-    \u56DE\u5408\u540E\u6062\u590D\uFF09"
+  m_DisplayName: "\u4E34\u65F6\u529B\u91CF\u6D41\u5931"
+  m_Description: "\u653B\u51FB\u529B -1\uFF0C\u4E0B\u4E2A\u654C\u4EBA\u56DE\u5408\u7ED3\u675F\u65F6\u6D88\u5931"
   m_Icon: buff_strength_down
   m_StackRule: 0
   m_Consume: 0
