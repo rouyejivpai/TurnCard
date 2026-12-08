@@ -6,8 +6,9 @@ Shader "TurnCard/UICardDrain"
     {
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _NoiseTex ("Noise (RGBA)", 2D) = "gray" {}
-        _ColorA ("Color A (deep crimson)", Color) = (0.42, 0.02, 0.06, 1)
-        _ColorB ("Color B (bright red)", Color) = (1.0, 0.22, 0.16, 1)
+        _ColorA ("Core (dark)", Color) = (0.16, 0.01, 0.02, 1)
+        _ColorB ("Edge (bright)", Color) = (1.0, 0.30, 0.20, 1)
+        _Phase ("Phase (layer offset)", Float) = 0
         _Intensity ("Intensity", Range(0, 2)) = 1
         _Progress ("Sweep Progress (-1 = off)", Range(-1, 1)) = -1
         _EdgeOnly ("Edge Only", Range(0, 1)) = 0
@@ -53,7 +54,7 @@ Shader "TurnCard/UICardDrain"
         Lighting Off
         ZWrite Off
         ZTest [unity_GUIZTestMode]
-        Blend SrcAlpha One
+        Blend SrcAlpha OneMinusSrcAlpha
         ColorMask [_ColorMask]
 
         Pass
@@ -91,6 +92,7 @@ Shader "TurnCard/UICardDrain"
             float _FlowSpeed;
             float _Warp;
             float _Softness;
+            float _Phase;
             float4 _CardEdge;
             float _InnerFalloff;
             float _OuterFalloff;
@@ -109,7 +111,7 @@ Shader "TurnCard/UICardDrain"
             fixed4 frag(v2f i) : SV_Target
             {
                 float2 uv = i.uv;
-                float t = _Time.y;
+                float t = _Time.y + _Phase;
 
                 // 向上飘 + 横向缓慢摆动
                 float2 flow = float2(sin(t * 0.35) * 0.02, -t * _FlowSpeed);
@@ -161,7 +163,8 @@ Shader "TurnCard/UICardDrain"
                 // 常驻标记的呼吸感（幅度小，不影响扫过时的亮度）
                 alpha *= 0.82 + 0.18 * sin(t * 1.6 + uv.y * 3.0);
 
-                float3 rgb = lerp(_ColorA.rgb, _ColorB.rgb, saturate(n2 * 1.4 + band * 0.8));
+                // 颜色分层：稠密处压暗（烟芯），稀薄处提亮（边缘受光）
+                float3 rgb = lerp(_ColorB.rgb, _ColorA.rgb, saturate(mist * 1.15));
                 return fixed4(rgb, saturate(alpha));
             }
             ENDCG

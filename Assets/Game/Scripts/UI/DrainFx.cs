@@ -114,12 +114,26 @@ namespace TurnCard.Game.UI
             group.interactable = false;
 
             DrainFxSettings cfg = DrainFxSettings.Current;
+            Vector4 cardEdge = CardEdgeFor(caster.Rect);
 
-            var cardMaterial = new Material(cardBase) { name = "CardDrain(Runtime)" };
-            // 关键：噪声贴图必须显式绑上，否则采样到全黑，雾气 alpha 恒为 0（完全不可见）
-            cardMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
-            cardMaterial.SetFloat("_Progress", 0f);
-            cardMaterial.SetFloat("_Intensity", cfg.MistIntensity);
+            // 两层雾：后层大而慢、前层小而快，叠出体积感
+            var backMaterial = new Material(cardBase) { name = "CardSmokeBack" };
+            backMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
+            backMaterial.SetVector("_CardEdge", cardEdge);
+            backMaterial.SetFloat("_Progress", 0f);
+            backMaterial.SetFloat("_Phase", 0f);
+            backMaterial.SetFloat("_NoiseScale", 0.9f);
+            backMaterial.SetFloat("_FlowSpeed", 0.13f);
+            backMaterial.SetFloat("_Intensity", cfg.MistIntensity * 0.8f);
+
+            var frontMaterial = new Material(cardBase) { name = "CardSmokeFront" };
+            frontMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
+            frontMaterial.SetVector("_CardEdge", cardEdge);
+            frontMaterial.SetFloat("_Progress", 0f);
+            frontMaterial.SetFloat("_Phase", 3.7f);
+            frontMaterial.SetFloat("_NoiseScale", 1.9f);
+            frontMaterial.SetFloat("_FlowSpeed", 0.3f);
+            frontMaterial.SetFloat("_Intensity", cfg.MistIntensity * 0.55f);
 
             var beamMaterial = new Material(beamBase) { name = "DrainBeam(Runtime)" };
             beamMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
@@ -128,15 +142,10 @@ namespace TurnCard.Game.UI
 
             // 卡面雾：挂在卡牌的特效挂点上（外扩一圈），不会被卡面矩形裁出硬边
             RectTransform anchor = GetFxAnchor(caster.Rect);
-            cardMaterial.SetVector("_CardEdge", CardEdgeFor(caster.Rect));
-            RawImage mist = CreateQuad(anchor, "Mist", cardMaterial);
-            RectTransform mistRect = mist.rectTransform;
-            mistRect.anchorMin = Vector2.zero;
-            mistRect.anchorMax = Vector2.one;
-            mistRect.offsetMin = Vector2.zero;
-            mistRect.offsetMax = Vector2.zero;
-            mistRect.localRotation = Quaternion.identity;
-            mistRect.SetAsLastSibling();
+            RawImage mistBack = CreateQuad(anchor, "MistBack", backMaterial);
+            FillAnchor(mistBack.rectTransform);
+            RawImage mistFront = CreateQuad(anchor, "MistFront", frontMaterial);
+            FillAnchor(mistFront.rectTransform);
 
             // 光束：从玩家血条指向敌卡
             RawImage beam = CreateQuad(hostRect, "Beam", beamMaterial);
@@ -144,11 +153,15 @@ namespace TurnCard.Game.UI
 
             Sequence seq = DOTween.Sequence();
 
-            // 雾：扫过 + 亮度衰减
-            seq.Join(DOTween.To(() => cardMaterial.GetFloat("_Progress"),
-                v => cardMaterial.SetFloat("_Progress", v), 1.15f, cfg.MistSweep).SetEase(Ease.OutQuad));
-            seq.Insert(cfg.MistSweep * 0.27f, DOTween.To(() => cardMaterial.GetFloat("_Intensity"),
-                v => cardMaterial.SetFloat("_Intensity", v), 0f, cfg.MistFade));
+            // 雾：扫过 + 亮度衰减（两层一起）
+            seq.Join(DOTween.To(() => backMaterial.GetFloat("_Progress"),
+                v => backMaterial.SetFloat("_Progress", v), 1.15f, cfg.MistSweep).SetEase(Ease.OutQuad));
+            seq.Join(DOTween.To(() => frontMaterial.GetFloat("_Progress"),
+                v => frontMaterial.SetFloat("_Progress", v), 1.15f, cfg.MistSweep * 0.85f).SetEase(Ease.OutQuad));
+            seq.Insert(cfg.MistSweep * 0.27f, DOTween.To(() => backMaterial.GetFloat("_Intensity"),
+                v => backMaterial.SetFloat("_Intensity", v), 0f, cfg.MistFade));
+            seq.Insert(cfg.MistSweep * 0.2f, DOTween.To(() => frontMaterial.GetFloat("_Intensity"),
+                v => frontMaterial.SetFloat("_Intensity", v), 0f, cfg.MistFade * 0.9f));
 
             // 光束：生长 → 亮度衰减
             seq.Join(DOTween.To(() => beamMaterial.GetFloat("_Progress"),
@@ -158,9 +171,14 @@ namespace TurnCard.Game.UI
 
             seq.OnComplete(() =>
             {
-                if (mist != null)
+                if (mistBack != null)
                 {
-                    Object.Destroy(mist.gameObject);
+                    Object.Destroy(mistBack.gameObject);
+                }
+
+                if (mistFront != null)
+                {
+                    Object.Destroy(mistFront.gameObject);
                 }
 
                 if (host != null)
@@ -168,9 +186,21 @@ namespace TurnCard.Game.UI
                     Object.Destroy(host);
                 }
 
-                Object.Destroy(cardMaterial);
+                Object.Destroy(backMaterial);
+                Object.Destroy(frontMaterial);
                 Object.Destroy(beamMaterial);
             });
+        }
+
+        /// <summary>把 quad 铺满父级挂点（跟随卡面尺寸/缩放）。</summary>
+        private static void FillAnchor(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.localRotation = Quaternion.identity;
+            rect.SetAsLastSibling();
         }
 
         private static RawImage CreateQuad(RectTransform parent, string name, Material material)
