@@ -123,13 +123,20 @@ Shader "TurnCard/UICardDrain"
                 float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
 
                 float pad = max(0.001, max(1.0 - b.x, 1.0 - b.y));
-                // 离卡边越近越不透明：在卡边达到峰值，向内/向外按距离衰减
-                float falloff = max(0.001, pad * 0.8);
-                float edgeAlpha = exp(-pow(dist / falloff, 2.0));
+                // 向内、向外用不同的衰减宽度：
+                //   向外只有垫出来的那一圈（pad），要快；
+                //   向内是整张卡，太窄会导致「贴着卡边就透明」。
+                float innerWidth = max(0.001, min(b.x, b.y) * 0.55);
+                float outerWidth = max(0.001, pad * 0.9);
+                float width = dist >= 0.0 ? outerWidth : innerWidth;
+
+                float edgeAlpha = exp(-pow(dist / width, 2.0));
                 // 外层再收一道，保证挂点边界处已经是 0
                 float outerFade = 1.0 - smoothstep(0.0, pad, max(dist, 0.0));
-                // 远离卡边的地方进一步压暗，越远越接近全透明
-                float farFade = 1.0 - smoothstep(0.35, 0.95, abs(dist) / pad);
+                // 只有卡外才继续压暗；卡内不压，避免边缘一圈被「掏空」
+                float farFade = dist > 0.0
+                    ? 1.0 - smoothstep(0.5, 0.95, dist / pad)
+                    : 1.0;
 
                 float mask = edgeAlpha * outerFade;
 
