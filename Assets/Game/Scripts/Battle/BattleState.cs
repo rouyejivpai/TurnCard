@@ -2451,8 +2451,14 @@ namespace TurnCard.Game.Battle
             PlayerBuffs.Raise();
         }
 
+        /// <summary>「代价」触发（吸血）：参数为回血的敌人与触发它的那张牌。表现层据此播特效。</summary>
+        public event System.Action<EnemyInstance, CardInstance> LifestealTriggered;
+
+        /// <summary>场上是否有活着的敌人带「代价」buff（吸血被动）。</summary>
+        public bool HasPriceBuff => AnyAliveEnemyHasBuff(BuffPrice);
+
         /// <summary>「代价」：梅菲斯特回 3 点血，玩家吃 3 点伤害（先扣护甲）。</summary>
-        private void ApplyPriceOnce()
+        private void ApplyPriceOnce(CardInstance card)
         {
             foreach (EnemyInstance enemy in m_Enemies)
             {
@@ -2470,6 +2476,8 @@ namespace TurnCard.Game.Battle
                 {
                     PlayerHp = Math.Max(0, PlayerHp - toHp);
                 }
+
+                LifestealTriggered?.Invoke(enemy, card);
 
                 if (PlayerHp <= 0)
                 {
@@ -3856,7 +3864,7 @@ namespace TurnCard.Game.Battle
             // 4) 「代价」：标记过的牌再次打出 → 梅菲斯特回血并伤害玩家
             if (markedFree && AnyAliveEnemyHasBuff(BuffPrice))
             {
-                ApplyPriceOnce();
+                ApplyPriceOnce(card);
             }
 
             // 5) 贪婪计数器：本回合打出的张数够了就把费用归零 buff 摘掉

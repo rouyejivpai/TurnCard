@@ -1005,7 +1005,9 @@ namespace Window.BattleForm
                 if (view != null)
                 {
                     view.SetValuePreview(vm.Damage, vm.Armor, true, vm.Tokens);   // 只给和原值不同的数字染色
-                    view.SetCostPreview(vm.Cost);   // 费用由 VM 按 buff / 光环算好，普通牌也用 VM 值
+                    view.SetCostPreview(vm.Cost);
+                    DrainFx.SetHandMark(view.Rect, m_State != null && view.Card != null &&
+                        view.Card.FreePlayed && m_State.HasPriceBuff);   // 费用由 VM 按 buff / 光环算好，普通牌也用 VM 值
                 }
             }
 
@@ -1103,6 +1105,18 @@ namespace Window.BattleForm
             }
         }
 
+        /// <summary>「代价」吸血：敌卡紫雾 + 从玩家血条抽向它的光束。</summary>
+        private void PlayLifestealFx(EnemyInstance enemy, CardInstance card)
+        {
+            EnemyCardView caster = ViewFor(enemy);
+            if (caster == null)
+            {
+                return;
+            }
+
+            Transform hpBar = m_FormRect != null ? m_FormRect.Find("goPlayerHud/goHpBar") : null;
+            DrainFx.Play(caster, hpBar as RectTransform);
+        }
         private void HookState(BattleState state)
         {
             // 模型层的统一变化事件：任何数值/意图/手牌变化都会把 UI 标脏，帧末统一刷新
@@ -1121,6 +1135,7 @@ namespace Window.BattleForm
                 RefreshAllHpBars();
                 MarkPreviewDirty();
             };
+            state.LifestealTriggered += PlayLifestealFx;
             state.PlayerHpChanged += hp => { RefreshHud(); MarkPreviewDirty(); SyncRunHp(hp); };
             state.PlayerArmorChanged += _ => { RefreshHud(); MarkPreviewDirty(); };
             state.EnergyChanged += _ => { RefreshHud(); MarkPreviewDirty(); };

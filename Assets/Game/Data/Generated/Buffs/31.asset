@@ -15,11 +15,12 @@ MonoBehaviour:
   m_Id: 31
   m_BuffName: FreeHand
   m_DisplayName: "\u8D39\u7528\u5F52\u96F6"
-  m_Description: "\u624B\u724C\u8D39\u7528\u53D8\u4E3A 0\uFF08\u8D2A\u5A6A\u65BD\u52A0\uFF0C\u989D\u5EA6\u7528\u5B8C\u540E\u79FB\u9664\uFF09"
+  m_Description: "\u5149\u73AF\uFF1A\u624B\u724C\u8D39\u7528\u5F52\u96F6\uFF1B\u6BCF\u6253\u51FA\u4E00\u5F20\u724C\u6D88\u8017
+    1 \u5C42\uFF0C\u5F52\u96F6\u65F6\u6D88\u5931"
   m_Icon: buff_free
-  m_StackRule: 1
+  m_StackRule: 0
   m_Consume: 2
-  m_MaxStacks: 1
+  m_MaxStacks: 9
   m_Modifier: cost:-99
   m_Trigger: 0
   m_TriggerAction: 0

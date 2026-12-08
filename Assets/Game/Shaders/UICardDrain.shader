@@ -1,0 +1,140 @@
+// 卡面紫色雾气：可平铺 fbm 噪声做域扭曲 + 上飘 + 边缘/中心遮罩 + 一次性扫描光带。
+// 用法：一张铺满卡面的 Image，材质实例由 DrainFx 创建并驱动 _Progress / _Intensity。
+Shader "TurnCard/UICardDrain"
+{
+    Properties
+    {
+        [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
+        _NoiseTex ("Noise (RGBA)", 2D) = "gray" {}
+        _ColorA ("Color A (deep violet)", Color) = (0.36, 0.12, 0.62, 1)
+        _ColorB ("Color B (bright magenta)", Color) = (0.86, 0.32, 1, 1)
+        _Intensity ("Intensity", Range(0, 2)) = 1
+        _Progress ("Sweep Progress (-1 = off)", Range(-1, 1)) = -1
+        _EdgeOnly ("Edge Only", Range(0, 1)) = 0
+        _NoiseScale ("Noise Scale", Float) = 2.2
+        _FlowSpeed ("Flow Speed", Float) = 0.18
+        _Warp ("Warp", Range(0, 1)) = 0.22
+        _Softness ("Softness", Range(0.01, 1)) = 0.35
+
+        _StencilComp ("Stencil Comparison", Float) = 8
+        _Stencil ("Stencil ID", Float) = 0
+        _StencilOp ("Stencil Operation", Float) = 0
+        _StencilWriteMask ("Stencil Write Mask", Float) = 255
+        _StencilReadMask ("Stencil Read Mask", Float) = 255
+        _ColorMask ("Color Mask", Float) = 15
+    }
+
+    SubShader
+    {
+        Tags
+        {
+            "Queue" = "Transparent"
+            "IgnoreProjector" = "True"
+            "RenderType" = "Transparent"
+            "PreviewType" = "Plane"
+            "CanUseSpriteAtlas" = "True"
+        }
+
+        Stencil
+        {
+            Ref [_Stencil]
+            Comp [_StencilComp]
+            Pass [_StencilOp]
+            ReadMask [_StencilReadMask]
+            WriteMask [_StencilWriteMask]
+        }
+
+        Cull Off
+        Lighting Off
+        ZWrite Off
+        ZTest [unity_GUIZTestMode]
+        Blend SrcAlpha One
+        ColorMask [_ColorMask]
+
+        Pass
+        {
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 2.0
+
+            #include "UnityCG.cginc"
+            #include "UnityUI.cginc"
+
+            struct appdata_t
+            {
+                float4 vertex   : POSITION;
+                float4 color    : COLOR;
+                float2 texcoord : TEXCOORD0;
+            };
+
+            struct v2f
+            {
+                float4 vertex   : SV_POSITION;
+                fixed4 color    : COLOR;
+                float2 uv       : TEXCOORD0;
+            };
+
+            sampler2D _MainTex;
+            sampler2D _NoiseTex;
+            fixed4 _ColorA;
+            fixed4 _ColorB;
+            float _Intensity;
+            float _Progress;
+            float _EdgeOnly;
+            float _NoiseScale;
+            float _FlowSpeed;
+            float _Warp;
+            float _Softness;
+
+            v2f vert(appdata_t v)
+            {
+                v2f o;
+                o.vertex = UnityObjectToClipPos(v.vertex);
+                o.uv = v.texcoord;
+                o.color = v.color;
+                return o;
+            }
+
+            fixed4 frag(v2f i) : SV_Target
+            {
+                float2 uv = i.uv;
+                float t = _Time.y;
+
+                // 向上飘 + 横向缓慢摆动
+                float2 flow = float2(sin(t * 0.35) * 0.02, -t * _FlowSpeed);
+
+                // 域扭曲：先取一层低频噪声扰动 UV，再取细节层
+                float2 n0 = tex2D(_NoiseTex, uv * _NoiseScale * 0.7 + flow).rg;
+                float2 warp = (n0 - 0.5) * _Warp;
+                float2 uv2 = uv * _NoiseScale + flow * 1.6 + warp;
+
+                float n1 = tex2D(_NoiseTex, uv2).r;
+                float n2 = tex2D(_NoiseTex, uv2 * 2.3 + float2(t * 0.07, -t * 0.11)).g;
+                float mist = n1 * 0.62 + n2 * 0.38;
+                mist = smoothstep(0.5 - _Softness * 0.5, 0.5 + _Softness * 0.5, mist);
+
+                // 边缘遮罩：EdgeOnly=1 只留四周，否则中间也有雾
+                float2 d = abs(uv - 0.5) * 2.0;
+                float edge = max(d.x, d.y);
+                float edgeMask = smoothstep(0.55, 1.0, edge);
+                float centerMask = 1.0 - smoothstep(0.75, 1.0, edge);
+                float mask = lerp(centerMask * 0.55 + edgeMask * 0.85, edgeMask, _EdgeOnly);
+
+                // 一次性扫描带（_Progress < 0 时不生效）
+                float band = 0.0;
+                if (_Progress >= 0.0)
+                {
+                    band = 1.0 - smoothstep(0.0, 0.16, abs(uv.y - _Progress));
+                }
+
+                float alpha = mist * mask * _Intensity * (0.55 + 0.9 * band);
+                alpha *= i.color.a;
+
+                float3 rgb = lerp(_ColorA.rgb, _ColorB.rgb, saturate(n2 * 1.4 + band * 0.8));
+                return fixed4(rgb, saturate(alpha));
+            }
+            ENDCG
+        }
+    }
+}
