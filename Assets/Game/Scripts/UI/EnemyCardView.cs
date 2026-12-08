@@ -265,60 +265,6 @@ namespace TurnCard.Game.UI
         // ---------------------------------------------------------------- 刷新
 
         /// <summary>整体刷新（形态、血量、护甲、buff、意图）。跟随逻辑朝向。</summary>
-        // ---- 意图队列预览：主图标显示当前这条，下面一排小图标显示接下来的 1~2 条 ----
-        private RectTransform m_IntentQueueRoot;
-        private readonly System.Collections.Generic.List<Image> m_IntentQueueIcons =
-            new System.Collections.Generic.List<Image>();
-
-        private void RefreshIntentQueue()
-        {
-            if (Enemy == null)
-            {
-                return;
-            }
-
-            if (m_IntentQueueRoot == null)
-            {
-                var go = new GameObject("goIntentQueue", typeof(RectTransform));
-                m_IntentQueueRoot = (RectTransform)go.transform;
-                m_IntentQueueRoot.SetParent(transform, false);
-                m_IntentQueueRoot.anchorMin = new Vector2(0.5f, 1f);
-                m_IntentQueueRoot.anchorMax = new Vector2(0.5f, 1f);
-                m_IntentQueueRoot.pivot = new Vector2(0.5f, 0f);
-                m_IntentQueueRoot.anchoredPosition = new Vector2(0f, 66f);
-                m_IntentQueueRoot.sizeDelta = new Vector2(160f, 24f);
-            }
-
-            var queue = Enemy.Intents;
-            int count = Mathf.Clamp(queue.Count - 1, 0, 3);
-
-            while (m_IntentQueueIcons.Count < count)
-            {
-                var iconGo = new GameObject("QueueIcon", typeof(RectTransform), typeof(Image));
-                var iconRect = (RectTransform)iconGo.transform;
-                iconRect.SetParent(m_IntentQueueRoot, false);
-                iconRect.sizeDelta = new Vector2(20f, 20f);
-                var image = iconGo.GetComponent<Image>();
-                image.preserveAspect = true;
-                image.raycastTarget = false;
-                m_IntentQueueIcons.Add(image);
-            }
-
-            for (int i = 0; i < m_IntentQueueIcons.Count; i++)
-            {
-                Image icon = m_IntentQueueIcons[i];
-                bool active = i < count;
-                icon.gameObject.SetActive(active);
-                if (!active)
-                {
-                    continue;
-                }
-
-                icon.sprite = ResolveIntentIcon(queue[i + 1]);
-                var rect = (RectTransform)icon.transform;
-                rect.anchoredPosition = new Vector2((i - (count - 1) * 0.5f) * 24f, 0f);
-            }
-        }
         public void RefreshVisual()
         {
             if (Enemy == null)
@@ -330,7 +276,6 @@ namespace TurnCard.Game.UI
             RefreshArt(m_ShownSide);
             RefreshName();
             RefreshIntent();
-            RefreshIntentQueue();
             RefreshHp();
             RefreshArmor();
         }
@@ -617,32 +562,130 @@ namespace TurnCard.Game.UI
         /// 附加意图：这条招式除了主效果外还附带 buff（如浮士德「攻击并 +1 贪婪」），
         /// 就在主图标右侧再显示一个「强化」图标 + 层数，形成双意图。
         /// </summary>
+        // 一条意图做多件事时，把每件事都显示成一个小图标
+        private RectTransform m_IntentExtrasRoot;
+        private readonly System.Collections.Generic.List<Image> m_IntentExtras =
+            new System.Collections.Generic.List<Image>();
+
         private void RefreshExtraIntent(EnemyIntentDefinition intent)
         {
-            if (m_ExtraIntentRoot == null)
+            if (m_ExtraIntentRoot != null)
+            {
+                m_ExtraIntentRoot.SetActive(false);   // 旧的单图标不再使用
+            }
+
+            if (m_IntentExtrasRoot == null)
+            {
+                var go = new GameObject("goIntentExtras", typeof(RectTransform));
+                m_IntentExtrasRoot = (RectTransform)go.transform;
+                Transform parent = m_IntentRoot != null ? m_IntentRoot.transform : transform;
+                m_IntentExtrasRoot.SetParent(parent, false);
+                m_IntentExtrasRoot.anchorMin = new Vector2(0.5f, 0f);
+                m_IntentExtrasRoot.anchorMax = new Vector2(0.5f, 0f);
+                m_IntentExtrasRoot.pivot = new Vector2(0.5f, 1f);
+                m_IntentExtrasRoot.anchoredPosition = new Vector2(0f, -2f);
+                m_IntentExtrasRoot.sizeDelta = new Vector2(120f, 20f);
+            }
+
+            var sprites = new System.Collections.Generic.List<Sprite>();
+            if (intent != null)
+            {
+                if (intent.BuffId != 0 && intent.Intent != EnemyIntentType.ApplyBuff &&
+                    intent.Intent != EnemyIntentType.BuffAllies)
+                {
+                    sprites.Add(ResolveIntentIcon(intent, EnemyIntentType.Buff));
+                }
+
+                CollectEffectIcons(intent.Effects, sprites);
+            }
+
+            int count = Mathf.Min(sprites.Count, 3);
+            while (m_IntentExtras.Count < count)
+            {
+                var iconGo = new GameObject("EffectIcon", typeof(RectTransform), typeof(Image));
+                var iconRect = (RectTransform)iconGo.transform;
+                iconRect.SetParent(m_IntentExtrasRoot, false);
+                iconRect.sizeDelta = new Vector2(18f, 18f);
+                var image = iconGo.GetComponent<Image>();
+                image.preserveAspect = true;
+                image.raycastTarget = false;
+                m_IntentExtras.Add(image);
+            }
+
+            for (int i = 0; i < m_IntentExtras.Count; i++)
+            {
+                Image icon = m_IntentExtras[i];
+                bool active = i < count;
+                icon.gameObject.SetActive(active);
+                if (!active)
+                {
+                    continue;
+                }
+
+                icon.sprite = sprites[i];
+                ((RectTransform)icon.transform).anchoredPosition =
+                    new Vector2((i - (count - 1) * 0.5f) * 22f, 0f);
+            }
+        }
+
+        /// <summary>把附加效果串拆成图标：翻面/护甲/伤害/治疗/buff/减益。</summary>
+        private void CollectEffectIcons(string effects,
+            System.Collections.Generic.List<Sprite> sprites)
+        {
+            if (string.IsNullOrWhiteSpace(effects))
             {
                 return;
             }
 
-            bool hasExtra = intent != null && intent.BuffId != 0 &&
-                            intent.Intent != EnemyIntentType.ApplyBuff &&
-                            intent.Intent != EnemyIntentType.BuffAllies;
-
-            m_ExtraIntentRoot.SetActive(hasExtra);
-            if (!hasExtra)
+            foreach (string raw in effects.Split(';'))
             {
-                return;
-            }
+                string token = raw.Trim();
+                if (token.Length == 0)
+                {
+                    continue;
+                }
 
-            if (m_ExtraIntentIcon != null)
-            {
-                m_ExtraIntentIcon.sprite = ResolveIntentIcon(intent, EnemyIntentType.Buff);
-                m_ExtraIntentIcon.preserveAspect = true;
-            }
+                string key = token;
+                string[] args = System.Array.Empty<string>();
+                int colon = token.IndexOf(':');
+                if (colon >= 0)
+                {
+                    key = token.Substring(0, colon).Trim();
+                    args = token.Substring(colon + 1).Split(',');
+                }
 
-            if (m_ExtraIntentValue != null)
-            {
-                m_ExtraIntentValue.text = "+" + intent.BuffStacks;
+                Sprite icon = null;
+                switch (key.ToLowerInvariant())
+                {
+                    case "flip_self":
+                        icon = LoadIntentSprite("intent_flip_self");
+                        break;
+                    case "armor":
+                    case "armor_self":
+                        icon = LoadIntentSprite("intent_defend");
+                        break;
+                    case "damage":
+                    case "damage_times":
+                        icon = LoadIntentSprite("intent_attack");
+                        break;
+                    case "heal":
+                        icon = LoadIntentSprite("intent_heal");
+                        break;
+                    case "buff":
+                    case "buff_self":
+                    {
+                        bool toPlayer = args.Length >= 4 &&
+                                        args[3].Trim().Equals("player",
+                                            System.StringComparison.OrdinalIgnoreCase);
+                        icon = LoadIntentSprite(toPlayer ? "intent_debuff" : "intent_buff");
+                        break;
+                    }
+                }
+
+                if (icon != null)
+                {
+                    sprites.Add(icon);
+                }
             }
         }
 
