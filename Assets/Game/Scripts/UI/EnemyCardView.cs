@@ -562,29 +562,16 @@ namespace TurnCard.Game.UI
         /// 附加意图：这条招式除了主效果外还附带 buff（如浮士德「攻击并 +1 贪婪」），
         /// 就在主图标右侧再显示一个「强化」图标 + 层数，形成双意图。
         /// </summary>
-        // 一条意图做多件事时，把每件事都显示成一个小图标
-        private RectTransform m_IntentExtrasRoot;
+        // 一条意图做多件事：主图标 + 数值 + 效果图标排在同一行，背景九宫格拉伸
         private readonly System.Collections.Generic.List<Image> m_IntentExtras =
             new System.Collections.Generic.List<Image>();
+        private Sprite m_IntentSlicedSprite;
 
         private void RefreshExtraIntent(EnemyIntentDefinition intent)
         {
             if (m_ExtraIntentRoot != null)
             {
-                m_ExtraIntentRoot.SetActive(false);   // 旧的单图标不再使用
-            }
-
-            if (m_IntentExtrasRoot == null)
-            {
-                var go = new GameObject("goIntentExtras", typeof(RectTransform));
-                m_IntentExtrasRoot = (RectTransform)go.transform;
-                Transform parent = m_IntentRoot != null ? m_IntentRoot.transform : transform;
-                m_IntentExtrasRoot.SetParent(parent, false);
-                m_IntentExtrasRoot.anchorMin = new Vector2(0.5f, 0f);
-                m_IntentExtrasRoot.anchorMax = new Vector2(0.5f, 0f);
-                m_IntentExtrasRoot.pivot = new Vector2(0.5f, 1f);
-                m_IntentExtrasRoot.anchoredPosition = new Vector2(0f, -2f);
-                m_IntentExtrasRoot.sizeDelta = new Vector2(120f, 20f);
+                m_ExtraIntentRoot.SetActive(false);
             }
 
             var sprites = new System.Collections.Generic.List<Sprite>();
@@ -600,11 +587,12 @@ namespace TurnCard.Game.UI
             }
 
             int count = Mathf.Min(sprites.Count, 3);
+            Transform parent = m_IntentRoot != null ? m_IntentRoot.transform : transform;
             while (m_IntentExtras.Count < count)
             {
                 var iconGo = new GameObject("EffectIcon", typeof(RectTransform), typeof(Image));
                 var iconRect = (RectTransform)iconGo.transform;
-                iconRect.SetParent(m_IntentExtrasRoot, false);
+                iconRect.SetParent(parent, false);
                 iconRect.sizeDelta = new Vector2(18f, 18f);
                 var image = iconGo.GetComponent<Image>();
                 image.preserveAspect = true;
@@ -617,17 +605,114 @@ namespace TurnCard.Game.UI
                 Image icon = m_IntentExtras[i];
                 bool active = i < count;
                 icon.gameObject.SetActive(active);
-                if (!active)
+                if (active)
                 {
-                    continue;
+                    icon.sprite = sprites[i];
                 }
+            }
 
-                icon.sprite = sprites[i];
-                ((RectTransform)icon.transform).anchoredPosition =
-                    new Vector2((i - (count - 1) * 0.5f) * 22f, 0f);
+            LayoutIntentRow(count);
+        }
+
+        /// <summary>把主图标、数值、效果图标排成一行，并按内容宽度拉伸九宫格背景。</summary>
+        private void LayoutIntentRow(int extraCount)
+        {
+            if (m_IntentRoot == null)
+            {
+                return;
+            }
+
+            var root = (RectTransform)m_IntentRoot.transform;
+            var background = m_IntentRoot.GetComponent<Image>();
+            if (background != null)
+            {
+                Sprite sliced = SlicedIntentSprite();
+                if (sliced != null)
+                {
+                    background.sprite = sliced;
+                    background.type = Image.Type.Sliced;
+                }
+            }
+
+            const float pad = 10f;
+            const float gap = 5f;
+            const float iconSize = 40f;
+            const float extraSize = 18f;
+            float valueWidth = m_IntentValue != null
+                ? Mathf.Max(18f, m_IntentValue.preferredWidth)
+                : 18f;
+            float extrasWidth = extraCount > 0
+                ? extraCount * extraSize + (extraCount - 1) * gap
+                : 0f;
+
+            float width = pad * 2f + iconSize + gap + valueWidth;
+            if (extraCount > 0)
+            {
+                width += gap + extrasWidth;
+            }
+
+            root.sizeDelta = new Vector2(Mathf.Max(96f, width), root.sizeDelta.y);
+
+            float x = -root.sizeDelta.x * 0.5f + pad;
+            if (m_IntentIcon != null)
+            {
+                var rect = (RectTransform)m_IntentIcon.transform;
+                rect.anchorMin = new Vector2(0f, 0.5f);
+                rect.anchorMax = new Vector2(0f, 0.5f);
+                rect.pivot = new Vector2(0f, 0.5f);
+                rect.sizeDelta = new Vector2(iconSize, iconSize);
+                rect.anchoredPosition = new Vector2(x, 0f);
+            }
+
+            x += iconSize + gap;
+            if (m_IntentValue != null)
+            {
+                var rect = (RectTransform)m_IntentValue.transform;
+                rect.anchorMin = new Vector2(0f, 0.5f);
+                rect.anchorMax = new Vector2(0f, 0.5f);
+                rect.pivot = new Vector2(0f, 0.5f);
+                rect.sizeDelta = new Vector2(valueWidth, rect.sizeDelta.y);
+                rect.anchoredPosition = new Vector2(x, 0f);
+            }
+
+            x += valueWidth + gap;
+            for (int i = 0; i < extraCount && i < m_IntentExtras.Count; i++)
+            {
+                var rect = (RectTransform)m_IntentExtras[i].transform;
+                rect.anchorMin = new Vector2(0f, 0.5f);
+                rect.anchorMax = new Vector2(0f, 0.5f);
+                rect.pivot = new Vector2(0f, 0.5f);
+                rect.sizeDelta = new Vector2(extraSize, extraSize);
+                rect.anchoredPosition = new Vector2(x, 0f);
+                x += extraSize + gap;
             }
         }
 
+        /// <summary>运行时给意图底板生成一个带 4px 边距的九宫格 Sprite。</summary>
+        private Sprite SlicedIntentSprite()
+        {
+            if (m_IntentSlicedSprite != null)
+            {
+                return m_IntentSlicedSprite;
+            }
+
+            var background = m_IntentRoot != null ? m_IntentRoot.GetComponent<Image>() : null;
+            if (background == null || background.sprite == null)
+            {
+                return null;
+            }
+
+            Sprite source = background.sprite;
+            m_IntentSlicedSprite = Sprite.Create(
+                source.texture,
+                source.rect,
+                new Vector2(0.5f, 0.5f),
+                source.pixelsPerUnit,
+                0,
+                SpriteMeshType.FullRect,
+                new Vector4(4f, 4f, 4f, 4f));
+            return m_IntentSlicedSprite;
+        }
         /// <summary>把附加效果串拆成图标：翻面/护甲/伤害/治疗/buff/减益。</summary>
         private void CollectEffectIcons(string effects,
             System.Collections.Generic.List<Sprite> sprites)
