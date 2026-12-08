@@ -33,6 +33,8 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _CenterEnd: 1.15
+    - _CenterStart: 0.1
     - _ColorMask: 15
     - _EdgeOnly: 0
     - _FarEnd: 0.95
@@ -51,7 +53,7 @@ Material:
     - _StencilReadMask: 255
     - _StencilWriteMask: 255
     - _Stretch: 2
-    - _Threshold: 0.28
+    - _Threshold: 0.12
     - _Warp: 0.45
     m_Colors:
     - _CardEdge: {r: 1, g: 1, b: 0, a: 0}

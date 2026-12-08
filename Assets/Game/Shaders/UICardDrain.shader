@@ -136,8 +136,9 @@ Shader "TurnCard/UICardDrain"
                 float sampA = tex2D(_NoiseTex, uvA).r;
                 float sampB = tex2D(_NoiseTex, uvB).g;
                 float mist = sampA * (0.45 + 0.55 * sampB);
-                // 稀疏化：只留高值区域，中间调直接压成透明
-                mist = smoothstep(_Threshold, _Threshold + 0.4, mist);
+                // 先抬一档再稀疏化：乘法后大多数值在 0.3 左右，不抬的话会被阈值全筛掉
+                mist = saturate(mist * 1.8);
+                mist = smoothstep(_Threshold, _Threshold + 0.55, mist);
 
                 // 中心强、边缘弱：按到卡面中心的归一化距离衰减
                 float2 q = (uv - 0.5) * 2.0;
@@ -161,7 +162,7 @@ Shader "TurnCard/UICardDrain"
                     band = 1.0 - smoothstep(0.0, 0.16, abs(uv.y - _Progress));
                 }
 
-                float alpha = (0.03 + 0.97 * mist) * mask * _Intensity * (0.55 + 0.9 * band) * farFade;
+                float alpha = (0.12 + 0.88 * mist) * mask * _Intensity * (0.55 + 0.9 * band) * farFade;
                 alpha *= i.color.a;
 
                 // 常驻标记的呼吸感（幅度小，不影响扫过时的亮度）
