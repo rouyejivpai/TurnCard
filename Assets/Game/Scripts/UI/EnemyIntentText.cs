@@ -154,6 +154,10 @@ namespace TurnCard.Game.UI
                     break;
             }
 
+            // 混合意图：把附加效果串也翻译进悬停文本
+
+            body += EffectsText(intent);
+
             if (string.IsNullOrWhiteSpace(body))
             {
                 return false;
@@ -161,6 +165,76 @@ namespace TurnCard.Game.UI
 
             entry = new TipEntry(title, body);
             return true;
+        }
+
+        /// <summary>把附加效果串翻译成「，对玩家施加 2 层易伤，然后翻面」这类文本。</summary>
+        private static string EffectsText(EnemyIntentDefinition intent)
+        {
+            if (string.IsNullOrWhiteSpace(intent.Effects))
+            {
+                return string.Empty;
+            }
+
+            var parts = new List<string>();
+            foreach (string raw in intent.Effects.Split(';'))
+            {
+                string token = raw.Trim();
+                if (token.Length == 0)
+                {
+                    continue;
+                }
+
+                string key = token;
+                string[] args = System.Array.Empty<string>();
+                int colon = token.IndexOf(':');
+                if (colon >= 0)
+                {
+                    key = token.Substring(0, colon).Trim();
+                    args = token.Substring(colon + 1).Split(',');
+                }
+
+                switch (key.ToLowerInvariant())
+                {
+                    case "flip_self":
+                        parts.Add("然后翻面");
+                        break;
+
+                    case "buff":
+                    case "buff_self":
+                    {
+                        int id = args.Length > 0 && int.TryParse(args[0], out int bid) ? bid : 0;
+                        int stacks = args.Length > 1 && int.TryParse(args[1], out int st) ? st : 1;
+                        string target = args.Length > 3 ? args[3].Trim() : "enemy";
+                        BuffDefinition buff = FindBuff(id);
+                        string name = buff != null ? buff.DisplayName : "buff " + id;
+                        parts.Add(target.Equals("player", System.StringComparison.OrdinalIgnoreCase)
+                            ? $"对玩家施加 {stacks} 层{name}"
+                            : $"自身获得 {stacks} 层{name}");
+                        break;
+                    }
+
+                    case "armor":
+                    case "armor_self":
+                        parts.Add($"获得 {ArgOr(args, 0, 0)} 点护甲");
+                        break;
+
+                    case "damage":
+                    case "damage_times":
+                        parts.Add($"造成 {ArgOr(args, 0, 0)} 点伤害");
+                        break;
+
+                    case "heal":
+                        parts.Add($"回复 {ArgOr(args, 0, 0)} 点生命");
+                        break;
+                }
+            }
+
+            return parts.Count == 0 ? string.Empty : "，" + string.Join("，", parts);
+        }
+
+        private static int ArgOr(string[] args, int index, int fallback)
+        {
+            return args.Length > index && int.TryParse(args[index], out int value) ? value : fallback;
         }
 
         private static string ValueOr(string shown, int fallback)
