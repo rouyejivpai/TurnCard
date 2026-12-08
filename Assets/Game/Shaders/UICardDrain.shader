@@ -15,6 +15,7 @@ Shader "TurnCard/UICardDrain"
         _FlowSpeed ("Flow Speed", Float) = 0.18
         _Warp ("Warp", Range(0, 1)) = 0.22
         _Softness ("Softness", Range(0.01, 1)) = 0.35
+        _CardEdge ("Card Edge (xy ratio to quad)", Vector) = (1, 1, 0, 0)
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -86,6 +87,7 @@ Shader "TurnCard/UICardDrain"
             float _FlowSpeed;
             float _Warp;
             float _Softness;
+            float4 _CardEdge;
 
             v2f vert(appdata_t v)
             {
@@ -114,12 +116,18 @@ Shader "TurnCard/UICardDrain"
                 float mist = n1 * 0.62 + n2 * 0.38;
                 mist = smoothstep(0.5 - _Softness * 0.5, 0.5 + _Softness * 0.5, mist);
 
-                // 边缘遮罩：EdgeOnly=1 只留四周，否则中间也有雾
-                float2 d = abs(uv - 0.5) * 2.0;
-                float edge = max(d.x, d.y);
-                float edgeMask = smoothstep(0.55, 1.0, edge);
-                float centerMask = 1.0 - smoothstep(0.75, 1.0, edge);
-                float mask = lerp(centerMask * 0.55 + edgeMask * 0.85, edgeMask, _EdgeOnly);
+                // 卡面坐标：quad 比卡面大一圈（外扩），_CardEdge = 卡面半尺寸 / quad 半尺寸
+                float2 pc = abs(uv - 0.5) * 2.0 / max(_CardEdge.xy, 0.001);
+                float outside = max(pc.x, pc.y);
+
+                // 卡边一圈：在卡边最强，向外/向内衰减
+                float ringMask = 1.0 - smoothstep(0.0, 0.5, abs(outside - 1.0));
+                // 卡内薄雾
+                float innerMask = 1.0 - smoothstep(0.75, 1.0, min(outside, 1.0));
+                // 外扩区域整体淡出，彻底消除 quad 边界硬边
+                float outerFade = 1.0 - smoothstep(1.0, 1.45, outside);
+
+                float mask = lerp(innerMask * 0.5 + ringMask * 0.7, ringMask, _EdgeOnly) * outerFade;
 
                 // 一次性扫描带（_Progress < 0 时不生效）
                 float band = 0.0;

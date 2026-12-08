@@ -14,6 +14,10 @@ namespace TurnCard.Game.UI
         private const string CardMaterialPath = "UI/Fx/CardDrain";
         private const string BeamMaterialPath = "UI/Fx/DrainBeam";
 
+        /// <summary>卡牌特效挂点：比卡面外扩一圈，特效画在这里就不会被卡面矩形裁出硬边。</summary>
+        private const string AnchorName = "FxAnchor";
+        private const float FxPadding = 56f;
+
         private static Material s_CardMaterial;
         private static Material s_BeamMaterial;
         private static Material s_MarkMaterial;
@@ -120,12 +124,16 @@ namespace TurnCard.Game.UI
             beamMaterial.SetFloat("_Progress", 0f);
             beamMaterial.SetFloat("_Intensity", 1.25f);
 
-            // 卡面雾：贴在敌卡上，随卡片翻转/缩放一起动
-            RawImage mist = CreateQuad(hostRect, "Mist", cardMaterial);
+            // 卡面雾：挂在卡牌的特效挂点上（外扩一圈），不会被卡面矩形裁出硬边
+            RectTransform anchor = GetFxAnchor(caster.Rect);
+            cardMaterial.SetVector("_CardEdge", CardEdgeFor(caster.Rect));
+            RawImage mist = CreateQuad(anchor, "Mist", cardMaterial);
             RectTransform mistRect = mist.rectTransform;
-            mistRect.position = caster.Rect.position;
-            mistRect.sizeDelta = caster.Rect.rect.size;
-            mistRect.rotation = caster.Rect.rotation;
+            mistRect.anchorMin = Vector2.zero;
+            mistRect.anchorMax = Vector2.one;
+            mistRect.offsetMin = Vector2.zero;
+            mistRect.offsetMax = Vector2.zero;
+            mistRect.localRotation = Quaternion.identity;
             mistRect.SetAsLastSibling();
 
             // 光束：从玩家血条指向敌卡
@@ -148,6 +156,11 @@ namespace TurnCard.Game.UI
 
             seq.OnComplete(() =>
             {
+                if (mist != null)
+                {
+                    Object.Destroy(mist.gameObject);
+                }
+
                 if (host != null)
                 {
                     Object.Destroy(host);
@@ -198,12 +211,43 @@ namespace TurnCard.Game.UI
             return local;
         }
 
+        /// <summary>取（或创建）卡牌的特效挂点：铺满卡面并向外扩 padding，不参与卡面裁切。</summary>
+        public static RectTransform GetFxAnchor(RectTransform cardRect)
+        {
+            Transform existing = cardRect.Find(AnchorName);
+            if (existing != null)
+            {
+                return (RectTransform)existing;
+            }
+
+            var go = new GameObject(AnchorName, typeof(RectTransform));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(cardRect, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(-FxPadding, -FxPadding);
+            rect.offsetMax = new Vector2(FxPadding, FxPadding);
+            rect.localScale = Vector3.one;
+            rect.SetAsLastSibling();
+            return rect;
+        }
+
+        /// <summary>把卡面尺寸换算成 shader 需要的外扩比例（卡面半径 / 挂点半径）。</summary>
+        private static Vector4 CardEdgeFor(RectTransform cardRect)
+        {
+            Vector2 size = cardRect.rect.size;
+            float ex = size.x / Mathf.Max(1f, size.x + FxPadding * 2f);
+            float ey = size.y / Mathf.Max(1f, size.y + FxPadding * 2f);
+            return new Vector4(ex, ey, 0f, 0f);
+        }
+
         /// <summary>手牌常驻标记：给卡面盖一层低强度边缘雾（材质共享，靠 _Time 自行脉动）。</summary>
         public static void SetHandMark(RectTransform cardRect, bool on)
         {
+            RectTransform anchor = GetFxAnchor(cardRect);
             const string markName = "DrainMark";
 
-            Transform existing = cardRect.Find(markName);
+            Transform existing = anchor.Find(markName);
             if (!on)
             {
                 if (existing != null)
@@ -232,15 +276,17 @@ namespace TurnCard.Game.UI
                 return;
             }
 
-            RawImage mark = CreateQuad(cardRect, markName, material);
+            RawImage mark = CreateQuad(anchor, markName, material);
             RectTransform rect = mark.rectTransform;
-            // 铺满整张卡：手牌尺寸由布局决定，用锚点铺满比记 sizeDelta 可靠
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
             rect.localRotation = Quaternion.identity;
             rect.SetAsLastSibling();
+
+            // 共享材质：卡面尺寸一致，直接用当前这张卡的换算结果
+            material.SetVector("_CardEdge", CardEdgeFor(cardRect));
         }
     }
 }
