@@ -574,6 +574,15 @@ namespace TurnCard.Game.UI
                 m_ExtraIntentRoot.SetActive(false);
             }
 
+            // 只有攻击 / 防御显示数字，其它意图只显示图标
+            bool showValue = intent != null &&
+                (intent.Intent == EnemyIntentType.Attack ||
+                 intent.Intent == EnemyIntentType.Defend);
+            if (m_IntentValue != null)
+            {
+                m_IntentValue.gameObject.SetActive(showValue);
+            }
+
             var sprites = new System.Collections.Generic.List<Sprite>();
             if (intent != null)
             {
@@ -593,7 +602,6 @@ namespace TurnCard.Game.UI
                 var iconGo = new GameObject("EffectIcon", typeof(RectTransform), typeof(Image));
                 var iconRect = (RectTransform)iconGo.transform;
                 iconRect.SetParent(parent, false);
-                iconRect.sizeDelta = new Vector2(18f, 18f);
                 var image = iconGo.GetComponent<Image>();
                 image.preserveAspect = true;
                 image.raycastTarget = false;
@@ -611,16 +619,20 @@ namespace TurnCard.Game.UI
                 }
             }
 
-            LayoutIntentRow(count);
+            LayoutIntentRow(count, showValue);
         }
 
-        /// <summary>把主图标、数值、效果图标排成一行，并按内容宽度拉伸九宫格背景。</summary>
-        private void LayoutIntentRow(int extraCount)
+        /// <summary>主图标 / 数值 / 效果图标统一尺寸，排成一行，底板九宫格按内容拉伸。</summary>
+        private void LayoutIntentRow(int extraCount, bool showValue)
         {
             if (m_IntentRoot == null)
             {
                 return;
             }
+
+            const float pad = 8f;
+            const float gap = 4f;
+            const float iconSize = 40f;
 
             var root = (RectTransform)m_IntentRoot.transform;
             var background = m_IntentRoot.GetComponent<Image>();
@@ -634,31 +646,23 @@ namespace TurnCard.Game.UI
                 }
             }
 
-            const float pad = 10f;
-            const float gap = 5f;
-            const float iconSize = 40f;
-            const float extraSize = 18f;
-            if (m_IntentValue != null)
+            float valueWidth = 0f;
+            if (showValue && m_IntentValue != null)
             {
                 m_IntentValue.ForceMeshUpdate();
+                valueWidth = Mathf.Max(16f, m_IntentValue.preferredWidth);
             }
 
-            float valueWidth = m_IntentValue != null
-                ? Mathf.Max(18f, m_IntentValue.preferredWidth)
-                : 18f;
-            float extrasWidth = extraCount > 0
-                ? extraCount * extraSize + (extraCount - 1) * gap
-                : 0f;
-
-            float width = pad * 2f + iconSize + gap + valueWidth;
-            if (extraCount > 0)
+            float width = pad * 2f + iconSize;
+            if (showValue)
             {
-                width += gap + extrasWidth;
+                width += gap + valueWidth;
             }
 
+            width += extraCount * (gap + iconSize);
             root.sizeDelta = new Vector2(Mathf.Max(96f, width), root.sizeDelta.y);
 
-            float x = pad;   // 子节点锚点都在左边（0,0.5），从左边开始排
+            float x = pad;
             if (m_IntentIcon != null)
             {
                 var rect = (RectTransform)m_IntentIcon.transform;
@@ -669,30 +673,31 @@ namespace TurnCard.Game.UI
                 rect.anchoredPosition = new Vector2(x, 0f);
             }
 
-            x += iconSize + gap;
-            if (m_IntentValue != null)
+            x += iconSize;
+            if (showValue && m_IntentValue != null)
             {
+                x += gap;
                 var rect = (RectTransform)m_IntentValue.transform;
                 rect.anchorMin = new Vector2(0f, 0.5f);
                 rect.anchorMax = new Vector2(0f, 0.5f);
                 rect.pivot = new Vector2(0f, 0.5f);
                 rect.sizeDelta = new Vector2(valueWidth, rect.sizeDelta.y);
                 rect.anchoredPosition = new Vector2(x, 0f);
+                x += valueWidth;
             }
 
-            x += valueWidth + gap;
             for (int i = 0; i < extraCount && i < m_IntentExtras.Count; i++)
             {
+                x += gap;
                 var rect = (RectTransform)m_IntentExtras[i].transform;
                 rect.anchorMin = new Vector2(0f, 0.5f);
                 rect.anchorMax = new Vector2(0f, 0.5f);
                 rect.pivot = new Vector2(0f, 0.5f);
-                rect.sizeDelta = new Vector2(extraSize, extraSize);
+                rect.sizeDelta = new Vector2(iconSize, iconSize);
                 rect.anchoredPosition = new Vector2(x, 0f);
-                x += extraSize + gap;
+                x += iconSize;
             }
         }
-
         /// <summary>运行时给意图底板生成一个带 4px 边距的九宫格 Sprite。</summary>
         private Sprite SlicedIntentSprite()
         {
