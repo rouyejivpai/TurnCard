@@ -18,7 +18,7 @@ MonoBehaviour:
   m_FlipHpRatio: 1
   m_IntentMode: 0
   m_FrontBuffs: 
-  m_BackBuffs: 10
+  m_BackBuffs: 43
   m_FrontArmor: 0
   m_BackArmor: 0
   m_FrontName: "\u6301\u5251\u8D24\u8005"
@@ -37,5 +37,7 @@ MonoBehaviour:
   m_BackHp: 50
   m_BackAttack: 0
   m_BackDescription: "\u5438\u6536\u4F24\u5BB3\uFF0C\u4E00\u56DE\u5408\u540E\u7FFB\u9762\u3002"
-  m_BackAbility: "\u5438\u6536\uFF1A\u672C\u56DE\u5408\u53D7\u5230\u7684\u4F24\u5BB3\u5F52\u96F6\uFF0C\u5E76\u6309\u6BD4\u4F8B\u5728\u4E0B\u56DE\u5408\u4E34\u65F6\u5931\u53BB\u529B\u91CF\u3002"
+  m_BackAbility: "\u5438\u6536\xB7\u53CD\u566C\uFF1A\u6BCF\u6B21\u53D7\u5230\u4F24\u5BB3\uFF0C\u83B7\u5F97
+    1 \u5C42\u529B\u91CF\u6D41\u5931\uFF08\u4E0B\u56DE\u5408\u529B\u91CF -1\uFF09\u548C
+    3 \u5C42\u81EA\u6108\u3002"
   m_BackArt: {fileID: 21300000, guid: ec6133d0d8395134d8ea61180c99544c, type: 3}

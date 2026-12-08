@@ -4,43 +4,43 @@
             "table": "Cards",
             "hash": "51E7B8C3D25928EDBE6B2A6556F2E01453411AF7DE051067FBF492453C9ED94B",
             "rows": 39,
-            "generatedAt": "2026-12-08 22:10:12"
+            "generatedAt": "2026-12-08 22:15:09"
         },
         {
             "table": "Enemies",
-            "hash": "4C7D191F095E117F5168436C8303C11B50E034ADA7BD601DF52CBF17B19CDC95",
+            "hash": "A48B14C8396ED6395D26F99739DBFB757B8F19113661285C9DE9B3D0397D8FE4",
             "rows": 24,
-            "generatedAt": "2026-12-08 22:10:12"
+            "generatedAt": "2026-12-08 22:15:09"
         },
         {
             "table": "Keywords",
             "hash": "8618200877F3E1A6EF5BBAC1DB348A8FCDE20578336346476A26A0E86768A26D",
             "rows": 4,
-            "generatedAt": "2026-12-08 22:10:12"
+            "generatedAt": "2026-12-08 22:15:09"
         },
         {
             "table": "StarterDeck",
             "hash": "C89797113E9F03E4D5E5116A554990003676359C3AB73A691C746F208E7988FE",
             "rows": 17,
-            "generatedAt": "2026-12-08 22:10:12"
+            "generatedAt": "2026-12-08 22:15:09"
         },
         {
             "table": "EnemyIntents",
             "hash": "BD71D960BAF5A981F7141D9D0F81A0C6C7B1A677C32E7484A230FBB0F3C146AE",
             "rows": 107,
-            "generatedAt": "2026-12-08 22:10:12"
+            "generatedAt": "2026-12-08 22:15:09"
         },
         {
             "table": "Encounters",
             "hash": "2A50C0A66DF32C3A8FF3A9A5AE781504BC6289743477A94BD6153E7B39AE16B7",
             "rows": 25,
-            "generatedAt": "2026-12-08 22:10:12"
+            "generatedAt": "2026-12-08 22:15:09"
         },
         {
             "table": "Buffs",
-            "hash": "F154F269F15044B2F376192B748CB34AD731EA126A530A5E142D2BCDBA0F4427",
-            "rows": 40,
-            "generatedAt": "2026-12-08 22:10:12"
+            "hash": "77D111CF58B79E113BFA6D5423A0B26F6E23EEA4EF4D49015DC7F82B9B689EF6",
+            "rows": 41,
+            "generatedAt": "2026-12-08 22:15:09"
         }
     ]
 }
