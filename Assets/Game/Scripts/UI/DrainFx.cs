@@ -36,6 +36,7 @@ namespace TurnCard.Game.UI
                     {
                         name = "CardDrainMark",
                     };
+                    s_MarkMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
                     s_MarkMaterial.SetFloat("_EdgeOnly", 1f);
                     s_MarkMaterial.SetFloat("_Progress", -1f);
                     s_MarkMaterial.SetFloat("_Intensity", 1.0f);
@@ -109,10 +110,13 @@ namespace TurnCard.Game.UI
             group.interactable = false;
 
             var cardMaterial = new Material(cardBase) { name = "CardDrain(Runtime)" };
+            // 关键：噪声贴图必须显式绑上，否则采样到全黑，雾气 alpha 恒为 0（完全不可见）
+            cardMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
             cardMaterial.SetFloat("_Progress", 0f);
             cardMaterial.SetFloat("_Intensity", 1.15f);
 
             var beamMaterial = new Material(beamBase) { name = "DrainBeam(Runtime)" };
+            beamMaterial.SetTexture("_NoiseTex", DrainFxNoise.Texture);
             beamMaterial.SetFloat("_Progress", 0f);
             beamMaterial.SetFloat("_Intensity", 1.25f);
 
