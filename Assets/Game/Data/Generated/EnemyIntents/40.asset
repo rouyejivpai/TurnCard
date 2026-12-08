@@ -22,7 +22,7 @@ MonoBehaviour:
   m_BuffStacks: 1
   m_BuffTarget: 1
   m_Turns: -1
-  m_Icon: 
+  m_Icon: intent_flip_self
   m_Effects: buff:1,2,-1,player;flip_self
   m_SummonEnemyIds: 
   m_SummonCount: 1
