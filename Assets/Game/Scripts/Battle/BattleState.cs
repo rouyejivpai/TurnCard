@@ -1303,6 +1303,7 @@ namespace TurnCard.Game.Battle
             PlayerHpLost = null;
             EnemyFlipped = null;
             EnemyDied = null;
+            EnemyFled = null;
             BattleEnded = null;
             TurnStarted = null;
             TurnEnded = null;
@@ -2327,6 +2328,11 @@ namespace TurnCard.Game.Battle
 
         /// <summary>敌人死亡。</summary>
         public event Action<EnemyInstance> EnemyDied;
+
+        /// <summary>
+        /// 敌人逃跑离场（不是死亡）：界面要播「渐隐」而不是斩杀动画。
+        /// </summary>
+        public event Action<EnemyInstance> EnemyFled;
 
         /// <summary>玩家数值变化。</summary>
         public event Action<int> PlayerHpChanged;
@@ -3788,7 +3794,7 @@ namespace TurnCard.Game.Battle
 
             log?.Add($"{enemy.Form.DisplayName} 逃离了战斗");
             m_Enemies.Remove(enemy);
-            EnemyDied?.Invoke(enemy);
+            EnemyFled?.Invoke(enemy);
             RaiseChanged();
 
             // AllEnemiesDead 在「场上一个敌人都没有」时返回 false（开局空场保护），

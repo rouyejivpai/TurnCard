@@ -1033,7 +1033,7 @@ namespace TurnCard.Game.UI
             {
                 "intent_attack", "intent_defend", "intent_buff", "intent_debuff",
                 "intent_applybuff", "intent_stun", "intent_flip", "intent_heal",
-                null, null, "intent_summon",
+                null, null, "intent_summon", "intent_flee",
             };
 
             string name = index < names.Length ? names[index] : null;

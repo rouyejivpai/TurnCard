@@ -44,8 +44,9 @@ namespace TurnCard.Game.Data
                 case EnemyIntentType.Summon:
                     return m_Summon != null ? m_Summon : (m_ApplyBuff != null ? m_ApplyBuff : m_Defend);
                 case EnemyIntentType.Flee:
-                    // 逃跑暂时借「翻面」那张（离场感），没有就退回防御
-                    return m_Flip != null ? m_Flip : m_Defend;
+                    // 逃跑有专属图标 Resources/Art/UI/enemy/intent_flee.png；
+                    // 这里返回 null，让 EnemyCardView 走内置回退按名字加载
+                    return null;
                 case EnemyIntentType.Special:
                     return m_Flip != null ? m_Flip : m_Defend;
                 default: return m_Attack;

@@ -1329,6 +1329,7 @@ namespace Window.BattleForm
             };
 
             state.EnemyDied += OnEnemyDied;
+            state.EnemyFled += OnEnemyFled;
 
             // 召唤：敌人区是按 m_State.Enemies 一次性建卡的，中途多出来一个就得整排重建
             state.EnemySummoned += _ =>
@@ -3799,7 +3800,13 @@ namespace Window.BattleForm
 
             if (m_State.IsBattleOver)
             {
-                ShowResult(false);
+                // 敌人逃跑也会让战斗在结算末尾结束，这时是**胜利**，不能当失败处理：
+                // 胜利流程由 BattleEnded 事件里的 BeginVictoryFlowDelayed 负责，这里直接退出。
+                if (!m_State.IsVictory)
+                {
+                    ShowResult(false);
+                }
+
                 yield break;
             }
 
@@ -4241,6 +4248,59 @@ namespace Window.BattleForm
 
                 LayoutEnemyRow();
             });
+        }
+
+        /// <summary>
+        /// 敌人逃跑：不播斩杀，改成「向左淡出 + 缩小」的渐隐表现。
+        /// 仍然占着 <see cref="m_DeathFxPlaying"/>，所以胜利流程会等它播完。
+        /// </summary>
+        private void OnEnemyFled(TurnCard.Game.Battle.EnemyInstance enemy)
+        {
+            EnemyCardView view = ViewFor(enemy);
+            if (view == null)
+            {
+                return;
+            }
+
+            m_EnemyCardViews.Remove(view);
+            m_DeathFxPlaying++;
+            StartCoroutine(FleeFadeRoutine(view));
+        }
+
+        private System.Collections.IEnumerator FleeFadeRoutine(EnemyCardView view)
+        {
+            const float duration = 0.5f;
+            const float drift = 60f;
+            const float shrink = 0.15f;
+
+            CanvasGroup group = view.GetComponent<CanvasGroup>();
+            if (group == null)
+            {
+                group = view.gameObject.AddComponent<CanvasGroup>();
+            }
+
+            RectTransform rect = view.Rect;
+            Vector2 from = rect.anchoredPosition;
+            float elapsed = 0f;
+
+            while (elapsed < duration && view != null)
+            {
+                elapsed += Time.deltaTime;
+                float k = Mathf.Clamp01(elapsed / duration);
+                group.alpha = 1f - k;
+                rect.anchoredPosition = from + new Vector2(-drift * k, 0f);
+                rect.localScale = Vector3.one * (1f - shrink * k);
+                yield return null;
+            }
+
+            m_DeathFxPlaying = Mathf.Max(0, m_DeathFxPlaying - 1);
+
+            if (view != null)
+            {
+                Destroy(view.gameObject);
+            }
+
+            LayoutEnemyRow();
         }
 
         /// <summary>把存活的敌人重新横向居中；带 0.2s 过渡，避免瞬移。</summary>
