@@ -2815,6 +2815,13 @@ namespace TurnCard.Game.Battle
                 RunTriggers(enemy.Buffs, Data.BuffTrigger.DealtUnblocked, null, enemy);
             }
 
+            // 玩家侧的「受到伤害」触发（荆棘反伤等）：把**攻击者**当作伤害来源传进去，
+            // 效果里的 reflect 会据此打到这只敌人身上。
+            if (PlayerHp > 0)
+            {
+                RunTriggers(PlayerBuffs, Data.BuffTrigger.Damaged, enemy);
+            }
+
             if (PlayerHp <= 0)
             {
                 FinishBattle(false);
@@ -4454,8 +4461,33 @@ namespace TurnCard.Game.Battle
         /// <summary>是否还有未落地的伤害。为 true 时拒绝一切玩家操作。</summary>
         public bool IsResolving => m_Pending.Count > 0;
 
+        /// <summary>
+        /// 立刻结算的伤害（不进入待播队列）。
+        /// 反伤这类「在敌人回合里由触发产生」的伤害必须用它：<see cref="DamageEnemy"/> 在
+        /// 出牌上下文里会把伤害塞进 m_Pending 等表现层提交，而敌人回合没有人去提交。
+        /// </summary>
+        public bool DamageEnemyNow(EnemyInstance enemy, int amount)
+        {
+            bool deferred = m_DeferDamage;
+            m_DeferDamage = false;
+            try
+            {
+                return DamageEnemy(enemy, amount);
+            }
+            finally
+            {
+                m_DeferDamage = deferred;
+            }
+        }
+
         /// <summary>出牌期间为 true：伤害只入队不扣血。</summary>
         private bool m_DeferDamage;
+
+        /// <summary>
+        /// 正在结算反伤（荆棘）。期间再触发反伤会被忽略，
+        /// 否则敌我双方都挂荆棘时会互相反弹到死循环。
+        /// </summary>
+        public bool Reflecting { get; set; }
 
         /// <summary>最近一次 PlayCard 里实际造成的伤害总量（含瞬发效果）。</summary>
         public int LastDamageDealt { get; private set; }

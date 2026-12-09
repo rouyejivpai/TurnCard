@@ -1298,8 +1298,9 @@ namespace TurnCard.Game.Battle
         /// 不带参数时 = **荆棘层数**（规则：对伤害来源造成等于层数的伤害），
         /// 带数字则用固定值。
         ///
-        /// 「伤害来源」在本作里恒为对面阵营：敌人挂荆棘 → 打玩家（走护甲）；
-        /// 玩家挂荆棘 → 打随机一个敌人。
+        /// **伤害来源**：敌人挂荆棘时来源是玩家（走护甲打玩家）；
+        /// 玩家挂荆棘时来源是打人的那只敌人（`ApplyEnemyAttackHit` 把它塞进
+        /// <see cref="CardEffectContext.Target"/>），不是随机目标。
         ///
         /// **不能用 `damage:2,random`**：那是「随机对一个敌人造成伤害」，
         /// 敌人挂荆棘时场上只剩它自己，就会自己打自己 → 再次触发荆棘 → 死循环。
@@ -1308,6 +1309,12 @@ namespace TurnCard.Game.Battle
         {
             public void Apply(CardEffectContext context, string[] args)
             {
+                // 反伤链：敌我双方都挂荆棘时不能互相弹到死
+                if (context.State.Reflecting)
+                {
+                    return;
+                }
+
                 int amount;
                 if (args.Length > 0 && int.TryParse(args[0], out int fixedAmount) && fixedAmount > 0)
                 {
@@ -1318,22 +1325,32 @@ namespace TurnCard.Game.Battle
                     amount = Math.Max(1, context.Stacks);
                 }
 
-                if (context.SelfEnemy != null)
+                context.State.Reflecting = true;
+                try
                 {
-                    // 敌人反伤玩家：和敌人攻击走同一条结算（护甲先吃、再进血）
-                    context.State.ApplyEnemyAttackHit(context.SelfEnemy, amount);
-                    return;
-                }
+                    if (context.SelfEnemy != null)
+                    {
+                        // 敌人反伤玩家：和敌人攻击走同一条结算（护甲先吃、再进血）
+                        context.State.ApplyEnemyAttackHit(context.SelfEnemy, amount);
+                        return;
+                    }
 
-                EnemyInstance target = context.Target;
-                if (target == null || target.IsDead)
-                {
-                    target = PickRandomAlive(context.State);
-                }
+                    // 玩家反伤：打回这次伤害的来源（ApplyEnemyAttackHit 传进来的那只敌人）
+                    EnemyInstance target = context.Target;
+                    if (target == null || target.IsDead)
+                    {
+                        target = PickRandomAlive(context.State);
+                    }
 
-                if (target != null)
+                    if (target != null)
+                    {
+                        // 反伤可能发生在敌人回合（没有表现层去提交待播队列），必须立即落地
+                        context.State.DamageEnemyNow(target, amount);
+                    }
+                }
+                finally
                 {
-                    context.State.DamageEnemy(target, amount);
+                    context.State.Reflecting = false;
                 }
             }
 
