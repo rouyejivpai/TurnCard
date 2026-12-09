@@ -147,14 +147,23 @@ namespace TurnCard.EditorTools
             Check("起始护甲 10", manor4.Armor == 10, "护甲=" + manor4.Armor);
             Check("带着壁垒", manor4.Buffs.Find(5) != null, "buff 数=" + manor4.Buffs.Buffs.Count);
 
-            state4.StartPlayerTurn();
-            Check("壁垒挡住回合开始的护甲清零", manor4.Armor == 10, "护甲=" + manor4.Armor);
+            // 敌人护甲是在「敌人阶段开始」清零的（StartPlayerTurn 只清玩家护甲）
+            state4.EndPlayerTurn();
+            Check("壁垒挡住敌人阶段的护甲清零", manor4.Armor == 10, "护甲=" + manor4.Armor);
+
+            // 破甲：护甲被打空 → 先翻成呼啸山庄，再失去 10 点生命（独立事件）
+            int lostHp = 0;
+            state4.EnemyHpLost += (e, n) => lostHp += n;
+            state4.DamageEnemy(manor4, 12);
+            Check("破甲后翻成呼啸山庄", manor4.Side == CardFaceSide.Back, "面=" + manor4.Side);
+            Check("破甲失去 10 点生命（新形态 60 → 50）", lostHp == 10 && manor4.Hp == 50,
+                "lost=" + lostHp + " hp=" + manor4.Hp);
 
             // 对照：没有壁垒的敌人依然清零
             var state5 = NewState(content, goblin);
             EnemyInstance plain = state5.Enemies[0];
             plain.Armor = 8;
-            state5.StartPlayerTurn();
+            state5.EndPlayerTurn();
             Check("没有壁垒的敌人照常清零", plain.Armor == 0, "护甲=" + plain.Armor);
 
             // 4) 新版怪物：傀儡正面是护甲意图、反面带特殊意图

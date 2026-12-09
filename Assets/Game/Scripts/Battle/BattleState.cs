@@ -3746,14 +3746,17 @@ namespace TurnCard.Game.Battle
         /// 敌人受到一次伤害之后：跑「受击」触发，并检查护甲是否被打空。
         /// 反应型特性（累计受击 N 次翻面、护甲归零翻面）都挂在这里。
         /// </summary>
-        private void OnEnemyDamaged(EnemyInstance enemy)
+        /// <summary>
+        /// 敌人挨打的统一善后。
+        /// <paramref name="armorWas"/> 必须是**扣护甲之前**的状态：<see cref="EnemyInstance.TakeDamage"/>
+        /// 会先把护甲吃掉，之后再读 <c>enemy.Armor</c> 永远是 0，破甲触发就再也进不去了。
+        /// </summary>
+        private void OnEnemyDamaged(EnemyInstance enemy, bool armorWas)
         {
             if (enemy == null)
             {
                 return;
             }
-
-            bool armorWas = enemy.Armor > 0;
 
             // 剧团之脸（12）：面具被打中立刻翻面，由本体接管（本体 52 血即「回满」）
             if (enemy.Definition.Id == 12 && enemy.Side == Data.CardFaceSide.Front && !enemy.IsDead)
@@ -4599,6 +4602,7 @@ namespace TurnCard.Game.Battle
                 return false;
             }
 
+            bool armorWas = enemy.Armor > 0;
             bool flipped = enemy.TakeDamage(amount);
             DamageApplied?.Invoke(enemy, amount);
 
@@ -4607,7 +4611,7 @@ namespace TurnCard.Game.Battle
                 OnEnemyFlipped(enemy);
             }
 
-            OnEnemyDamaged(enemy);
+            OnEnemyDamaged(enemy, armorWas);
 
             if (enemy.IsDead)
             {
@@ -4771,6 +4775,7 @@ namespace TurnCard.Game.Battle
 
             if (hit.Enemy != null && !hit.Enemy.IsDead)
             {
+                bool armorWas = hit.Enemy.Armor > 0;
                 bool flipped = hit.Enemy.TakeDamage(hit.Amount);
                 DamageApplied?.Invoke(hit.Enemy, hit.Amount);
 
@@ -4779,7 +4784,7 @@ namespace TurnCard.Game.Battle
                     OnEnemyFlipped(hit.Enemy);
                 }
 
-                OnEnemyDamaged(hit.Enemy);
+                OnEnemyDamaged(hit.Enemy, armorWas);
 
                 if (hit.Enemy.IsDead)
                 {
