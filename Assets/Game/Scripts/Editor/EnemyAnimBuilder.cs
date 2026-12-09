@@ -20,6 +20,17 @@ namespace TurnCard.EditorTools
         private const int FrameCount = 6;
         private const float FrameRate = 12f;
 
+        /// <summary>
+        /// 不走动画的序列图（按表名排除）。
+        /// 剧团舞者的背面 Dancer_2 是静态立绘，画师没有给序列帧，
+        /// 即使目录里有 Dancer_2_sheet 也不该生成 controller，否则背面会「动起来」。
+        /// </summary>
+        private static readonly System.Collections.Generic.HashSet<string> SkipSheets =
+            new System.Collections.Generic.HashSet<string>(System.StringComparer.OrdinalIgnoreCase)
+            {
+                "Dancer_2",
+            };
+
         [MenuItem("Tools/TurnCard/美术/生成敌人动画")]
         public static void BuildAll()
         {
@@ -44,6 +55,11 @@ namespace TurnCard.EditorTools
                 {
                     string baseName = Path.GetFileNameWithoutExtension(sheetPath)
                         .Replace("_sheet", string.Empty);
+
+                    if (SkipSheets.Contains(baseName))
+                    {
+                        continue;   // 这一面是静态立绘，不要生成动画
+                    }
 
                     string clipPath = Path.Combine(dir, baseName + "_Loop.anim").Replace('\\', '/');
                     if (!EnsureClip(sheetPath, baseName, clipPath))

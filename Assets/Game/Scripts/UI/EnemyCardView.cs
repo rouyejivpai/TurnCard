@@ -448,7 +448,10 @@ namespace TurnCard.Game.UI
 
             if (controller == null)
             {
+                // 这一面没有动画（例如剧团舞者的背面 Dancer_2）：保持静态立绘，
+                // 顺手把上一次挂的 controller 摘掉，避免残留动画状态。
                 animator.enabled = false;
+                animator.runtimeAnimatorController = null;
                 return;
             }
 
