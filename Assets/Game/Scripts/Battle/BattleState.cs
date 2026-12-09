@@ -971,6 +971,7 @@ namespace TurnCard.Game.Battle
                 Card = null,
                 Target = target,
                 SelfEnemy = enemyOwner,
+                Stacks = Math.Max(1, stacks),
                 Face = new CardFace(definition.DisplayName, 0, CardType.Skill, 0, 0,
                     definition.Description, spec, null, null),
             };

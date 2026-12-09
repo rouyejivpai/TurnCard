@@ -20,6 +20,12 @@ namespace TurnCard.Game.Battle
         public EnemyInstance SelfEnemy;
 
         /// <summary>
+        /// 触发这次效果的 buff 层数（buff 触发型效果用）。
+        /// 「荆棘」这类「造成等于层数的伤害」的效果靠它取数，而不是写死在表里。
+        /// </summary>
+        public int Stacks = 1;
+
+        /// <summary>
         /// 效果执行到「需要玩家选牌」时置位：后面的效果必须先停下，
         /// 等玩家选完（BattleState.CompletePlay）再继续，否则会抢跑。
         /// </summary>
@@ -103,6 +109,7 @@ namespace TurnCard.Game.Battle
                 { "flip_self", new FlipSelfEffect() },
                 { "flip_self_front", new FlipSelfToFrontEffect() },
                 { "self_damage", new SelfDamageEffect() },
+                { "reflect", new ReflectEffect() },
                 { "self_heal", new SelfHealEffect() },
                 { "next_hits", new NextHitsEffect() },
                 { "flip_pair", new FlipPairEffect() },
@@ -1283,6 +1290,86 @@ namespace TurnCard.Game.Battle
                 }
 
                 context.State.ApplySelfHeal(context.SelfEnemy, Arg(args, 0, 1));
+            }
+        }
+
+        /// <summary>
+        /// 反伤：<c>reflect</c> / <c>reflect:&lt;点数&gt;</c>。
+        /// 不带参数时 = **荆棘层数**（规则：对伤害来源造成等于层数的伤害），
+        /// 带数字则用固定值。
+        ///
+        /// 「伤害来源」在本作里恒为对面阵营：敌人挂荆棘 → 打玩家（走护甲）；
+        /// 玩家挂荆棘 → 打随机一个敌人。
+        ///
+        /// **不能用 `damage:2,random`**：那是「随机对一个敌人造成伤害」，
+        /// 敌人挂荆棘时场上只剩它自己，就会自己打自己 → 再次触发荆棘 → 死循环。
+        /// </summary>
+        private sealed class ReflectEffect : ICardEffect
+        {
+            public void Apply(CardEffectContext context, string[] args)
+            {
+                int amount;
+                if (args.Length > 0 && int.TryParse(args[0], out int fixedAmount) && fixedAmount > 0)
+                {
+                    amount = fixedAmount;
+                }
+                else
+                {
+                    amount = Math.Max(1, context.Stacks);
+                }
+
+                if (context.SelfEnemy != null)
+                {
+                    // 敌人反伤玩家：和敌人攻击走同一条结算（护甲先吃、再进血）
+                    context.State.ApplyEnemyAttackHit(context.SelfEnemy, amount);
+                    return;
+                }
+
+                EnemyInstance target = context.Target;
+                if (target == null || target.IsDead)
+                {
+                    target = PickRandomAlive(context.State);
+                }
+
+                if (target != null)
+                {
+                    context.State.DamageEnemy(target, amount);
+                }
+            }
+
+            private static EnemyInstance PickRandomAlive(BattleState state)
+            {
+                int alive = 0;
+                foreach (EnemyInstance enemy in state.Enemies)
+                {
+                    if (!enemy.IsDead)
+                    {
+                        alive++;
+                    }
+                }
+
+                if (alive == 0)
+                {
+                    return null;
+                }
+
+                int pick = UnityEngine.Random.Range(0, alive);
+                foreach (EnemyInstance enemy in state.Enemies)
+                {
+                    if (enemy.IsDead)
+                    {
+                        continue;
+                    }
+
+                    if (pick == 0)
+                    {
+                        return enemy;
+                    }
+
+                    pick--;
+                }
+
+                return null;
             }
         }
 

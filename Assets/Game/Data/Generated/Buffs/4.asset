@@ -15,7 +15,7 @@ MonoBehaviour:
   m_Id: 4
   m_BuffName: Thorns
   m_DisplayName: "\u8346\u68D8"
-  m_Description: "\u53D7\u5230\u653B\u51FB\u540E\u53CD\u4F24 2"
+  m_Description: "\u53D7\u5230\u653B\u51FB\u540E\uFF0C\u5BF9\u4F24\u5BB3\u6765\u6E90\u9020\u6210\u7B49\u4E8E\u5C42\u6570\u7684\u4F24\u5BB3"
   m_Icon: buff_thorns
   m_StackRule: 0
   m_Consume: 2
@@ -25,7 +25,7 @@ MonoBehaviour:
   m_TriggerAction: 0
   m_TriggerCount: 0
   m_RuleBlock: 
-  m_TriggerEffect: damage:2,random
+  m_TriggerEffect: reflect
   m_DecayTrigger: 0
   m_DecayStacks: 0
   m_Hidden: 0

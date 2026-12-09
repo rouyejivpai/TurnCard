@@ -51,6 +51,8 @@ draw:2              抽 2 张牌
 energy:1            获得 1 点能量
 heal:6              回复 6 点生命
 losehp:3            失去 3 点生命（可致死）
+reflect             反伤：对「伤害来源」造成等于本轮 buff 层数的伤害（敌人挂荆棘时打玩家）
+reflect:5           反伤固定 5 点
 choose_discard      选一张手牌丢弃（进入选牌流程，选完点勾；不能选正在结算的这张）
 special:key         调用特殊卡脚本，见第 5 节
 ```
