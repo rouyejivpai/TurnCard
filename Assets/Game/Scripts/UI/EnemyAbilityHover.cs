@@ -156,7 +156,6 @@ namespace TurnCard.Game.UI
             }
 
             var entries = new List<TipEntry>();
-            var seen = new HashSet<int>();
 
             // 卡面能力：这一面自己的被动，不依赖 buff 容器
             string ability = m_Enemy.Definition != null
@@ -167,30 +166,8 @@ namespace TurnCard.Game.UI
                 entries.Add(new TipEntry("【" + m_Enemy.Form.DisplayName + "】：", ability));
             }
 
-            foreach (BuffInstance buff in m_Enemy.Buffs.Buffs)
-            {
-                if (buff == null || buff.Definition == null)
-                {
-                    continue;
-                }
-
-                // 纯数值修正类（力量/敏捷/易伤/虚弱）不在这里重复，图标悬停已覆盖
-                if (buff.Definition.Hidden || buff.Definition.IsAbility ||
-                    !seen.Add(buff.Definition.Id))
-                {
-                    continue;
-                }
-
-                string description = buff.Definition.Description;
-                if (string.IsNullOrWhiteSpace(description))
-                {
-                    continue;
-                }
-
-                entries.Add(new TipEntry(
-                    buff.Definition.DisplayName + (buff.Stacks > 1 ? " ×" + buff.Stacks : string.Empty),
-                    description));
-            }
+            // 普通 buff 不在这里列：图标各自有悬浮说明（BuffIconHover），
+            // 整张卡再列一遍会让「鼠标放在 buff 区」时一次弹出所有 buff 的文本。
 
             Canvas canvas = m_Anchor.GetComponentInParent<Canvas>();
             if (canvas == null)

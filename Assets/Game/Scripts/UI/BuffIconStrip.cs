@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using TurnCard.Game.Battle;
 using TurnCard.Game.Data;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace TurnCard.Game.UI
 {
@@ -100,6 +101,7 @@ namespace TurnCard.Game.UI
 
             if (buffs == null)
             {
+                FitAndBlockRaycasts();
                 return;
             }
 
@@ -114,6 +116,32 @@ namespace TurnCard.Game.UI
                 CreateIcon(vm.Definition, vm.Stacks, index);
                 index++;
             }
+
+            FitAndBlockRaycasts();
+        }
+
+        /// <summary>
+        /// 把图标条收窄到实际图标宽度，并铺一层透明命中层。
+        /// 否则鼠标落在图标之间的空白处会「穿透」到敌人卡上，
+        /// 触发整张卡的悬停提示（那会把所有 buff 的说明一起弹出来）。
+        /// </summary>
+        private void FitAndBlockRaycasts()
+        {
+            if (m_Root == null)
+            {
+                return;
+            }
+
+            float width = Mathf.Max(IconSize, m_Icons.Count * (IconSize + Spacing) - Spacing);
+            m_Root.sizeDelta = new Vector2(width, IconSize);
+
+            if (!m_Root.TryGetComponent(out Image blocker))
+            {
+                blocker = m_Root.gameObject.AddComponent<Image>();
+                blocker.color = new Color(0f, 0f, 0f, 0f);
+            }
+
+            blocker.raycastTarget = true;
         }
 
         private void CreateAbilityIcon(string abilityName, string abilityDescription,
@@ -176,6 +204,8 @@ namespace TurnCard.Game.UI
                 CreateIcon(buff, index);
                 index++;
             }
+
+            FitAndBlockRaycasts();
         }
 
         private void CreateIcon(BuffInstance buff, int index)
