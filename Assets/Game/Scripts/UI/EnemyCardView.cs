@@ -419,6 +419,45 @@ namespace TurnCard.Game.UI
         /// 只换立绘：翻面动画在 90° 时调用，避免整块重建闪烁。
         /// 取的是**当前显示的那一面**（而不是逻辑朝向），否则翻到背面时会看到正面的立绘。
         /// </summary>
+        private const string EnemyAnimPath = "Art/UI/EnemyAnim/";
+
+        /// <summary>
+        /// 立绘动画（标准 Animator 工作流）：按立绘名去 Resources 找同名 controller，
+        /// 找到就挂上并循环播放；找不到就保持静态 Sprite。
+        /// </summary>
+        private void ApplyArtAnimator(Image image, Sprite art)
+        {
+            if (image == null)
+            {
+                return;
+            }
+
+            Animator animator = image.GetComponent<Animator>();
+            if (animator == null)
+            {
+                animator = image.gameObject.AddComponent<Animator>();
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            }
+
+            RuntimeAnimatorController controller = art != null
+                ? Resources.Load<RuntimeAnimatorController>(EnemyAnimPath + art.name)
+                : null;
+
+            if (controller == null)
+            {
+                animator.enabled = false;
+                return;
+            }
+
+            if (animator.runtimeAnimatorController != controller)
+            {
+                animator.runtimeAnimatorController = controller;
+            }
+
+            animator.enabled = true;
+            animator.speed = GameSettings.AnimSpeed;
+            animator.Play("Loop", 0, 0f);
+        }
         private void RefreshArt(CardFaceSide side)
         {
             EnemyForm form = Enemy.Definition.GetForm(side);
@@ -431,6 +470,7 @@ namespace TurnCard.Game.UI
                 m_Art.gameObject.SetActive(!back);
                 m_Art.sprite = form.Art;
                 m_Art.enabled = form.Art != null;
+                ApplyArtAnimator(m_Art, form.Art);
             }
 
             if (m_ArtBack != null)
@@ -438,6 +478,7 @@ namespace TurnCard.Game.UI
                 m_ArtBack.gameObject.SetActive(back);
                 m_ArtBack.sprite = form.Art;
                 m_ArtBack.enabled = form.Art != null;
+                ApplyArtAnimator(m_ArtBack, form.Art);
             }
 
             // 没配立绘时用占位色块 + 形态名，绝不静默留白（标准 §7）
