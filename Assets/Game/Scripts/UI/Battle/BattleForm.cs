@@ -1287,6 +1287,10 @@ namespace Window.BattleForm
             // 敌人回血：在它自己头上弹「+N」，并让血条立刻跟上
             state.EnemyHealed += PlayEnemyHealFeedback;
 
+            // 失去生命是独立事件：弹「-N」但不播受击抖动/弹道
+            state.EnemyHpLost += PlayEnemyHpLostFeedback;
+            state.PlayerHpLost += PlayPlayerHpLostFeedback;
+
             state.PlayerHpChanged += hp => { RefreshHud(); MarkPreviewDirty(); SyncRunHp(hp); };
             state.PlayerArmorChanged += _ => { RefreshHud(); MarkPreviewDirty(); };
             state.EnergyChanged += _ => { RefreshHud(); MarkPreviewDirty(); };
@@ -4334,6 +4338,43 @@ namespace Window.BattleForm
             // 血条立刻跟上，不等回合末的统一刷新
             RefreshAllHpBars();
         }
+
+        /// <summary>
+        /// 敌人**失去生命**（不是伤害）：头顶弹一个偏紫的「-N」，不抖、不闪、不播弹道。
+        /// 和真实受击（<see cref="PlayHitFeedback"/>）用颜色区分，玩家能一眼看出「这不是挨打」。
+        /// </summary>
+        private void PlayEnemyHpLostFeedback(EnemyInstance enemy, int amount)
+        {
+            if (amount <= 0)
+            {
+                return;
+            }
+
+            EnemyCardView view = ViewFor(enemy);
+            RectTransform enemyRect = view != null ? view.Rect : null;
+            if (enemyRect == null)
+            {
+                return;
+            }
+
+            PopDamage(enemyRect.position + new Vector3(0f, 40f, 0f), "-" + amount, HpLostColor);
+            RefreshAllHpBars();
+        }
+
+        /// <summary>玩家失去生命：血条上方弹「-N」，不抖屏（抖屏只留给真实挨打）。</summary>
+        private void PlayPlayerHpLostFeedback(int amount)
+        {
+            if (amount <= 0 || txtStatus == null)
+            {
+                return;
+            }
+
+            Vector3 at = txtStatus.rectTransform.position + new Vector3(0f, 10f, 0f);
+            PopDamage(at, "-" + amount, HpLostColor);
+        }
+
+        /// <summary>失去生命的跳字颜色（偏紫），和伤害的红橙色区分。</summary>
+        private static readonly Color HpLostColor = new Color(0.82f, 0.62f, 1f);
 
         /// <summary>在界面某处弹出一段上浮淡出的文字。</summary>
         private void PopDamage(Vector3 worldPosition, string text, Color color)

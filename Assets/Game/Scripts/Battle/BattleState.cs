@@ -1291,6 +1291,8 @@ namespace TurnCard.Game.Battle
             EnergyChanged = null;
             DamageApplied = null;
             EnemyHealed = null;
+            EnemyHpLost = null;
+            PlayerHpLost = null;
             EnemyFlipped = null;
             EnemyDied = null;
             BattleEnded = null;
@@ -2303,6 +2305,18 @@ namespace TurnCard.Game.Battle
         /// </summary>
         public event Action<EnemyInstance, int> EnemyHealed;
 
+        /// <summary>
+        /// 敌人**失去生命**（不是伤害）：不走护甲、不吃易伤/减伤、不触发受击与破甲。
+        /// 和 <see cref="DamageApplied"/> 分开，界面据此弹「-N」但不播受击抖动/弹道。
+        /// </summary>
+        public event Action<EnemyInstance, int> EnemyHpLost;
+
+        /// <summary>
+        /// 玩家**失去生命**（不是伤害）：走 <c>losehp</c> 这类效果时触发，
+        /// 和「被敌人打掉血」区分开。
+        /// </summary>
+        public event Action<int> PlayerHpLost;
+
         /// <summary>敌人死亡。</summary>
         public event Action<EnemyInstance> EnemyDied;
 
@@ -3260,7 +3274,7 @@ namespace TurnCard.Game.Battle
                 // 奥莉安娜：悲鸣（行动开始受 6 点伤害并 +1 悲怆）
                 case 16:                {
                     Data.BuffDefinition grief = FindBuffByName("Grief");
-                    enemy.LoseHpDirect(6);
+                    LoseEnemyHp(enemy, 6);
                     if (grief != null)
                     {
                         enemy.Buffs.Add(grief, 1, -1);
@@ -4670,17 +4684,38 @@ namespace TurnCard.Game.Battle
             }
         }
 
-        /// <summary>让敌人自己失去生命（不经过护甲、不吃伤害修正），用于「疯狂」这类自伤。</summary>
+        /// <summary>
+        /// 让敌人自己失去生命（不经过护甲、不吃伤害修正），用于「疯狂」「破甲失血」这类自伤。
+        ///
+        /// 注意它发的是 <see cref="EnemyHpLost"/> 而不是 <see cref="DamageApplied"/>：
+        /// 失去生命是独立事件，不该被当成「挨打」（不播受击抖动、不触发受击/破甲特性，
+        /// 也不计入伤害统计）。
+        /// </summary>
         public void ApplySelfDamage(EnemyInstance enemy, int amount)
+        {
+            LoseEnemyHp(enemy, amount);
+        }
+
+        /// <summary>敌人失去生命的唯一入口：扣血 → 广播实际失去量 → 死亡处理。</summary>
+        public void LoseEnemyHp(EnemyInstance enemy, int amount)
         {
             if (enemy == null || enemy.IsDead || amount <= 0)
             {
                 return;
             }
 
-            // 自伤直接扣血，不走 TakeDamage 的护甲吸收
+            int before = enemy.Hp;
             enemy.LoseHpDirect(amount);
-            DamageApplied?.Invoke(enemy, amount);
+
+            // 不能用「扣前 - 扣后」：致死翻面会把血量重置成新形态的满血，差值会变成负数。
+            // 实际失去量 = min(请求值, 扣血前的剩余生命)。
+            int lost = Math.Min(amount, before);
+            if (lost <= 0)
+            {
+                return;
+            }
+
+            EnemyHpLost?.Invoke(enemy, lost);
 
             if (enemy.IsDead)
             {
@@ -4823,7 +4858,7 @@ namespace TurnCard.Game.Battle
             }
         }
 
-        /// <summary>失去生命（可致死）。</summary>
+        /// <summary>失去生命（可致死）。独立于伤害事件，界面用 <see cref="PlayerHpLost"/> 区分表现。</summary>
         public void LosePlayerHp(int amount)
         {
             if (amount <= 0 || IsBattleOver)
@@ -4831,7 +4866,16 @@ namespace TurnCard.Game.Battle
                 return;
             }
 
+            int before = PlayerHp;
             PlayerHp = Math.Max(0, PlayerHp - amount);
+            int lost = before - PlayerHp;
+            if (lost <= 0)
+            {
+                return;
+            }
+
+            PlayerHpLost?.Invoke(lost);
+
             if (PlayerHp <= 0)
             {
                 FinishBattle(false);
