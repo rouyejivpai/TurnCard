@@ -99,10 +99,10 @@
 | 嗜血·兽 | **累积**，下一次攻击把存量段数全部用掉 |
 | 羁绊 | 只翻面**配对的另一个单位**，不连锁 |
 | 灵感 | **3 层**触发翻面 |
-| 虚弱 | **层数 = 持续回合**，在**回合结束**掉 1 层（`decayTrigger = turnEnd`）。
-  不能在回合开始掉：敌人出手在「回合开始」之后，1 层虚弱会先掉光，出现「意图写 5、实际打 8」。
-  开幕·自虚弱配 **4 层** = 4 个回合。 |
-| 易伤 | 层数同样是持续回合，但挂在**玩家**身上、在玩家回合开始掉层 —— 因为玩家回合开始发生在敌人出手之前，2 层正好覆盖 1 次攻击（想覆盖 N 次攻击写 N+1 层）。 |
+| 虚弱 | **层数 = 持续回合**，在 `roundEnd`（**敌人行动之后**）掉 1 层。
+  一整个回合 = 玩家行动 + 敌人行动，所以敌人的虚弱要能撑到它出手，玩家的虚弱要能撑过自己这一轮的操作。 |
+| 易伤 | 同上，`roundEnd` 掉层。**不要**用 `turnStart`/`turnEnd`：那两个时机卡在敌我出手之间，
+  会出现「1 层在敌人出手前就掉光 → 意图写 5、实际打 8」。想让某个 buff 只在「自己回合」生效时才用 turnStart/turnEnd。 |
 
 ### 4.0.3 吸收 / 吸收反噬（一棵树）
 
@@ -147,12 +147,12 @@
 | 敌人 `turnEnd` 的翻面 / 自愈不生效 | `ResolveEnemyTurn` 调 `RunTriggers` 时漏传 `enemyOwner`，`flipSelf` 找不到可翻的对象；久睡翻面同时改到 `turnEnd` |
 | 敌人的护甲形同虚设 | 在**玩家**回合开始清零，把敌人上个回合刚获得的护甲立刻抹掉；现在改成敌人阶段开始清零 |
 
-衰减（`decayTrigger`）跟着所在时机的 `RunTriggers` 走，所以敌人身上的虚弱/易伤现在在**敌人回合开始**掉层，玩家身上的在玩家回合开始掉层。
+衰减（`decayTrigger`）跟着所在时机的 `RunTriggers` 走。**「层数 = 持续回合」的 debuff（虚弱/易伤）用 `roundEnd`**：
+一整个回合 = 玩家行动 + 敌人行动，掉层放在敌人行动之后（`ResolveEnemyTurn` 末尾，双方一起掉）。
+只有「自己回合内才该生效」的 buff 才用 `turnStart` / `turnEnd`。
 
-> **配置写法**：没有「刚挂上豁免」这回事，挂上之后到它自己的回合开始就会先掉一次。
-> 所以想让效果覆盖 **N 个回合**，层数要写 **N+1**。
-> 例：开幕·虚弱 写 `buff:3,1,3,player` 才是 2 个回合；敌人「施加 2 回合虚弱」写 3 层。
-> 目前表里的易伤/虚弱配置已经按这个约定 +1 过一轮。
+> **别再写 +1 层补偿**：`roundEnd` 掉层不会卡在敌我出手之间，写 N 层就是 N 个回合。
+> 例：开幕·自虚弱写 `buff_self:3,4,5` = 4 个回合；敌人「施加 2 回合虚弱」写 2 层。
 
 
 另：双生的血量必须两面相同；参考表里「农夫 25 / 狼人 36」视为待改（或不算双生）。
@@ -163,19 +163,21 @@ buff 的"掉层"不写在回合流程里，而是**由 buff 自己监听触发�
 
 | 表列 | 含义 |
 | --- | --- |
-| `decayTrigger` | 在哪个时机掉层（`none` / `turnStart` / `turnEnd` / …，取 `BuffTrigger` 枚举） |
+| `decayTrigger` | 在哪个时机掉层（`none` / `turnStart` / `turnEnd` / `roundEnd` / …，取 `BuffTrigger` 枚举） |
 | `decayStacks` | 每次掉几层（默认 1） |
 
 实现：`BattleState.RunTriggers(container, trigger, …)` 跑完该时机的触发效果后，
 统一调用 `container.DecayByTrigger(trigger)`，把 `decayTrigger == trigger` 的 buff 减层、减到 0 移除。
+`roundEnd` 是唯一的例外：它不靠 `RunTriggers`，而是在 `ResolveEnemyTurn` 末尾对**玩家和所有敌人**各调一次 `DecayByTrigger(RoundEnd)`。
 
 所以：
 
-- 虚弱 / 易伤 / 晕眩：`decayTrigger = turnStart`、`decayStacks = 1` → 每回合开始掉 1 层；
+- 虚弱 / 易伤：`decayTrigger = roundEnd`、`decayStacks = 1` → **敌人行动之后**掉 1 层（写 N 层 = N 个回合）；
+- 晕眩：`decayTrigger = turnStart`（只在自己回合开头清）；
 - 力量 / 壁垒这类永久 buff：`decayTrigger = none` → 永不掉层；
 - 以后要"回合结束掉层"或"受击后掉层"，**只改表**，不用碰回合流程代码。
 
-> 层数即持续时间：`buff:3,2,2`（虚弱 2 层）＝ 持续 2 回合。
+> 层数即持续时间：`buff:3,4,5`（虚弱 4 层）＝ 持续 4 回合。
 
 **刚挂上的那一层先豁免一次**：`BuffInstance.Fresh` 在新建/叠加时置 true，
 `DecayByTrigger` 遇到它只清标记、不掉层。否则「回合开始掉层」会把本回合刚施加的

@@ -2012,29 +2012,9 @@ namespace TurnCard.Game.Battle
 
             // 冻结前，双月的「背面手牌 → 力量」还没有加到 buff 上，预览要实时投影出来
             int value = baseValue + enemy.AttackBonus + PendingMoonsStrength(enemy);
-
-            // 敌人出手前会先跑一次「回合开始」衰减（虚弱/易伤掉一层）。
-            // 预览必须按**掉层之后**的层数算，否则「写着打 5、实际打 8」——
-            // 尤其是只有 1 层虚弱的敌人，掉完就没了。
-            value = ApplyBuffModifiersAfterDecay(value, "damage_dealt", enemy.Buffs,
-                Data.BuffTrigger.TurnStart);
+            value = ApplyBuffModifiers(value, "damage_dealt", enemy.Buffs);
             value = ApplyBuffModifiers(value, "damage_taken", PlayerBuffs);
             return new ValuePreview(value, baseValue);
-        }
-
-        /// <summary>按「马上要掉一层」之后的层数套用数值修正（意图预览专用）。</summary>
-        private static int ApplyBuffModifiersAfterDecay(int amount, string stat,
-            BuffContainer source, Data.BuffTrigger trigger)
-        {
-            if (source == null || source.Buffs.Count == 0)
-            {
-                return amount;
-            }
-
-            float value = (amount + source.FlatAfterDecay(stat, trigger)) *
-                          source.FactorAfterDecay(stat, trigger);
-            return System.Math.Max(0,
-                (int)System.Math.Round(value, System.MidpointRounding.AwayFromZero));
         }
 
         /// <summary>敌人这一招会获得多少护甲（含敏捷 / armor_gain 修饰）。</summary>
@@ -3175,6 +3155,17 @@ namespace TurnCard.Game.Battle
                 // 回合结束才挂上的「临时力量流失」要活过下个敌人回合，不能被当场扣掉
                 enemy.Buffs.TickTurnBuffs();
                 RunTriggers(enemy.Buffs, Data.BuffTrigger.TurnEnd, PickRandomAliveEnemy(), enemy);
+            }
+
+            // 一整个回合（玩家行动 + 敌人行动）到此结束：层数 = 持续回合的 buff 统一掉一层。
+            // 放在敌人行动之后，敌我双方的虚弱/易伤都能完整覆盖这一回合。
+            PlayerBuffs.DecayByTrigger(Data.BuffTrigger.RoundEnd);
+            foreach (EnemyInstance enemy in m_Enemies)
+            {
+                if (enemy != null && !enemy.IsDead)
+                {
+                    enemy.Buffs.DecayByTrigger(Data.BuffTrigger.RoundEnd);
+                }
             }
 
             if (AllEnemiesDead())

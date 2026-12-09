@@ -67,6 +67,13 @@ namespace TurnCard.Game.Data
 
         /// <summary>自己打出过一张「状态牌」（计谋：守 / 计谋：攻）。</summary>
         StatusPlayed,
+
+        /// <summary>
+        /// 一整个回合结束：玩家行动 + 敌人行动都做完之后。
+        /// 这是「层数 = 持续回合」的 buff（虚弱/易伤）该用的时机——
+        /// 用 TurnStart/TurnEnd 会在敌我出手之间掉层，出现「写着打 5、实际打 8」。
+        /// </summary>
+        RoundEnd,
     }
 
     /// <summary>条件满足后做什么。</summary>

@@ -65,15 +65,15 @@ namespace TurnCard.EditorTools
             int dealt3 = BattleState.ApplyBuffModifiers(20, "damage_dealt", state.PlayerBuffs);
             Check("虚弱 3 层也是 13", dealt3 == 13, "实际=" + dealt3);
 
-            // 4) 回合衰减：层数 = 持续回合，没有豁免，每到回合开始掉一层
+            // 4) 回合衰减：层数 = 持续回合，一个回合（玩家+敌人行动）结束掉一层
             int before = state.PlayerBuffs.Find(3)?.Stacks ?? 0;
             for (int i = 0; i < 3; i++)
             {
-                state.PlayerBuffs.DecayByTrigger(TurnCard.Game.Data.BuffTrigger.TurnStart);
+                state.PlayerBuffs.DecayByTrigger(TurnCard.Game.Data.BuffTrigger.RoundEnd);
             }
 
             bool gone = state.PlayerBuffs.Find(3) == null;
-            Check("虚弱 3 层 → 3 次回合开始后消失", gone, "之前层数=" + before);
+            Check("虚弱 3 层 → 3 个回合后消失", gone, "之前层数=" + before);
 
             // 5) 叠层上限与 refresh 规则
             state.PlayerBuffs.Clear();
