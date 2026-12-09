@@ -3955,6 +3955,10 @@ namespace TurnCard.Game.Battle
                 list.Add(intent);
             }
 
+            // 顺序意图必须按 id 排：资源是按**文件名字符串**加载的，
+            // "106.asset" 会排在 "63.asset" 前面，导致后补的招式抢到第一手
+            // （喜剧的概念曾因此开局就翻面，回血/加力量永远打不出来）。
+            list.Sort((a, b) => a.Id.CompareTo(b.Id));
             return list;
         }
 
@@ -3976,6 +3980,7 @@ namespace TurnCard.Game.Battle
                 }
             }
 
+            list.Sort((a, b) => a.Id.CompareTo(b.Id));
             return list;
         }
         public PlayResult CanPlay(CardInstance card, EnemyInstance target)
