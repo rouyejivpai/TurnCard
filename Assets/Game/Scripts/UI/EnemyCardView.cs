@@ -99,6 +99,9 @@ namespace TurnCard.Game.UI
         [SerializeField] private GameObject m_ArmorRoot;
         [SerializeField] private TextMeshProUGUI m_ArmorText;
 
+        /// <summary>护甲角标上的盾牌图标（运行时补，和玩家的护甲徽标共用一张图）。</summary>
+        private Image m_ArmorIcon;
+
         private static EnemyCardView s_Prefab;
         private static Sprite[] s_IntentSprites;
         private static IntentIconSet s_IntentIconSet;
@@ -878,6 +881,70 @@ namespace TurnCard.Game.UI
             if (hasArmor && m_ArmorText != null)
             {
                 m_ArmorText.text = Enemy.Armor.ToString();
+            }
+
+            if (hasArmor)
+            {
+                EnsureArmorIcon();
+            }
+        }
+
+        /// <summary>
+        /// 护甲角标统一用「防御意图」那张盾牌，和玩家 HUD 的护甲徽标是同一张图
+        /// （都取 <see cref="IntentIconSet"/> 的 Defend）。
+        ///
+        /// 预制体里 goArmor 只有一个深色底 + 数字，没有图标；这里补一个图标子节点，
+        /// 并把数字挪到右边，避免「玩家是盾牌+数字、怪物只有数字」。
+        /// </summary>
+        private void EnsureArmorIcon()
+        {
+            if (m_ArmorRoot == null)
+            {
+                return;
+            }
+
+            if (m_ArmorIcon == null)
+            {
+                Transform existing = m_ArmorRoot.transform.Find("imgArmorIcon");
+                m_ArmorIcon = existing != null ? existing.GetComponent<Image>() : null;
+            }
+
+            if (m_ArmorIcon == null)
+            {
+                var go = new GameObject("imgArmorIcon", typeof(RectTransform), typeof(Image));
+                var rect = (RectTransform)go.transform;
+                rect.SetParent(m_ArmorRoot.transform, false);
+                rect.anchorMin = new Vector2(0f, 0.5f);
+                rect.anchorMax = new Vector2(0f, 0.5f);
+                rect.pivot = new Vector2(0f, 0.5f);
+                rect.sizeDelta = new Vector2(24f, 24f);
+                rect.anchoredPosition = new Vector2(3f, 0f);
+
+                m_ArmorIcon = go.GetComponent<Image>();
+                m_ArmorIcon.raycastTarget = false;
+                m_ArmorIcon.preserveAspect = true;
+
+                // 数字挪到图标右边，别压在盾牌上；底框加宽一点
+                if (m_ArmorText != null)
+                {
+                    var textRect = (RectTransform)m_ArmorText.transform;
+                    textRect.anchorMin = new Vector2(0f, 0f);
+                    textRect.anchorMax = new Vector2(1f, 1f);
+                    textRect.offsetMin = new Vector2(27f, 0f);
+                    textRect.offsetMax = new Vector2(-1f, 0f);
+                }
+
+                var rootRect = (RectTransform)m_ArmorRoot.transform;
+                rootRect.sizeDelta = new Vector2(rootRect.sizeDelta.x + 24f, rootRect.sizeDelta.y);
+            }
+
+            if (m_ArmorIcon != null && m_ArmorIcon.sprite == null)
+            {
+                IntentIconSet set = LoadIntentIconSet();
+                if (set != null)
+                {
+                    m_ArmorIcon.sprite = set.Get(EnemyIntentType.Defend);
+                }
             }
         }
 
