@@ -51,6 +51,14 @@ namespace TurnCard.Game.UI
             public int Count;
         }
 
+        /// <summary>Encounters 表里的一个阵容（同 group 的多行）。</summary>
+        private sealed class EnemyGroupInfo
+        {
+            public int Group;
+            public EnemyPool Pool;
+            public readonly List<int> Members = new List<int>();
+        }
+
         // ---- 数据 ----
         private readonly List<CardDefinition> m_Pool = new List<CardDefinition>();
         private readonly List<EnemyDefinition> m_EnemyPool = new List<EnemyDefinition>();
@@ -60,6 +68,12 @@ namespace TurnCard.Game.UI
             new Dictionary<int, CardDefinition>();
         private readonly Dictionary<int, EnemyDefinition> m_EnemyById =
             new Dictionary<int, EnemyDefinition>();
+
+        // 敌人选择页的「怪物组合」视图（来自 Encounters 表）
+        private readonly List<EnemyGroupInfo> m_EnemyGroups = new List<EnemyGroupInfo>();
+        private readonly List<GameObject> m_GroupCells = new List<GameObject>();
+        private Button m_BtnGroupMode;
+        private bool m_ShowGroups;
 
         // ---- 视图 ----
         private readonly List<GameObject> m_PoolCells = new List<GameObject>();
@@ -220,6 +234,52 @@ namespace TurnCard.Game.UI
 
             m_Pool.Sort((a, b) => a.Id.CompareTo(b.Id));
             m_EnemyPool.Sort((a, b) => a.Id.CompareTo(b.Id));
+
+            LoadEnemyGroups(content);
+        }
+
+        /// <summary>把 Encounters 表按 group 归并成「怪物组合」，成员按 order 排。</summary>
+        private void LoadEnemyGroups(BattleContent content)
+        {
+            m_EnemyGroups.Clear();
+            if (content.Encounters == null)
+            {
+                return;
+            }
+
+            var byGroup = new Dictionary<int, EnemyGroupInfo>();
+            var orders = new Dictionary<int, List<KeyValuePair<int, int>>>();
+
+            foreach (EncounterEntry enc in content.Encounters)
+            {
+                if (enc == null)
+                {
+                    continue;
+                }
+
+                if (!byGroup.TryGetValue(enc.Group, out EnemyGroupInfo info))
+                {
+                    info = new EnemyGroupInfo { Group = enc.Group, Pool = enc.Pool };
+                    byGroup[enc.Group] = info;
+                    orders[enc.Group] = new List<KeyValuePair<int, int>>();
+                }
+
+                orders[enc.Group].Add(new KeyValuePair<int, int>(enc.Order, enc.EnemyId));
+            }
+
+            foreach (KeyValuePair<int, EnemyGroupInfo> pair in byGroup)
+            {
+                List<KeyValuePair<int, int>> list = orders[pair.Key];
+                list.Sort((a, b) => a.Key.CompareTo(b.Key));
+                foreach (KeyValuePair<int, int> member in list)
+                {
+                    pair.Value.Members.Add(member.Value);
+                }
+
+                m_EnemyGroups.Add(pair.Value);
+            }
+
+            m_EnemyGroups.Sort((a, b) => a.Group.CompareTo(b.Group));
         }
 
         private void AddDeckId(int id)
@@ -896,7 +956,26 @@ namespace TurnCard.Game.UI
             }
 
             ClearCells(m_EnemyCells, goEnemyContent);
+            ClearCells(m_GroupCells, goEnemyContent);
             Vector2 size = EnemyCardView.DefaultSize;
+
+            if (m_ShowGroups)
+            {
+                EnsureGroupModeButton();
+                for (int i = 0; i < m_EnemyGroups.Count; i++)
+                {
+                    m_GroupCells.Add(CreateGroupCell(m_EnemyGroups[i], i));
+                }
+
+                LayoutGrid(goEnemyContent, scrollEnemy, m_GroupCells, size.x, size.y);
+
+                if (txtEnemyHeader != null)
+                {
+                    txtEnemyHeader.text = "怪物组合 · " + m_EnemyGroups.Count + " 组";
+                }
+
+                return;
+            }
 
             for (int i = 0; i < m_EnemyPool.Count; i++)
             {
@@ -909,6 +988,146 @@ namespace TurnCard.Game.UI
             {
                 txtEnemyHeader.text = "全部敌人 · " + m_EnemyPool.Count + " 个";
             }
+        }
+
+        /// <summary>「全部敌人 / 怪物组合」切换按钮（运行时建在敌人面板右上角）。</summary>
+        private void EnsureGroupModeButton()
+        {
+            if (m_BtnGroupMode != null || goEnemyPanel == null)
+            {
+                return;
+            }
+
+            Button button = UiFactory.CreateButton(goEnemyPanel, "btnGroupMode", GroupModeCaption(),
+                new Color(0.16f, 0.19f, 0.26f), new Vector2(300f, 46f),
+                new Vector2(1f, 1f), new Vector2(-170f, -26f), new Color(0.92f, 0.94f, 1f));
+            button.onClick.AddListener(ToggleGroupMode);
+            m_BtnGroupMode = button;
+        }
+
+        /// <summary>按钮文案写「点它会发生什么」：当前是组合视图，就提示能切回全部敌人。</summary>
+        private string GroupModeCaption()
+        {
+            return m_ShowGroups ? "查看全部敌人" : "查看怪物组合";
+        }
+
+        private void ToggleGroupMode()
+        {
+            m_ShowGroups = !m_ShowGroups;
+            if (m_BtnGroupMode != null)
+            {
+                Transform caption = m_BtnGroupMode.transform.Find("Caption");
+                if (caption != null)
+                {
+                    var text = caption.GetComponent<TMPro.TextMeshProUGUI>();
+                    if (text != null)
+                    {
+                        text.text = GroupModeCaption();
+                    }
+                }
+            }
+
+            BuildEnemyPool();
+            ScrollToTop(scrollEnemy);
+        }
+
+        /// <summary>组合卡：点一下把整组敌人放进右侧已选列表。</summary>
+        private GameObject CreateGroupCell(EnemyGroupInfo group, int index)
+        {
+            Vector2 size = EnemyCardView.DefaultSize;
+            RectTransform cell = CreateCell(goEnemyContent,
+                "Group_" + group.Group + "_" + index, size);
+
+            var background = cell.gameObject.AddComponent<Image>();
+            background.color = new Color(0.13f, 0.15f, 0.20f, 0.96f);
+
+            var button = cell.gameObject.AddComponent<Button>();
+            button.targetGraphic = background;
+            button.onClick.AddListener(() => SelectGroup(group));
+
+            UiFactory.CreateLabel(cell, "txtGroupTitle", "组合 #" + group.Group, 30f,
+                new Color(0.98f, 0.87f, 0.58f), new Vector2(size.x - 20f, 40f),
+                new Vector2(0.5f, 1f), new Vector2(0f, -28f));
+
+            string names = DescribeGroupMembers(group);
+            UiFactory.CreateLabel(cell, "txtGroupMembers", names, 22f,
+                new Color(0.88f, 0.91f, 0.97f), new Vector2(size.x - 24f, size.y - 130f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -10f), TextAlignmentOptions.Top);
+
+            UiFactory.CreateLabel(cell, "txtGroupPool", PoolDisplayName(group.Pool), 20f,
+                new Color(0.62f, 0.68f, 0.78f), new Vector2(size.x - 20f, 28f),
+                new Vector2(0.5f, 0f), new Vector2(0f, 22f));
+
+            UiFactory.CreateLabel(cell, "txtGroupHint", "点击选用整组", 20f,
+                new Color(0.55f, 0.62f, 0.72f), new Vector2(size.x - 20f, 26f),
+                new Vector2(0.5f, 0f), new Vector2(0f, 46f));
+
+            return cell.gameObject;
+        }
+
+        private string DescribeGroupMembers(EnemyGroupInfo group)
+        {
+            var names = new List<string>();
+            foreach (int id in group.Members)
+            {
+                if (m_EnemyById.TryGetValue(id, out EnemyDefinition def))
+                {
+                    names.Add(def.Front.DisplayName);
+                }
+                else
+                {
+                    names.Add("#" + id);
+                }
+            }
+
+            return string.Join(" + ", names);
+        }
+
+        private static string PoolDisplayName(EnemyPool pool)
+        {
+            switch (pool)
+            {
+                case EnemyPool.Elite: return "精英";
+                case EnemyPool.Boss: return "首领";
+                default: return "普通";
+            }
+        }
+
+        /// <summary>点组合：清空已选，按组合成员重新填（最多 <see cref="MaxEnemies"/> 个）。</summary>
+        private void SelectGroup(EnemyGroupInfo group)
+        {
+            if (group == null)
+            {
+                return;
+            }
+
+            m_Enemies.Clear();
+            foreach (int id in group.Members)
+            {
+                if (TotalEnemies >= MaxEnemies)
+                {
+                    break;
+                }
+
+                if (!m_EnemyById.TryGetValue(id, out EnemyDefinition def))
+                {
+                    continue;
+                }
+
+                EnemyEntry entry = FindEnemyEntry(def);
+                if (entry != null)
+                {
+                    entry.Count++;
+                }
+                else
+                {
+                    m_Enemies.Add(new EnemyEntry { Def = def, Count = 1 });
+                }
+            }
+
+            BuildPickedEnemies();
+            RefreshFooter();
+            SetHint("已选组合 #" + group.Group + "：" + DescribeGroupMembers(group));
         }
 
         private void BuildPickedEnemies()
