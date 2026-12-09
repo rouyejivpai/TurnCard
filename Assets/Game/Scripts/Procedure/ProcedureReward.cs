@@ -17,6 +17,14 @@ namespace TurnCard.Game.Procedure
         {
             base.OnEnter(procedureOwner);
 
+            // 新流程（幕 / 场）里，第 3 幕首领打完时已经 MarkVictory，
+            // 战斗界面自己播了「通关」，这里不再发奖励，直接进结算。
+            if (Run.IsVictory)
+            {
+                ChangeState<ProcedureGameOver>(procedureOwner);
+                return;
+            }
+
             // 首领是最后一个节点：打赢直接通关，不再发奖励
             if (Run.CurrentNode != null && Run.CurrentNode.Type == MapNodeType.Boss)
             {

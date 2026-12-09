@@ -47,6 +47,10 @@ namespace TurnCard.Game.UI.DebugTools
                     Battle(parts, console);
                     break;
 
+                case "act":
+                    SetAct(parts, console);
+                    break;
+
                 case "addcard":
                     AddCard(parts, console);
                     break;
@@ -114,6 +118,7 @@ namespace TurnCard.Game.UI.DebugTools
         {
             console.Write("battle <敌人id...>   直接打一场（如 battle 6 / battle 8 9）");
             console.Write("battle              用当前关卡池子的随机编队");
+            console.Write("act <幕> <场>        跳到某一幕某一场并重刷路线（如 act 2 4）");
             console.Write("addcard <卡牌id>     往牌组加一张（战斗中同时进抽牌堆）");
             console.Write("testhand [卡牌id...] 把当前/下一场手牌换成指定牌（默认 35,36,37,38）");
             console.Write("removecard <卡牌id>  从牌组删一张");
@@ -173,6 +178,39 @@ namespace TurnCard.Game.UI.DebugTools
 
             form.DebugRestartWith(lineup.ToArray());
             console.Write("已重开为：" + Describe(lineup));
+        }
+
+        /// <summary>
+        /// 跳到某一幕某一场：改完进度后按新场次重刷路线（商店 / 火堆 / 首领场都是唯一节点）。
+        /// </summary>
+        private static void SetAct(string[] parts, DebugConsole console)
+        {
+            if (parts.Length < 3 ||
+                !int.TryParse(parts[1], out int act) ||
+                !int.TryParse(parts[2], out int floor))
+            {
+                console.Write("用法：act <幕 1-3> <场 1-6>");
+                return;
+            }
+
+            RunState run = RunState.Current;
+            if (!run.DebugSetProgress(act, floor))
+            {
+                console.Write("超出范围：幕 1-3，场 1-6");
+                return;
+            }
+
+            BattleForm form = Object.FindObjectOfType<BattleForm>();
+            if (form != null)
+            {
+                form.EnterRouteSelect();
+                console.Write("已跳到" + run.ActFloorText + "，路线已重刷");
+                return;
+            }
+
+            BattleForm.PendingRouteSelect = true;
+            UIHost.Shared.Open<BattleForm>("UI/Battle/BattleFormWindow");
+            console.Write("已跳到" + run.ActFloorText + "，打开选关");
         }
 
         /// <summary>

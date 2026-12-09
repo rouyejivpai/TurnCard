@@ -23,6 +23,9 @@ namespace TurnCard.Game.Data
         [SerializeField] private Sprite m_Flip;
         [SerializeField] private Sprite m_Heal;
 
+        [Tooltip("召唤：从传送门里召出同伴")]
+        [SerializeField] private Sprite m_Summon;
+
         public Sprite Get(EnemyIntentType type)
         {
             switch (type)
@@ -38,6 +41,8 @@ namespace TurnCard.Game.Data
                     return m_Heal != null ? m_Heal : (m_Buff != null ? m_Buff : m_Defend);
                 case EnemyIntentType.BuffAllies:
                     return m_Buff != null ? m_Buff : m_Defend;
+                case EnemyIntentType.Summon:
+                    return m_Summon != null ? m_Summon : (m_ApplyBuff != null ? m_ApplyBuff : m_Defend);
                 case EnemyIntentType.Special:
                     return m_Flip != null ? m_Flip : m_Defend;
                 default: return m_Attack;

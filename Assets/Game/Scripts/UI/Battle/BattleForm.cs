@@ -286,6 +286,109 @@ namespace Window.BattleForm
             return rect;
         }
 
+        // ------------------------------------------------------------ 幕 / 场牌匾
+        // 左上角显示「第一幕 · 第 2 场」。预制体里原来那块「关卡 1 / 5」占位文本
+        // 会被收起，牌匾在运行时搭（和舞台区同样的理由：不手改 UIBind 预制体）。
+
+        private RectTransform m_ActBadge;
+        private TextMeshProUGUI m_ActBadgeText;
+
+        private const string ActPlaquePath = "Art/UI/Act/act_plaque";
+        private const string ActOrnamentPath = "Art/UI/Act/act_ornament";
+
+        private void EnsureActBadge()
+        {
+            if (m_ActBadge != null || m_FormRect == null)
+            {
+                return;
+            }
+
+            // 沿用占位文本的位置与尺寸，免得和金币 HUD / 敌人区打架
+            Vector2 position = new Vector2(180f, -60f);
+            Vector2 size = new Vector2(320f, 44f);
+            Transform placeholder = m_FormRect.Find("Stage");
+            if (placeholder != null)
+            {
+                var placeholderRect = (RectTransform)placeholder;
+                position = placeholderRect.anchoredPosition;
+                size = placeholderRect.sizeDelta;
+                placeholder.gameObject.SetActive(false);
+            }
+
+            RectTransform badge = UiFactory.CreateRect(m_FormRect, "goActBadge");
+            badge.anchorMin = new Vector2(0f, 1f);
+            badge.anchorMax = new Vector2(0f, 1f);
+            badge.pivot = new Vector2(0.5f, 0.5f);
+            badge.anchoredPosition = position;
+            badge.sizeDelta = new Vector2(Mathf.Max(size.x, 300f), Mathf.Max(size.y, 54f));
+
+            var plaque = badge.gameObject.AddComponent<Image>();
+            Sprite plaqueSprite = Resources.Load<Sprite>(ActPlaquePath);
+            if (plaqueSprite != null)
+            {
+                plaque.sprite = plaqueSprite;
+                plaque.type = Image.Type.Sliced;
+                plaque.pixelsPerUnitMultiplier = 1f;
+                plaque.color = Color.white;
+            }
+            else
+            {
+                // 美术资源缺失时退回纯色底，至少能看清字
+                plaque.color = new Color(0.16f, 0.11f, 0.09f, 0.92f);
+                Debug.LogWarning("[幕/场] 缺少牌匾素材 " + ActPlaquePath + "，暂用纯色底");
+            }
+
+            plaque.raycastTarget = false;
+
+            Sprite ornament = Resources.Load<Sprite>(ActOrnamentPath);
+            CreateBadgeOrnament(badge, "imgActOrnamentLeft", ornament, new Vector2(0f, 0.5f),
+                new Vector2(24f, 0f));
+            CreateBadgeOrnament(badge, "imgActOrnamentRight", ornament, new Vector2(1f, 0.5f),
+                new Vector2(-24f, 0f));
+
+            m_ActBadgeText = UiFactory.CreateLabel(badge, "txtActFloor", string.Empty, 26,
+                new Color(0.98f, 0.90f, 0.72f), badge.sizeDelta, new Vector2(0.5f, 0.5f),
+                Vector2.zero);
+            m_ActBadgeText.enableWordWrapping = false;
+            m_ActBadgeText.overflowMode = TextOverflowModes.Overflow;
+
+            m_ActBadge = badge;
+        }
+
+        private static void CreateBadgeOrnament(RectTransform parent, string name, Sprite sprite,
+            Vector2 anchor, Vector2 position)
+        {
+            if (sprite == null)
+            {
+                return;
+            }
+
+            RectTransform rect = UiFactory.CreateRect(parent, name);
+            rect.anchorMin = anchor;
+            rect.anchorMax = anchor;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = new Vector2(14f, 14f);
+
+            var image = rect.gameObject.AddComponent<Image>();
+            image.sprite = sprite;
+            image.color = new Color(0.83f, 0.68f, 0.36f);
+            image.raycastTarget = false;
+            image.preserveAspect = true;
+        }
+
+        /// <summary>刷新牌匾文案；牌匾还没搭就先搭。</summary>
+        private void RefreshActBadge(RunState run)
+        {
+            EnsureActBadge();
+            if (m_ActBadgeText == null || run == null)
+            {
+                return;
+            }
+
+            m_ActBadgeText.text = run.ActFloorText;
+        }
+
         /// <summary>
         /// 战斗界面关闭 = 战斗状态机退出。这里必须把整场战斗的东西清干净，
         /// 否则手牌、buff、待结算队列、静态预览源会泄露到下一场或其它界面。
@@ -424,6 +527,13 @@ namespace Window.BattleForm
             HookExhaustPileButton();
 
             BuildDeckSign();
+
+            // 左上角幕 / 场牌匾（战斗与选关都看得到）
+            EnsureActBadge();
+            if (TurnCard.Game.Run.RunState.HasRun)
+            {
+                RefreshActBadge(TurnCard.Game.Run.RunState.Current);
+            }
 
             // 新手教程：独立预制体，挂在窗口最上层，开局后按需显示
             EnsureTutorialOverlay();
@@ -1136,6 +1246,10 @@ namespace Window.BattleForm
                 MarkPreviewDirty();
             };
             state.LifestealTriggered += PlayLifestealFx;
+
+            // 敌人回血：在它自己头上弹「+N」，并让血条立刻跟上
+            state.EnemyHealed += PlayEnemyHealFeedback;
+
             state.PlayerHpChanged += hp => { RefreshHud(); MarkPreviewDirty(); SyncRunHp(hp); };
             state.PlayerArmorChanged += _ => { RefreshHud(); MarkPreviewDirty(); };
             state.EnergyChanged += _ => { RefreshHud(); MarkPreviewDirty(); };
@@ -3003,8 +3117,37 @@ namespace Window.BattleForm
             }
 
             RunState run = RunState.Current;
+
+            // 上一场（战斗 / 商店 / 火堆）结算完，推进到下一场；
+            // 打完第 3 幕首领时这里会返回 true，直接进通关结算，不再刷路线。
+            if (run.SettleNode(FlowSettings.Current.ActHealPercent))
+            {
+                FinishRunVictory();
+                return;
+            }
+
             run.RollRouteOptions(m_Content);
+            RefreshActBadge(run);
             m_Stage.ShowRoutes(run.RouteOptions, OnRoutePicked);
+        }
+
+        /// <summary>
+        /// 第 3 幕首领打完：这一局通关。
+        ///
+        /// 仍走「结果面板 → BattleFinishedEvent」，让 ProcedureBattle 把血量写回存档；
+        /// ProcedureReward 看到 IsVictory 会直接去结算界面（见它的提前返回）。
+        /// </summary>
+        private void FinishRunVictory()
+        {
+            m_VictoryHandled = true;
+
+            if (m_Stage != null)
+            {
+                m_Stage.HideChest();
+                m_Stage.ClearRoutes();
+            }
+
+            ShowResult(true, "通关");
         }
 
         /// <summary>玩家选中了一个路线节点。</summary>
@@ -3035,7 +3178,8 @@ namespace Window.BattleForm
                     break;
 
                 case TurnCard.Game.Run.MapNodeType.Boss:
-                    StartBattleWithPool(TurnCard.Game.Data.EnemyPool.Boss);
+                    // 首领也在刷路线时抽好遭遇，卡片剪影与进战斗一致
+                    StartBattleWithPool(TurnCard.Game.Data.EnemyPool.Boss, node.EnemyIds);
                     break;
 
                 default:
@@ -3327,9 +3471,18 @@ namespace Window.BattleForm
                     yield return new WaitForSeconds(0.35f);
                     break;
 
-                default:
+                case EnemyIntentType.Debuff:
                     PopDamage(popupAt, "易伤 +" + intent.Value, new Color(1f, 0.6f, 0.85f));
                     yield return new WaitForSeconds(0.35f);
+                    break;
+
+                case EnemyIntentType.Heal:
+                    // 回血跳字在结算之后按「实际回复量」弹（HealEnemy → EnemyHealed）。
+                    // 不在这里提前弹：治疗量会被血上限截断，提前弹的数字会和实际不符。
+                    break;
+
+                default:
+                    // 施加 buff / 晕眩 / 翻面：场上有图标和别的提示，不弹数字
                     break;
             }
         }
@@ -3596,12 +3749,14 @@ namespace Window.BattleForm
             }
         }
 
-        private void ShowResult(bool victory)
+        private void ShowResult(bool victory, string overrideText = null)
         {
             // 调试台 kill 可能在教程播放中触发，先收掉遮罩，避免盖住结算文字
             HideTutorialImmediate();
 
-            txtResult.text = victory ? "胜利" : "失败";
+            txtResult.text = !string.IsNullOrEmpty(overrideText)
+                ? overrideText
+                : (victory ? "胜利" : "失败");
             txtResult.color = victory ? new Color(0.60f, 1f, 0.70f) : new Color(1f, 0.45f, 0.45f);
             btnEndTurn.interactable = false;
 
@@ -3976,6 +4131,31 @@ namespace Window.BattleForm
 
             PopDamage(enemyRect.position + new Vector3(0f, 40f, 0f), "-" + damage,
                 new Color(1f, 0.55f, 0.45f));
+        }
+
+        /// <summary>
+        /// 敌人回血：在它自己头上弹「+N」。
+        /// 位置与伤害同一条（卡牌上方 40px），但不抖动 —— 抖动会让人以为挨打了。
+        /// </summary>
+        private void PlayEnemyHealFeedback(EnemyInstance enemy, int amount)
+        {
+            if (amount <= 0)
+            {
+                return;
+            }
+
+            EnemyCardView view = ViewFor(enemy);
+            RectTransform enemyRect = view != null ? view.Rect : null;
+            if (enemyRect == null)
+            {
+                return;
+            }
+
+            PopDamage(enemyRect.position + new Vector3(0f, 40f, 0f), "+" + amount,
+                new Color(0.55f, 1f, 0.62f));
+
+            // 血条立刻跟上，不等回合末的统一刷新
+            RefreshAllHpBars();
         }
 
         /// <summary>在界面某处弹出一段上浮淡出的文字。</summary>

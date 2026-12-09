@@ -21,6 +21,13 @@ namespace TurnCard.Game.UI
         [Range(1, 5)]
         [SerializeField] private int m_RouteOptionCount = 3;
 
+        [Header("幕间")]
+        [Tooltip("打完一幕首领、进入下一幕时，按最大生命的百分之几回血")]
+        [Range(0, 100)]
+        [SerializeField] private int m_ActHealPercent = 30;
+
+        public int ActHealPercent => Mathf.Clamp(m_ActHealPercent, 0, 100);
+
         [Header("开幕")]
         [Tooltip("幕布拉上后停留多久再拉开（秒）——战斗准备阶段关幕的时间")]
         [SerializeField] private float m_CurtainHold = 0.35f;

@@ -85,8 +85,50 @@ namespace TurnCard.Game.Run
         /// <summary>地图节点，线性推进。</summary>
         public List<MapNode> Map { get; } = new List<MapNode>();
 
-        /// <summary>当前所在节点下标；-1 表示还没开始。</summary>
+        /// <summary>当前所在节点下标；-1 表示还没开始。（旧线性地图用，新流程走 Act / Floor）</summary>
         public int NodeIndex { get; private set; } = -1;
+
+        // ---------------- 幕 / 场（新流程的进度单位） ----------------
+        // 一幕 = 6 场：场 1~3 打怪（普通 / 精英）、场 4 商店、场 5 火堆、场 6 首领。
+        // 一局 3 幕，第 3 幕首领打完通关。
+
+        /// <summary>一幕的场数。</summary>
+        public const int FloorsPerAct = 6;
+
+        /// <summary>一局的幕数。</summary>
+        public const int ActCount = 3;
+
+        /// <summary>每一幕里「只刷普通 / 精英」的战斗场数（场 1~3）。</summary>
+        public const int BattleFloorsPerAct = 3;
+
+        public const int ShopFloor = 4;
+        public const int RestFloor = 5;
+        public const int BossFloor = 6;
+
+        /// <summary>当前幕（1 起）。</summary>
+        public int Act { get; private set; } = 1;
+
+        /// <summary>当前场（1 起）。选关时它就是「下一步要打的场」，打完由 <see cref="SettleNode"/> 推进。</summary>
+        public int Floor { get; private set; } = 1;
+
+        /// <summary>已经打过、但还没结算的这一场。</summary>
+        private MapNode m_PlayedNode;
+
+        private bool m_NodeSettled;
+
+        /// <summary>左上角幕/场牌匾用的文本，例如「第一幕 · 第 2 场」。</summary>
+        public string ActFloorText => "第" + ActName(Act) + "幕 · 第 " + Floor + " 场";
+
+        private static string ActName(int act)
+        {
+            switch (act)
+            {
+                case 1: return "一";
+                case 2: return "二";
+                case 3: return "三";
+                default: return act.ToString();
+            }
+        }
 
         public bool IsVictory { get; private set; }
         public bool IsDefeat { get; private set; }
@@ -171,8 +213,14 @@ namespace TurnCard.Game.Run
         public int RouteStep { get; private set; }
 
         /// <summary>
-        /// 重新抽一次路线候选。
-        /// 战斗节点会在这里就把遭遇抽好（存 enemy id），卡片剪影和进战斗共用同一组怪；
+        /// 按「幕 / 场」规则刷新这一步的候选：
+        ///
+        ///   场 1~3  三张候选，至少 1 张普通 + 至少 1 张精英，第三张随机
+        ///   场 4    唯一节点：商店
+        ///   场 5    唯一节点：火堆
+        ///   场 6    唯一节点：首领
+        ///
+        /// 战斗 / 首领节点会在这里就把遭遇抽好（存 enemy id），卡片剪影和进战斗共用同一组怪；
         /// <paramref name="content"/> 为空时自己从 Resources 取。
         /// </summary>
         public void RollRouteOptions(BattleContent content = null)
@@ -182,41 +230,82 @@ namespace TurnCard.Game.Run
                 content = UnityEngine.Resources.Load<BattleContent>("BattleContent");
             }
 
-            int count = UnityEngine.Random.Range(1, 4);   // 1、2、3
             m_RouteOptions.Clear();
 
-            // 同一轮里不重复类型：先把候选池洗一遍，取前 count 个
-            var pool = new List<MapNodeType>
+            // 场 4~6：唯一节点，没有选择余地
+            MapNodeType fixedType = FixedTypeForFloor(Floor);
+            if (fixedType != MapNodeType.Battle)
+            {
+                m_RouteOptions.Add(CreateNode(fixedType, content));
+                return;
+            }
+
+            // 场 1~3：普通、精英各占一张（场次级保底），第三张随机
+            var types = new List<MapNodeType>
             {
                 MapNodeType.Battle,
-                MapNodeType.Battle,      // 普通怪权重高一点
                 MapNodeType.Elite,
-                MapNodeType.Rest,
-                MapNodeType.Shop,
+                UnityEngine.Random.Range(0, 2) == 0 ? MapNodeType.Battle : MapNodeType.Elite,
             };
 
-            for (int i = 0; i < count && pool.Count > 0; i++)
+            // 洗牌，避免「普通永远在第一张」这种可预测的排布
+            for (int i = types.Count - 1; i > 0; i--)
             {
-                int pick = UnityEngine.Random.Range(0, pool.Count);
-                MapNodeType type = pool[pick];
-                pool.RemoveAt(pick);
+                int j = UnityEngine.Random.Range(0, i + 1);
+                MapNodeType temp = types[i];
+                types[i] = types[j];
+                types[j] = temp;
+            }
 
-                var node = new MapNode(type, LabelFor(type));
+            foreach (MapNodeType type in types)
+            {
+                m_RouteOptions.Add(CreateNode(type, content));
+            }
+        }
 
-                // 普通 / 精英：刷新时就抽好遭遇，卡片与战斗共用
-                if (type == MapNodeType.Battle || type == MapNodeType.Elite)
-                {
-                    EnemyPool enemyPool = type == MapNodeType.Elite
-                        ? EnemyPool.Elite
-                        : EnemyPool.Normal;
+        /// <summary>该场次固定成什么节点；返回 <see cref="MapNodeType.Battle"/> 表示「按刷怪场处理」。</summary>
+        public static MapNodeType FixedTypeForFloor(int floor)
+        {
+            switch (floor)
+            {
+                case ShopFloor:
+                    return MapNodeType.Shop;
+                case RestFloor:
+                    return MapNodeType.Rest;
+                case BossFloor:
+                    return MapNodeType.Boss;
+                default:
+                    return MapNodeType.Battle;
+            }
+        }
 
-                    if (EncounterResolver.TryDraw(content, enemyPool, out int[] enemyIds))
-                    {
-                        node.SetEncounter(enemyPool, enemyIds);
-                    }
-                }
+        private static MapNode CreateNode(MapNodeType type, BattleContent content)
+        {
+            var node = new MapNode(type, LabelFor(type));
+            if (type != MapNodeType.Battle && type != MapNodeType.Elite && type != MapNodeType.Boss)
+            {
+                return node;
+            }
 
-                m_RouteOptions.Add(node);
+            EnemyPool enemyPool = PoolFor(type);
+            if (EncounterResolver.TryDraw(content, enemyPool, out int[] enemyIds))
+            {
+                node.SetEncounter(enemyPool, enemyIds);
+            }
+
+            return node;
+        }
+
+        private static EnemyPool PoolFor(MapNodeType type)
+        {
+            switch (type)
+            {
+                case MapNodeType.Elite:
+                    return EnemyPool.Elite;
+                case MapNodeType.Boss:
+                    return EnemyPool.Boss;
+                default:
+                    return EnemyPool.Normal;
             }
         }
 
@@ -231,7 +320,83 @@ namespace TurnCard.Game.Run
             MapNode node = m_RouteOptions[index];
             m_RouteOptions.Clear();
             RouteStep++;
+
+            // 记下这一场，等它打完 / 逛完再结算推进
+            m_PlayedNode = node;
+            m_NodeSettled = false;
             return node;
+        }
+
+        /// <summary>
+        /// 结算刚打完的这一场，把进度推到下一场。
+        /// 打完第 3 幕首领时直接标记通关，返回 true；其余情况返回 false。
+        /// </summary>
+        /// <param name="actHealPercent">进下一幕时按最大生命的百分之几回血（0 表示不回）。</param>
+        public bool SettleNode(int actHealPercent = 30)
+        {
+            if (m_PlayedNode == null || m_NodeSettled)
+            {
+                return IsOver;
+            }
+
+            m_NodeSettled = true;
+            m_PlayedNode.Cleared = true;
+
+            if (m_PlayedNode.Type == MapNodeType.Boss)
+            {
+                // 最后一幕的首领：这一局结束
+                if (Act >= ActCount)
+                {
+                    MarkVictory();
+                    return true;
+                }
+
+                Act++;
+                Floor = 1;
+                HealActTransition(actHealPercent);
+                return false;
+            }
+
+            Floor = System.Math.Min(FloorsPerAct, Floor + 1);
+            return false;
+        }
+
+        /// <summary>幕间回血：按最大生命的百分比回复，满血时不发事件。</summary>
+        private void HealActTransition(int percent)
+        {
+            percent = System.Math.Max(0, System.Math.Min(100, percent));
+            int amount = MaxHp * percent / 100;
+            if (amount <= 0)
+            {
+                return;
+            }
+
+            int before = Hp;
+            Hp = System.Math.Min(MaxHp, Hp + amount);
+            if (Hp != before)
+            {
+                HpChanged?.Invoke(Hp);
+            }
+        }
+
+        /// <summary>
+        /// 调试台用：直接跳到某一幕某一场（不写进度以外的状态）。
+        /// 幕 1~3、场 1~6 之外返回 false。
+        /// </summary>
+        public bool DebugSetProgress(int act, int floor)
+        {
+            if (act < 1 || act > ActCount || floor < 1 || floor > FloorsPerAct)
+            {
+                return false;
+            }
+
+            Act = act;
+            Floor = floor;
+            m_PlayedNode = null;
+            m_NodeSettled = false;
+            m_RouteOptions.Clear();
+            IsVictory = false;
+            return true;
         }
 
         public static string LabelFor(MapNodeType type)
@@ -407,6 +572,8 @@ namespace TurnCard.Game.Run
                 Deck = Deck.ToArray(),
                 NodeIndex = NodeIndex,
                 RouteStep = RouteStep,
+                Act = Act,
+                Floor = Floor,
             };
         }
 
@@ -419,6 +586,10 @@ namespace TurnCard.Game.Run
                 Gold = System.Math.Max(0, data.Gold),
                 NodeIndex = data.NodeIndex,
                 RouteStep = data.RouteStep,
+
+                // 老存档没有这两列（默认 0），退回第 1 幕第 1 场
+                Act = System.Math.Max(1, System.Math.Min(ActCount, data.Act)),
+                Floor = System.Math.Max(1, System.Math.Min(FloorsPerAct, data.Floor)),
             };
 
             state.Hp = System.Math.Max(0, System.Math.Min(state.MaxHp, data.Hp));

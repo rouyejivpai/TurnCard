@@ -12,13 +12,16 @@ namespace TurnCard.Game.Run
     [Serializable]
     public sealed class RunSaveData
     {
-        public int Version = 1;
+        /// <summary>2 = 增加幕 / 场（Act / Floor）；老档没有这两列，读取时按第 1 幕第 1 场兜底。</summary>
+        public int Version = 2;
         public int MaxHp;
         public int Hp;
         public int Gold;
         public int[] Deck;
         public int NodeIndex;
         public int RouteStep;
+        public int Act;
+        public int Floor;
         public string SavedAt;
     }
 

@@ -104,6 +104,10 @@ namespace TurnCard.Game.UI
         private static IntentIconSet s_IntentIconSet;
         private static bool s_IntentIconSetLoaded;
 
+        /// <summary>意图类型数量（内置回退图按枚举下标缓存，长度跟着枚举走）。</summary>
+        private static readonly int IntentTypeCount =
+            System.Enum.GetValues(typeof(EnemyIntentType)).Length;
+
         private const string IntentIconSetResource = "Config/IntentIconSet";
 
         private struct QueuedFlip
@@ -549,6 +553,12 @@ namespace TurnCard.Game.UI
                     }
 
                     break;
+
+                // 召唤：和其它非攻击 / 防御意图一样只留图标（召几只、召谁看悬停说明）
+                case EnemyIntentType.Summon:
+                    m_IntentValue.text = string.Empty;
+                    m_IntentValue.color = new Color(0.85f, 0.76f, 1f);
+                    break;
                 default:
                     m_IntentValue.text = intent.Value.ToString();
                     m_IntentValue.color = new Color(1f, 0.85f, 0.55f);
@@ -885,9 +895,10 @@ namespace TurnCard.Game.UI
         /// </summary>
         private static Sprite IntentSprite(EnemyIntentType type)
         {
-            if (s_IntentSprites == null)
+            // 数组长度跟着枚举走，新加意图类型时不用手动改这里的数字
+            if (s_IntentSprites == null || s_IntentSprites.Length != IntentTypeCount)
             {
-                s_IntentSprites = new Sprite[7];
+                s_IntentSprites = new Sprite[IntentTypeCount];
             }
 
             int index = (int)type;
@@ -901,14 +912,16 @@ namespace TurnCard.Game.UI
                 return s_IntentSprites[index];
             }
 
-            // 下标与 EnemyIntentType 顺序一致：Attack/Defend/Buff/Debuff/ApplyBuff/Stun/FlipSelf
+            // 下标与 EnemyIntentType 顺序一致；没有专属图的类型留空，交给下面的缺图回退
             string[] names =
             {
                 "intent_attack", "intent_defend", "intent_buff", "intent_debuff",
-                "intent_applybuff", "intent_stun", "intent_flip",
+                "intent_applybuff", "intent_stun", "intent_flip", "intent_heal",
+                null, null, "intent_summon",
             };
 
-            Sprite sprite = LoadIntentSprite(names[index]);
+            string name = index < names.Length ? names[index] : null;
+            Sprite sprite = string.IsNullOrEmpty(name) ? null : LoadIntentSprite(name);
 
             // 缺图回退：施加 buff 用减益图，其余用防御图
             if (sprite == null)

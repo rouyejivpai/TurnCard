@@ -48,11 +48,12 @@ namespace TurnCard.EditorTools
             SetSprite(serialized, "m_Stun", IconDir + "intent_stun.png");
             SetSprite(serialized, "m_Flip", IconDir + "intent_flip_self.png");
             SetSprite(serialized, "m_ApplyBuff", IconDir + "intent_apply_buff.png");
+            SetSprite(serialized, "m_Summon", IconDir + "intent_summon.png");
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[敌人卡] 意图气泡 / 血条 / 3 个意图图标已应用");
+            Debug.Log("[敌人卡] 意图气泡 / 血条 / 4 个意图图标已应用");
         }
 
         private static void SetImage(Transform root, string spriteName)

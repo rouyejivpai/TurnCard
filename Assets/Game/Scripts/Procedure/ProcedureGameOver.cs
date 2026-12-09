@@ -17,7 +17,7 @@ namespace TurnCard.Game.Procedure
 
             MenuScreen screen = Open<MenuScreen>(MenuScreen.ResourcePath);
             screen.SetTitle(Run.IsVictory ? "通关" : "失败");
-            screen.SetSubtitle($"到达第 {Run.NodeIndex + 1} 个节点    金币 {Run.Gold}    " +
+            screen.SetSubtitle($"第{Run.Act}幕 第{Run.Floor}场    金币 {Run.Gold}    " +
                                $"牌组 {Run.Deck.Count} 张    剩余生命 {Run.Hp}");
 
             EventBus.Publish(new RunEndedEvent { Victory = Run.IsVictory });
