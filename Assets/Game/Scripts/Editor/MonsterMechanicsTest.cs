@@ -141,20 +141,20 @@ namespace TurnCard.EditorTools
                 queue[2] == "ApplyBuff" && queue[3] == "FlipSelf",
                 string.Join(",", queue));
 
-            // 4) 呼啸山庄：起始护甲 + 壁垒，回合开始不清零
+            // 4) 画眉山庄：开幕给 36 护甲 + 壁垒，回合开始不清零
             var state4 = NewState(content, manor);
             EnemyInstance manor4 = state4.Enemies[0];
-            Check("起始护甲 10", manor4.Armor == 10, "护甲=" + manor4.Armor);
+            Check("开幕护甲 36", manor4.Armor == 36, "护甲=" + manor4.Armor);
             Check("带着壁垒", manor4.Buffs.Find(5) != null, "buff 数=" + manor4.Buffs.Buffs.Count);
 
             // 敌人护甲是在「敌人阶段开始」清零的（StartPlayerTurn 只清玩家护甲）
             state4.EndPlayerTurn();
-            Check("壁垒挡住敌人阶段的护甲清零", manor4.Armor == 10, "护甲=" + manor4.Armor);
+            Check("壁垒挡住敌人阶段的护甲清零", manor4.Armor == 36, "护甲=" + manor4.Armor);
 
             // 破甲：护甲被打空 → 先翻成呼啸山庄，再失去 10 点生命（独立事件）
             int lostHp = 0;
             state4.EnemyHpLost += (e, n) => lostHp += n;
-            state4.DamageEnemy(manor4, 12);
+            state4.DamageEnemy(manor4, 40);
             Check("破甲后翻成呼啸山庄", manor4.Side == CardFaceSide.Back, "面=" + manor4.Side);
             Check("破甲失去 10 点生命（新形态 60 → 50）", lostHp == 10 && manor4.Hp == 50,
                 "lost=" + lostHp + " hp=" + manor4.Hp);

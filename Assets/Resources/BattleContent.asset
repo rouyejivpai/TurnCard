@@ -82,6 +82,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3adc8843ae521e54bbb05f01e4c4dd82, type: 2}
   - {fileID: 11400000, guid: 5cf43f6b7489edc4e8d00dcd74d10dbf, type: 2}
   - {fileID: 11400000, guid: 2c2db02c492041d4399eb54f2ca67f3e, type: 2}
+  - {fileID: 11400000, guid: 44a72dcc5ff46414e8e9c41b83f7e57b, type: 2}
   m_StarterDeck:
   - {fileID: 11400000, guid: 8198ec94807d6454d92548b7d5f75074, type: 2}
   - {fileID: 11400000, guid: 4ed1e4b19f560494ab1452c149e5a97b, type: 2}
@@ -267,6 +268,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3e25ad7b498a4284dabcfbd4ea17fd68, type: 2}
   - {fileID: 11400000, guid: 30bc9eba9aa6d2f41b8417b3f56ea294, type: 2}
   - {fileID: 11400000, guid: c890216a961141549953a7871b549f11, type: 2}
+  - {fileID: 11400000, guid: 2bf43679910e9ed48b562de1fefdc6a7, type: 2}
   - {fileID: 11400000, guid: 8935323beaef89a4fa145a2fc46cb9ff, type: 2}
   - {fileID: 11400000, guid: c3509b0f23fcb274eb49a567a2c7ee2f, type: 2}
   - {fileID: 11400000, guid: 3a622652474ced640b6da35a0c3e4ca3, type: 2}

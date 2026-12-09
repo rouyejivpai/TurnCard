@@ -4,43 +4,43 @@
             "table": "Cards",
             "hash": "51E7B8C3D25928EDBE6B2A6556F2E01453411AF7DE051067FBF492453C9ED94B",
             "rows": 39,
-            "generatedAt": "2026-12-09 20:45:14"
+            "generatedAt": "2026-12-09 20:52:05"
         },
         {
             "table": "Enemies",
-            "hash": "266DD4C723E0E62378E01BC11E716B917AAE7C89A860E6B7DC7E23C19F604BD8",
+            "hash": "572B0424D8760ABB35D4B07DBC3F4078BD64D508F801BB5C11296ABE35537CAC",
             "rows": 24,
-            "generatedAt": "2026-12-09 20:45:14"
+            "generatedAt": "2026-12-09 20:52:05"
         },
         {
             "table": "Keywords",
-            "hash": "8618200877F3E1A6EF5BBAC1DB348A8FCDE20578336346476A26A0E86768A26D",
-            "rows": 4,
-            "generatedAt": "2026-12-09 20:45:14"
+            "hash": "023F5489ABC76ABDCDF413BB8F3948ABBF69E25C3CF48F7D93F8C7BECE3697E7",
+            "rows": 5,
+            "generatedAt": "2026-12-09 20:52:05"
         },
         {
             "table": "StarterDeck",
             "hash": "C89797113E9F03E4D5E5116A554990003676359C3AB73A691C746F208E7988FE",
             "rows": 17,
-            "generatedAt": "2026-12-09 20:45:14"
+            "generatedAt": "2026-12-09 20:52:05"
         },
         {
             "table": "EnemyIntents",
             "hash": "F78686E68B98EE5F5B62BD3AE513607173C784356486FF4031FB6868FBD18426",
             "rows": 102,
-            "generatedAt": "2026-12-09 20:45:15"
+            "generatedAt": "2026-12-09 20:52:05"
         },
         {
             "table": "Encounters",
             "hash": "2A50C0A66DF32C3A8FF3A9A5AE781504BC6289743477A94BD6153E7B39AE16B7",
             "rows": 25,
-            "generatedAt": "2026-12-09 20:45:15"
+            "generatedAt": "2026-12-09 20:52:05"
         },
         {
             "table": "Buffs",
-            "hash": "61421CC31A9AB9BB6622FDA55D55C30C7398AC812B013CABC8B04E2FA5FBFD17",
-            "rows": 42,
-            "generatedAt": "2026-12-09 20:45:15"
+            "hash": "3734336BF23D63B74D045740AE183C925D90581ACE691EF4870834817F5A3611",
+            "rows": 43,
+            "generatedAt": "2026-12-09 20:52:05"
         }
     ]
 }
