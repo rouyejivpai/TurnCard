@@ -1081,6 +1081,20 @@ namespace TurnCard.Game.Battle
                     return;
                 }
 
+                if (string.Equals(target, "allies", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    // 「全体友方」= 所有活着的敌人（不含玩家）
+                    foreach (EnemyInstance enemy in context.State.Enemies)
+                    {
+                        if (enemy != null && !enemy.IsDead)
+                        {
+                            context.State.ApplyBuff(enemy.Buffs, id, stacks, turns);
+                        }
+                    }
+
+                    return;
+                }
+
                 if (context.Target != null)
                 {
                     context.State.ApplyBuff(context.Target.Buffs, id, stacks, turns);

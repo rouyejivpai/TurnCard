@@ -77,7 +77,13 @@ namespace TurnCard.Game.Battle
                 // 新建时也要受最大层数限制
                 int limit = definition.MaxStacks;
                 int initial = limit > 0 ? Mathf.Min(Mathf.Max(1, stacks), limit) : Mathf.Max(1, stacks);
-                m_Buffs.Add(new BuffInstance(definition, initial, turns) { Fresh = true });
+
+                // 敌人行动期间挂上的 buff（比如反派给玩家的虚弱）要豁免本回合结束的那次掉层：
+                // 这一回合的结算已经走到最后了，再掉一层就等于「施加 2 层实际只有 1 层」。
+                m_Buffs.Add(new BuffInstance(definition, initial, turns)
+                {
+                    Fresh = BattleState.EnemyActionPhase,
+                });
                 Raise();
                 return;
             }
@@ -346,10 +352,12 @@ namespace TurnCard.Game.Battle
                     continue;
                 }
 
-                // 不做「刚挂上豁免」：每到这个时机就掉一层。
-                // 层数 = 持续回合数，所以配置时要把「想在 N 个回合里生效」写成 N+1 层
-                // （挂上之后到它自己的回合开始会先掉一次）。
-                buff.Fresh = false;
+                // 本回合刚开始挂上的（敌人行动期间施加的）先豁免一次，只清标记不掉层
+                if (buff.Fresh)
+                {
+                    buff.Fresh = false;
+                    continue;
+                }
 
                 buff.Stacks -= buff.Definition.DecayStacks;
                 dirty = true;

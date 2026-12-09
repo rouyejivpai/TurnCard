@@ -2416,6 +2416,7 @@ namespace TurnCard.Game.Battle
             }
 
             IsPlayerTurn = true;
+            EnemyActionPhase = false;
             InstantCountThisTurn = 0;
             PendingChoice = ChoiceKind.None;
             SelectedForChoice = null;
@@ -2830,6 +2831,13 @@ namespace TurnCard.Game.Battle
             return toHp;
         }
 
+        /// <summary>
+        /// 正在结算敌人行动（含敌人施加给玩家的 debuff）。
+        /// 这个阶段挂上的 buff 会豁免本回合结束的那次掉层，
+        /// 否则「施加 2 层虚弱」在回合末立刻掉成 1 层。
+        /// </summary>
+        public static bool EnemyActionPhase { get; private set; }
+
         public List<string> ResolveEnemyTurn(bool skipAttackDamage = false)
         {
             var log = new List<string>();
@@ -2838,6 +2846,7 @@ namespace TurnCard.Game.Battle
                 return log;
             }
 
+            EnemyActionPhase = true;
             // 用快照遍历：本回合中途召唤出来的敌人不参与这次行动，等下个敌人回合再动
             foreach (EnemyInstance enemy in new List<EnemyInstance>(m_Enemies))
             {
@@ -3137,6 +3146,9 @@ namespace TurnCard.Game.Battle
                     enemy.RefillIntents(IntentsFor(enemy));
                 }
             }
+
+            // 敌人行动结束：之后挂的 buff 不再豁免回合末掉层
+            EnemyActionPhase = false;
 
             // 敌人回合结束：空挥类特性 + 敌人自己的「回合结束」触发（含按回合衰减）
             foreach (EnemyInstance enemy in m_Enemies)
