@@ -35,6 +35,9 @@ namespace TurnCard.Game.UI
         private const float ListItemHeight = 84f;
         private const float ListItemGap = 6f;
 
+        /// <summary>多行文本字段的行高（卡面能力这种要写一整段话的）。</summary>
+        private const float TallRowHeight = 132f;
+
 #if UNITY_EDITOR
         private enum FieldKind
         {
@@ -47,16 +50,23 @@ namespace TurnCard.Game.UI
 
         private sealed class FieldDef
         {
-            public FieldDef(string label, string path, FieldKind kind)
+            public FieldDef(string label, string path, FieldKind kind, float height = RowHeight)
             {
                 Label = label;
                 Path = path;
                 Kind = kind;
+                Height = height;
             }
 
             public string Label { get; }
             public string Path { get; }
             public FieldKind Kind { get; }
+
+            /// <summary>这一行的高度；多行文本字段传 <see cref="TallRowHeight"/>。</summary>
+            public float Height { get; }
+
+            /// <summary>行高超过默认值 → 输入框改成多行并可换行。</summary>
+            public bool Multiline => Height > RowHeight + 1f;
         }
 
         private sealed class Pending
@@ -149,7 +159,7 @@ namespace TurnCard.Game.UI
             new FieldDef("正面 · 护甲", "m_FrontArmor", FieldKind.Int),
             new FieldDef("正面 · 初始buff", "m_FrontBuffs", FieldKind.Text),
             new FieldDef("正面 · 描述", "m_FrontDescription", FieldKind.Text),
-            new FieldDef("正面 · 卡面能力", "m_FrontAbility", FieldKind.Text),
+            new FieldDef("正面 · 卡面能力", "m_FrontAbility", FieldKind.Text, TallRowHeight),
 
             new FieldDef("背面 · 名称", "m_BackName", FieldKind.Text),
             new FieldDef("背面 · HP", "m_BackHp", FieldKind.Int),
@@ -157,7 +167,7 @@ namespace TurnCard.Game.UI
             new FieldDef("背面 · 护甲", "m_BackArmor", FieldKind.Int),
             new FieldDef("背面 · 初始buff", "m_BackBuffs", FieldKind.Text),
             new FieldDef("背面 · 描述", "m_BackDescription", FieldKind.Text),
-            new FieldDef("背面 · 卡面能力", "m_BackAbility", FieldKind.Text),
+            new FieldDef("背面 · 卡面能力", "m_BackAbility", FieldKind.Text, TallRowHeight),
         };
 
         private static readonly FieldDef[] IntentFields =
@@ -750,6 +760,7 @@ namespace TurnCard.Game.UI
             m_CurrentSo = new SerializedObject(m_CurrentAsset);
             FieldDef[] fields = m_ShowEnemies ? EnemyFields : CardFields;
 
+            BeginRowLayout();
             for (int i = 0; i < fields.Length; i++)
             {
                 CreateRow(fields[i], i);
@@ -757,13 +768,18 @@ namespace TurnCard.Game.UI
 
             if (goEditContent != null)
             {
-                float height = 8f + fields.Length * (RowHeight + RowGap);
+                float height = RowsHeight;
+                EndRowLayout();
                 if (m_ShowEnemies)
                 {
                     height = BuildEnemyIntentRows(fields.Length, height);
                 }
 
                 goEditContent.sizeDelta = new Vector2(0f, height);
+            }
+            else
+            {
+                EndRowLayout();
             }
 
             SetStatus((m_ShowEnemies ? "敌人 " : "卡牌 ") +
@@ -888,6 +904,25 @@ namespace TurnCard.Game.UI
             AddIntentEntryFor(enemyId);
         }
 
+        /// <summary>开始按「可变行高」排列编辑行（结束用 <see cref="EndRowLayout"/>）。</summary>
+        private void BeginRowLayout()
+        {
+            m_RowLayoutActive = true;
+            m_RowCursorY = 6f;
+        }
+
+        private void EndRowLayout()
+        {
+            m_RowLayoutActive = false;
+        }
+
+        /// <summary>当前编辑面板内容应有的高度（含顶部留白）。</summary>
+        private float RowsHeight => m_RowCursorY + 2f;
+
+        /// <summary>可变行高布局的游标：已经排到哪了（从内容顶部往下算）。</summary>
+        private float m_RowCursorY;
+        private bool m_RowLayoutActive;
+
         private void CreateRow(FieldDef def, int index)
         {
             GameObject go = Instantiate(goRowTemplate.gameObject, goEditContent, false);
@@ -895,7 +930,18 @@ namespace TurnCard.Game.UI
             go.name = "Row_" + index;
 
             var rect = (RectTransform)go.transform;
-            rect.anchoredPosition = new Vector2(0f, -6f - index * (RowHeight + RowGap));
+            rect.sizeDelta = new Vector2(rect.sizeDelta.x, def.Height);
+
+            // 有游标就按实际行高往下排（卡面能力这类多行字段会把后续行推下去）；
+            // 没游标的旧面板仍按固定行高按序号排，互不影响。
+            float top = m_RowLayoutActive
+                ? m_RowCursorY
+                : 6f + index * (RowHeight + RowGap);
+            rect.anchoredPosition = new Vector2(0f, -top);
+            if (m_RowLayoutActive)
+            {
+                m_RowCursorY += def.Height + RowGap;
+            }
 
             var label = go.transform.Find("txtLabel") != null
                 ? go.transform.Find("txtLabel").GetComponent<TextMeshProUGUI>()
@@ -985,6 +1031,21 @@ namespace TurnCard.Game.UI
                     : def.Kind == FieldKind.Float
                         ? TMP_InputField.ContentType.DecimalNumber
                         : TMP_InputField.ContentType.Standard;
+
+                // 多行字段（卡面能力）：输入框跟行一起加高，允许换行、从顶部开始排
+                var inputRect = (RectTransform)input.transform;
+                inputRect.sizeDelta = new Vector2(inputRect.sizeDelta.x, def.Height - 12f);
+                input.lineType = def.Multiline
+                    ? TMP_InputField.LineType.MultiLineNewline
+                    : TMP_InputField.LineType.SingleLine;
+                if (input.textComponent != null)
+                {
+                    input.textComponent.enableWordWrapping = def.Multiline;
+                    input.textComponent.alignment = def.Multiline
+                        ? TextAlignmentOptions.TopLeft
+                        : TextAlignmentOptions.MidlineLeft;
+                }
+
                 input.onEndEdit.RemoveAllListeners();
                 input.onEndEdit.AddListener(_ => CommitRow(row));
             }
