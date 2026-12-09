@@ -209,8 +209,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 056e47370e7e4384eb6cc00fc1746e1f, type: 2}
   - {fileID: 11400000, guid: 4f313df5d095e3a49a3f64dbba6831e6, type: 2}
   - {fileID: 11400000, guid: c468969d236950c4bb4f59f9237438c1, type: 2}
-  - {fileID: 11400000, guid: 0d4da9851f63ba14cb4737a39eaa0768, type: 2}
-  - {fileID: 11400000, guid: 6982b70d67af2e847840c531dba1e5f6, type: 2}
   - {fileID: 11400000, guid: 5e5ec49bb94c7b54d85a1927c5f9c167, type: 2}
   - {fileID: 11400000, guid: 0f40b184df69af947980c818fba1b8ac, type: 2}
   - {fileID: 11400000, guid: 147d17e29ef029f4abc29d0984a1fc98, type: 2}
@@ -226,6 +224,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: ad2f1afe5d3e23844a2f9340c3137777, type: 2}
   - {fileID: 11400000, guid: 9c9dce3149329f14f8224377cfe9bb95, type: 2}
   - {fileID: 11400000, guid: 69f3b09c94c92a74c8c827ca0d24ed45, type: 2}
+  - {fileID: 11400000, guid: 683b864b5b362c545bbdd801c763ee55, type: 2}
+  - {fileID: 11400000, guid: 141d2f2a228b538488ea022d9b4b3cdd, type: 2}
   m_Buffs:
   - {fileID: 11400000, guid: 59b781b399de7814eaf6d257a1271597, type: 2}
   - {fileID: 11400000, guid: 2e330fc797c81bf4080534d43d6a4132, type: 2}

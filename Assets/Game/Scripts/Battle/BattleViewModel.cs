@@ -213,6 +213,19 @@ namespace TurnCard.Game.Battle
 
                 bool defending = intent != null && intent.Intent == Data.EnemyIntentType.Defend;
 
+                // 特殊意图的结果要看场上局面（反派有同伴回血 / 没同伴逃跑），由 state 解析成显示用的类型
+                Data.EnemyIntentType intentType = intent == null
+                    ? Data.EnemyIntentType.Attack
+                    : intent.Intent;
+                int intentValue = attack.Value;
+                string intentText = DescribeIntent(intent, attack.Value, armor.Value);
+                if (state.TryResolveIntentDisplay(enemy, out BattleState.IntentDisplay display))
+                {
+                    intentType = display.Type;
+                    intentValue = display.Value;
+                    intentText = display.Text;
+                }
+
                 Enemies.Add(new EnemyVm
                 {
                     Enemy = enemy,
@@ -227,11 +240,11 @@ namespace TurnCard.Game.Battle
                     AbilityName = form.DisplayName,
                     AbilityDescription = ability,
                     AbilityIcon = form.Art,
-                    IntentValue = attack.Value,
+                    IntentValue = intentValue,
                     IntentModified = attack.Modified || (defending && armor.Modified),
                     Intent = intent,
-                    IntentType = intent == null ? Data.EnemyIntentType.Attack : intent.Intent,
-                    IntentText = DescribeIntent(intent, attack.Value, armor.Value),
+                    IntentType = intentType,
+                    IntentText = intentText,
                 });
             }
 

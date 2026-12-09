@@ -130,6 +130,23 @@ namespace TurnCard.Game.UI
 
                 case EnemyIntentType.Special:
                 {
+                    // 有些特殊意图的结果要看场上局面：卡面已经算好「逃跑 / +6」，
+                    // 悬停文案跟着卡面走，别再说一句「按特殊机制结算」。
+                    string shown = shownValue == null ? string.Empty : shownValue.Trim();
+                    if (shown == "逃跑")
+                    {
+                        title = "逃跑意图";
+                        body = "场上没有同伴，这一手会直接逃离战斗。";
+                        break;
+                    }
+
+                    if (shown.StartsWith("+"))
+                    {
+                        title = "治疗意图";
+                        body = $"场上有同伴，回复 {shown.TrimStart('+')} 点生命。";
+                        break;
+                    }
+
                     List<KeyValuePair<string, string>> abilities =
                         EnemySpecialAbilities.Describe(enemy.Definition.Id, enemy.Side);
                     var specials = abilities.FindAll(pair => pair.Key.Contains("特殊意图"));

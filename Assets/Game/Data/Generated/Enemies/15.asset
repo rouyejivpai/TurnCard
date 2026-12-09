@@ -25,8 +25,7 @@ MonoBehaviour:
   m_FrontHp: 26
   m_FrontAttack: 0
   m_FrontDescription: "\u53CD\u6D3E\u7684\u6982\u5FF5"
-  m_FrontAbility: "\u6B7B\u4EA1\u65F6\u7FFB\u9762\uFF1A\u5355\u6B21\u9AD8\u4F24\u653B\u51FB
-    / \u6655\u7729\u3002"
+  m_FrontAbility: "\u6B7B\u4EA1\u65F6\u7FFB\u9762\u3002"
   m_FrontArt: {fileID: 21300000, guid: e17b0f8915653164ca97f36743dc3daa, type: 3}
   m_DeathRule: 2
   m_Twin: 0

@@ -369,7 +369,8 @@ namespace TurnCard.Game.UI
 
             if (m_IntentIcon != null)
             {
-                m_IntentIcon.sprite = ResolveIntentIcon(intent);
+                // 图标要跟着「显示用的类型」走：特殊意图会被解析成 回血 / 逃跑
+                m_IntentIcon.sprite = ResolveIntentIcon(intent, type);
                 m_IntentIcon.preserveAspect = true;
             }
 
@@ -400,6 +401,10 @@ namespace TurnCard.Game.UI
                     return new Color(0.66f, 0.84f, 1f);
                 case TurnCard.Game.Data.EnemyIntentType.Buff:
                     return new Color(0.75f, 1f, 0.7f);
+                case TurnCard.Game.Data.EnemyIntentType.Heal:
+                    return new Color(0.62f, 1f, 0.72f);
+                case TurnCard.Game.Data.EnemyIntentType.Flee:
+                    return new Color(1f, 0.82f, 0.55f);
                 default:
                     return new Color(0.92f, 0.78f, 1f);
             }

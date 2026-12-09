@@ -3449,6 +3449,63 @@ namespace TurnCard.Game.Battle
         /// 特殊意图分派：按「敌人 id + 步骤号」执行表里表达不了的招式。
         /// 只在意图执行器里被调用，所有副作用都走和普通意图相同的状态接口。
         /// </summary>
+        /// <summary>
+        /// 意图在界面上的最终呈现。
+        /// 有些「特殊意图」的结果要看场上局面才能定，光看表里的类型显示不出来。
+        /// </summary>
+        public readonly struct IntentDisplay
+        {
+            public IntentDisplay(EnemyIntentType type, int value, string text)
+            {
+                Type = type;
+                Value = value;
+                Text = text;
+            }
+
+            public EnemyIntentType Type { get; }
+            public int Value { get; }
+
+            /// <summary>气泡里显示的字（"+6" / "逃跑"）。</summary>
+            public string Text { get; }
+        }
+
+        /// <summary>反派「有同伴回血」的回复量。</summary>
+        public const int VillainHealAmount = 6;
+
+        /// <summary>
+        /// 解析特殊意图的实际表现。返回 false 表示按原始意图类型显示。
+        /// 目前只有嫌恶的反派：场上有其他存活敌人 → 回血；孤立无援 → 逃跑。
+        /// </summary>
+        public bool TryResolveIntentDisplay(EnemyInstance enemy, out IntentDisplay display)
+        {
+            display = default;
+            if (enemy == null || enemy.Definition == null || enemy.CurrentIntent == null)
+            {
+                return false;
+            }
+
+            if (enemy.Definition.Id != 15 ||
+                enemy.CurrentIntent.Intent != EnemyIntentType.Special)
+            {
+                return false;
+            }
+
+            bool hasAlly = false;
+            foreach (EnemyInstance other in m_Enemies)
+            {
+                if (other != null && !ReferenceEquals(other, enemy) && !other.IsDead)
+                {
+                    hasAlly = true;
+                    break;
+                }
+            }
+
+            display = hasAlly
+                ? new IntentDisplay(EnemyIntentType.Heal, VillainHealAmount, "+" + VillainHealAmount)
+                : new IntentDisplay(EnemyIntentType.Flee, 0, "逃跑");
+            return true;
+        }
+
         private void ExecuteSpecialIntent(EnemyInstance enemy, int step, List<string> log)
         {
             string who = enemy.Form.DisplayName;
@@ -3522,8 +3579,8 @@ namespace TurnCard.Game.Battle
 
                     if (hasAlly)
                     {
-                        HealEnemy(enemy, 6);
-                        log.Add($"{who} 回复 6 点生命");
+                        HealEnemy(enemy, VillainHealAmount);
+                        log.Add($"{who} 回复 {VillainHealAmount} 点生命");
                     }
                     else
                     {

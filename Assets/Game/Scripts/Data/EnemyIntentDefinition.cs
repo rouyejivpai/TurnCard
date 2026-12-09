@@ -55,6 +55,12 @@ namespace TurnCard.Game.Data
         /// 数量由 <see cref="SummonCount"/> 决定（场上最多 4 个）。
         /// </summary>
         Summon,
+
+        /// <summary>
+        /// 逃跑：直接离开战斗（只剩它时判定胜利）。
+        /// 目前没有数据直接写这个类型，而是「特殊意图」在孤立无援时解析出来的显示结果。
+        /// </summary>
+        Flee,
     }
 
     /// <summary>buff 施加给谁。</summary>
