@@ -107,13 +107,20 @@ namespace TurnCard.Game.Battle
         private readonly Dictionary<CardFaceSide, List<SavedBuff>> m_BuffStash =
             new Dictionary<CardFaceSide, List<SavedBuff>>();
 
-        /// <summary>把某一面的普通 buff 收进暂存区并清空当前容器（能力不存）。</summary>
+        /// <summary>
+        /// 把某一面的普通 buff 收进暂存区并清空当前容器（能力不存）。
+        ///
+        /// **形态 buff（FormBound）不暂存**：它们是这一面能力的产物（开幕给的壁垒/虚弱、
+        /// 嗜血给的自愈…），翻面就该消失；回到这个面时由 ApplyFormBuffs 重新挂一份。
+        /// 如果连它们一起暂存，翻回来会「存档恢复 + 重新施加」叠两层。
+        /// </summary>
         public void StashBuffs(CardFaceSide side)
         {
             var keep = new List<SavedBuff>();
             foreach (BuffInstance buff in Buffs.Buffs)
             {
-                if (buff == null || buff.Definition == null || buff.Definition.IsAbility)
+                if (buff == null || buff.Definition == null || buff.Definition.IsAbility ||
+                    buff.FormBound)
                 {
                     continue;
                 }

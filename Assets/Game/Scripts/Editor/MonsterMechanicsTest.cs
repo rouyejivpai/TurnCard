@@ -159,6 +159,19 @@ namespace TurnCard.EditorTools
             Check("破甲失去 10 点生命（新形态 60 → 50）", lostHp == 10 && manor4.Hp == 50,
                 "lost=" + lostHp + " hp=" + manor4.Hp);
 
+            // 开幕效果是卡面能力：壁垒属于正面，翻到背面就没有
+            Check("背面没有壁垒", manor4.Buffs.Find(5) == null,
+                "buff 数=" + manor4.Buffs.Buffs.Count);
+
+            // 翻回正面：开幕产物重新挂一份，不能和暂存叠加成 2 层
+            state4.FlipEnemy(manor4);
+            Check("翻回正面壁垒/虚弱各 1 层（不叠加）",
+                manor4.Side == CardFaceSide.Front &&
+                manor4.Buffs.Find(5) != null && manor4.Buffs.Find(5).Stacks == 1 &&
+                manor4.Buffs.Find(3) != null && manor4.Buffs.Find(3).Stacks == 1,
+                "壁垒=" + (manor4.Buffs.Find(5) == null ? "无" : manor4.Buffs.Find(5).Stacks.ToString()) +
+                " 虚弱=" + (manor4.Buffs.Find(3) == null ? "无" : manor4.Buffs.Find(3).Stacks.ToString()));
+
             // 对照：没有壁垒的敌人依然清零
             var state5 = NewState(content, goblin);
             EnemyInstance plain = state5.Enemies[0];
