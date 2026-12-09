@@ -141,6 +141,34 @@ namespace Window.BattleForm
         private readonly List<CardView> m_HandViews = new List<CardView>();
         private bool m_Busy;
 
+        // ---------------------------------------------------------------- 输入排队
+        // 动画播的时候玩家照样能点/拖，操作先排进这里，等表现层静默了再按顺序执行；
+        // 执行时不合法（能量不够 / 牌已离手 / 目标已死 / 已不是玩家回合）就静默丢弃。
+        // 规则见 Docs/45-输入排队调研.md。
+
+        private enum QueuedActionKind
+        {
+            PlayCard,
+            EndTurn,
+        }
+
+        private struct QueuedAction
+        {
+            public QueuedActionKind Kind;
+
+            /// <summary>要打的牌（模型引用，不是 CardView —— 视图会随离手被销毁）。</summary>
+            public CardInstance Card;
+
+            /// <summary>目标（可为空：不需要目标的牌 / 结束回合）。</summary>
+            public EnemyInstance Target;
+        }
+
+        private readonly Queue<QueuedAction> m_InputQueue = new Queue<QueuedAction>();
+        private Coroutine m_InputPump;
+        private TextMeshProUGUI m_EndTurnCaption;
+        private const string EndTurnCaption = "结束回合";
+        private const string EndTurnQueuedCaption = "排队中…";
+
         protected override void OnCreate()
         {
             UnityEngine.Debug.Log("[战斗] C OnCreate 开始");
@@ -526,6 +554,12 @@ namespace Window.BattleForm
             btnDiscardPile.onClick.AddListener(OpenDiscardPile);
             HookExhaustPileButton();
 
+            // 输入泵：排队中的操作由它逐条执行（见 Docs/45-输入排队调研.md）
+            if (m_InputPump == null)
+            {
+                m_InputPump = StartCoroutine(InputPumpRoutine());
+            }
+
             BuildDeckSign();
 
             // 左上角幕 / 场牌匾（战斗与选关都看得到）
@@ -906,6 +940,9 @@ namespace Window.BattleForm
         {
             // 新一场开打前，把可能开着的商店 / 火堆浮层收掉
             CloseStageServiceScreens();
+
+            // 上一场残留的排队操作不能带进新战斗
+            ClearInputQueue();
 
             ClearHand();
 
@@ -2025,6 +2062,145 @@ namespace Window.BattleForm
             }
         }
 
+        // ---------------------------------------------------------------- 输入排队
+
+        /// <summary>
+        /// 现在是否接收「排队」操作：玩家回合、没打完、不在选牌/教程/结算里。
+        /// 注意它**不看 m_Busy** —— 动画期间正是要收操作的时候。
+        /// </summary>
+        private bool AcceptsInput =>
+            m_State != null && m_State.IsPlayerTurn && !m_State.IsBattleOver &&
+            !m_ChoiceMode && !m_TutorialActive && !m_ResultShown;
+
+        /// <summary>泵可以开始执行队列了吗：和 AcceptsInput 同义，但预算好是给协程用的。</summary>
+        private bool CanDispatchQueued => !m_Busy && AcceptsInput;
+
+        /// <summary>还能不能往队列里塞「出牌」：结束回合一旦排队，它后面的出牌一律不收（会被丢掉）。</summary>
+        private bool AcceptsNewPlay => AcceptsInput && !QueueHasEndTurn();
+
+        private void EnqueuePlay(CardInstance card, EnemyInstance target)
+        {
+            if (card == null || !AcceptsNewPlay)
+            {
+                return;
+            }
+
+            // 不设上限：玩家连点多少就排多少，执行时用 CanPlay 兜底逐条丢弃。
+            m_InputQueue.Enqueue(new QueuedAction
+            {
+                Kind = QueuedActionKind.PlayCard,
+                Card = card,
+                Target = target,
+            });
+        }
+
+        private void EnqueueEndTurn()
+        {
+            if (!AcceptsInput || QueueHasEndTurn())
+            {
+                return;
+            }
+
+            m_InputQueue.Enqueue(new QueuedAction { Kind = QueuedActionKind.EndTurn });
+            RefreshEndTurnButton();
+        }
+
+        private bool QueueHasEndTurn()
+        {
+            foreach (QueuedAction action in m_InputQueue)
+            {
+                if (action.Kind == QueuedActionKind.EndTurn)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void ClearInputQueue()
+        {
+            if (m_InputQueue.Count == 0)
+            {
+                return;
+            }
+
+            m_InputQueue.Clear();
+            RefreshEndTurnButton();
+        }
+
+        /// <summary>
+        /// 输入泵：一帧检查一次，队列里排着东西、而且表现层已经静默（不是 m_Busy），
+        /// 就取一条执行。执行期间 m_Busy 会被 PlayCardRoutine / EndTurnRoutine 重新置位，
+        /// 所以这一条跑完才会轮到下一条。
+        /// </summary>
+        private IEnumerator InputPumpRoutine()
+        {
+            while (true)
+            {
+                if (CanDispatchQueued && m_InputQueue.Count > 0)
+                {
+                    QueuedAction action = m_InputQueue.Dequeue();
+                    RefreshEndTurnButton();
+                    yield return ExecuteQueuedAction(action);
+                    continue;
+                }
+
+                yield return null;
+            }
+        }
+
+        private IEnumerator ExecuteQueuedAction(QueuedAction action)
+        {
+            if (action.Kind == QueuedActionKind.EndTurn)
+            {
+                // 结束回合 = 这一轮排队的终点：后面排的牌一律作废
+                ClearInputQueue();
+                yield return EndTurnRoutine();
+                yield break;
+            }
+
+            // 用模型引用重新找视图：排队期间这张牌可能已经离手（被弃/被消耗）
+            CardView view = FindView(action.Card);
+            if (view == null)
+            {
+                yield break;
+            }
+
+            // 权威校验：能量、牌是否还在手、目标是否已死、是否还是玩家回合
+            if (m_State.CanPlay(action.Card, action.Target) != PlayResult.Ok)
+            {
+                yield break;
+            }
+
+            yield return PlayCardRoutine(view, action.Target);
+        }
+
+        /// <summary>结束回合按钮：排着队时显示「排队中…」并禁用，避免重复入队。</summary>
+        private void RefreshEndTurnButton()
+        {
+            if (btnEndTurn == null)
+            {
+                return;
+            }
+
+            if (m_EndTurnCaption == null)
+            {
+                Transform caption = btnEndTurn.transform.Find("Caption");
+                m_EndTurnCaption = caption != null
+                    ? caption.GetComponent<TextMeshProUGUI>()
+                    : btnEndTurn.GetComponentInChildren<TextMeshProUGUI>(true);
+            }
+
+            bool queued = QueueHasEndTurn();
+            if (m_EndTurnCaption != null)
+            {
+                m_EndTurnCaption.text = queued ? EndTurnQueuedCaption : EndTurnCaption;
+            }
+
+            btnEndTurn.interactable = !queued;
+        }
+
         private void OnCardClicked(CardView view)
         {
             if (m_ChoiceMode)
@@ -2033,14 +2209,14 @@ namespace Window.BattleForm
                 return;
             }
 
-            if (m_Busy)
+            if (!AcceptsInput || view == null || view.Card == null)
             {
                 return;
             }
 
             // 出牌是全局状态切换，先把可能还钉着的预览收掉
             CardInspectService.DismissAll();
-            StartCoroutine(PlayCardRoutine(view, null));
+            EnqueuePlay(view.Card, null);
         }
 
         /// <summary>选择模式：点一张手牌把它挪到屏幕中央（还没确认）。</summary>
@@ -2488,13 +2664,8 @@ namespace Window.BattleForm
                 MarkPreviewDirty();
             }
 
-            if (m_Busy)
-            {
-                HideArrow();
-                return;
-            }
-
-            // 拖着牌就一直显示箭头：没悬停敌人时指向鼠标，悬停时吸附到那只敌人
+            // 拖着牌就一直显示箭头：没悬停敌人时指向鼠标，悬停时吸附到那只敌人。
+            // 动画期间同样显示 —— 拖拽只是「排队」，不会立刻结算。
             Vector2 to = hovered != null ? (Vector2)hovered.Rect.position : eventData.position;
             ShowArrow(((RectTransform)view.transform).position, to);
         }
@@ -2525,14 +2696,15 @@ namespace Window.BattleForm
             }
 
             EnemyCardView hovered = ViewUnder(eventData.position);
-            if (hovered != null && !hovered.Enemy.IsDead && !m_Busy)
-            {
-                StartCoroutine(PlayCardRoutine(view, hovered.Enemy));
-                return;
-            }
 
+            // 松手先把手牌归位：真正出牌要等队列轮到它（动画期间点的那张不会当场飞出去）
             view.SetLifted(false);
             view.SnapHome();
+
+            if (hovered != null && !hovered.Enemy.IsDead)
+            {
+                EnqueuePlay(view.Card, hovered.Enemy);
+            }
         }
 
         /// <summary>按 CardInstance 找对应的手牌视图。</summary>
@@ -3433,12 +3605,8 @@ namespace Window.BattleForm
 
         private void OnEndTurnClicked()
         {
-            if (m_Busy || m_State == null || !m_State.IsPlayerTurn || m_State.IsBattleOver)
-            {
-                return;
-            }
-
-            StartCoroutine(EndTurnRoutine());
+            // 动画期间也能点：排进队列，当前这轮表现播完就立刻结束回合
+            EnqueueEndTurn();
         }
 
         /// <summary>
@@ -3546,6 +3714,9 @@ namespace Window.BattleForm
             btnEndTurn.interactable = false;
             CardInspectService.DismissAll();
 
+            // 结束回合是这一轮的终点：队列里剩下的操作全部作废
+            ClearInputQueue();
+
             RefreshPlayableStates();
 
             // 先把还没播完的出牌伤害/翻面动画结算干净，再进入弃牌阶段
@@ -3635,7 +3806,7 @@ namespace Window.BattleForm
             UnityEngine.Debug.Log("[回合] 9 手牌视图对齐完成（保留牌不重新发牌）");
             m_Busy = false;
             RefreshHud();
-            btnEndTurn.interactable = true;
+            RefreshEndTurnButton();
         }
 
         /// <summary>
@@ -3745,7 +3916,10 @@ namespace Window.BattleForm
                     }
                 }
 
-                view.Interactable = playable && !m_Busy;
+                // 平时只有「现在就能打」的牌可点；动画期间（m_Busy）任意手牌都接受排队，
+                // 合法性推迟到执行时用 CanPlay 判定（见 Docs/45-输入排队调研.md）。
+                // 结束回合已经排队后不再收新出牌。
+                view.Interactable = playable || (m_Busy && AcceptsNewPlay);
             }
         }
 
@@ -3753,6 +3927,9 @@ namespace Window.BattleForm
         {
             // 调试台 kill 可能在教程播放中触发，先收掉遮罩，避免盖住结算文字
             HideTutorialImmediate();
+
+            // 战斗结束：队列里剩下的排队操作全部作废
+            ClearInputQueue();
 
             txtResult.text = !string.IsNullOrEmpty(overrideText)
                 ? overrideText
