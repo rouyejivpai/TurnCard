@@ -2012,9 +2012,29 @@ namespace TurnCard.Game.Battle
 
             // 冻结前，双月的「背面手牌 → 力量」还没有加到 buff 上，预览要实时投影出来
             int value = baseValue + enemy.AttackBonus + PendingMoonsStrength(enemy);
-            value = ApplyBuffModifiers(value, "damage_dealt", enemy.Buffs);
+
+            // 敌人出手前会先跑一次「回合开始」衰减（虚弱/易伤掉一层）。
+            // 预览必须按**掉层之后**的层数算，否则「写着打 5、实际打 8」——
+            // 尤其是只有 1 层虚弱的敌人，掉完就没了。
+            value = ApplyBuffModifiersAfterDecay(value, "damage_dealt", enemy.Buffs,
+                Data.BuffTrigger.TurnStart);
             value = ApplyBuffModifiers(value, "damage_taken", PlayerBuffs);
             return new ValuePreview(value, baseValue);
+        }
+
+        /// <summary>按「马上要掉一层」之后的层数套用数值修正（意图预览专用）。</summary>
+        private static int ApplyBuffModifiersAfterDecay(int amount, string stat,
+            BuffContainer source, Data.BuffTrigger trigger)
+        {
+            if (source == null || source.Buffs.Count == 0)
+            {
+                return amount;
+            }
+
+            float value = (amount + source.FlatAfterDecay(stat, trigger)) *
+                          source.FactorAfterDecay(stat, trigger);
+            return System.Math.Max(0,
+                (int)System.Math.Round(value, System.MidpointRounding.AwayFromZero));
         }
 
         /// <summary>敌人这一招会获得多少护甲（含敏捷 / armor_gain 修饰）。</summary>

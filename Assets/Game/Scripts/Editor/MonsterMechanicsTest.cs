@@ -163,14 +163,28 @@ namespace TurnCard.EditorTools
             Check("背面没有壁垒", manor4.Buffs.Find(5) == null,
                 "buff 数=" + manor4.Buffs.Buffs.Count);
 
-            // 翻回正面：开幕产物重新挂一份，不能和暂存叠加成 2 层
+            // 翻回正面：开幕产物重新挂一份，不能和暂存叠加
             state4.FlipEnemy(manor4);
-            Check("翻回正面壁垒/虚弱各 1 层（不叠加）",
+            Check("翻回正面壁垒 1 层 / 虚弱 4 层（不叠加）",
                 manor4.Side == CardFaceSide.Front &&
                 manor4.Buffs.Find(5) != null && manor4.Buffs.Find(5).Stacks == 1 &&
-                manor4.Buffs.Find(3) != null && manor4.Buffs.Find(3).Stacks == 1,
+                manor4.Buffs.Find(3) != null && manor4.Buffs.Find(3).Stacks == 4,
                 "壁垒=" + (manor4.Buffs.Find(5) == null ? "无" : manor4.Buffs.Find(5).Stacks.ToString()) +
                 " 虚弱=" + (manor4.Buffs.Find(3) == null ? "无" : manor4.Buffs.Find(3).Stacks.ToString()));
+
+            // 虚弱在「回合结束」掉层：敌人出手那一刻它还生效，预览数字必须等于实际伤害
+            var state6 = NewState(content, manor);
+            EnemyInstance manor6 = state6.Enemies[0];
+            int preview = state6.PreviewEnemyAttack(manor6).Value;
+            state6.EndPlayerTurn();
+            int hpBeforeWeak = state6.PlayerHp;
+            state6.ResolveEnemyTurn();
+            int dealt = hpBeforeWeak - state6.PlayerHp;
+            Check("虚弱撑到敌人出手（预览 = 实际）", preview == dealt,
+                "预览=" + preview + " 实际=" + dealt);
+            Check("虚弱在敌人回合结束后才掉层",
+                manor6.Buffs.Find(3) != null && manor6.Buffs.Find(3).Stacks == 3,
+                "虚弱=" + (manor6.Buffs.Find(3) == null ? "无" : manor6.Buffs.Find(3).Stacks.ToString()));
 
             // 对照：没有壁垒的敌人依然清零
             var state5 = NewState(content, goblin);

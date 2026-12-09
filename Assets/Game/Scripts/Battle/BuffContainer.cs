@@ -252,6 +252,85 @@ namespace TurnCard.Game.Battle
         }
 
         /// <summary>
+        /// 模拟「马上按 <paramref name="trigger"/> 掉一层」之后还剩几层；
+        /// 掉到 0 的 buff 视为已经不在身上。意图预览靠它和实际结算对齐。
+        /// </summary>
+        private static int StacksAfterDecay(BuffInstance buff, Data.BuffTrigger trigger)
+        {
+            if (buff == null || buff.Definition == null)
+            {
+                return 0;
+            }
+
+            int stacks = buff.Stacks;
+            if (buff.Definition.DecayTrigger == trigger)
+            {
+                stacks -= buff.Definition.DecayStacks;
+            }
+
+            return stacks;
+        }
+
+        /// <summary>同 <see cref="Flat"/>，但按「掉一层之后」的层数算（意图预览用）。</summary>
+        public float FlatAfterDecay(string stat, Data.BuffTrigger trigger)
+        {
+            float sum = 0f;
+            foreach (BuffInstance buff in m_Buffs)
+            {
+                int stacks = StacksAfterDecay(buff, trigger);
+                if (stacks <= 0)
+                {
+                    continue;
+                }
+
+                foreach (BuffModifier modifier in buff.Definition.Modifiers)
+                {
+                    if (!string.Equals(modifier.Stat, stat, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (modifier.Op == '+')
+                    {
+                        sum += modifier.Value * stacks;
+                    }
+                    else if (modifier.Op == '-')
+                    {
+                        sum -= modifier.Value * stacks;
+                    }
+                }
+            }
+
+            return sum;
+        }
+
+        /// <summary>同 <see cref="Factor"/>，但按「掉一层之后」还剩下的 buff 算（意图预览用）。</summary>
+        public float FactorAfterDecay(string stat, Data.BuffTrigger trigger)
+        {
+            float factor = 1f;
+            foreach (BuffInstance buff in m_Buffs)
+            {
+                if (StacksAfterDecay(buff, trigger) <= 0)
+                {
+                    continue;
+                }
+
+                foreach (BuffModifier modifier in buff.Definition.Modifiers)
+                {
+                    if (!string.Equals(modifier.Stat, stat, StringComparison.OrdinalIgnoreCase) ||
+                        modifier.Op != '*')
+                    {
+                        continue;
+                    }
+
+                    factor *= modifier.Value;
+                }
+            }
+
+            return factor;
+        }
+
+        /// <summary>
         /// 乘算式数值：<c>*x</c> 修饰器**只生效一次**，不随层数变化。
         /// 易伤/虚弱的层数是「持续回合数」，不是强度：1 层和 5 层都是同一个倍率，
         /// 只是能挂更多回合。想做成随层数叠乘的话另加一个 op，别直接改这里。
