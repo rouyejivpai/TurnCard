@@ -45,22 +45,13 @@ namespace TurnCard.EditorTools
                     string baseName = Path.GetFileNameWithoutExtension(sheetPath)
                         .Replace("_sheet", string.Empty);
 
-                    if (!Slice(sheetPath, baseName, problems))
+                    string clipPath = Path.Combine(dir, baseName + "_Loop.anim").Replace('\\', '/');
+                    if (AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath) == null)
                     {
-                        continue;
+                        continue;   // 还没生成动画（静态立绘）
                     }
 
                     sheets++;
-
-                    List<Sprite> frames = LoadFrames(sheetPath);
-                    if (frames.Count != FrameCount)
-                    {
-                        problems.AppendLine($"{baseName}：切图后帧数 = {frames.Count}");
-                        continue;
-                    }
-
-                    string clipPath = Path.Combine(dir, baseName + "_Loop.anim").Replace('\\', '/');
-                    BuildClip(clipPath, frames, problems);
                     clips++;
 
                     if (BuildController(baseName, clipPath))
@@ -76,87 +67,10 @@ namespace TurnCard.EditorTools
             Debug.Log($"[敌人动画] 切图 {sheets} 张、动画 {clips} 条、控制器 {controllers} 个。\n{problems}");
         }
 
-        private static bool Slice(string sheetPath, string baseName, System.Text.StringBuilder problems)
-        {
-            var importer = AssetImporter.GetAtPath(sheetPath) as TextureImporter;
-            if (importer == null)
-            {
-                problems.AppendLine($"{sheetPath}：取不到 TextureImporter");
-                return false;
-            }
-
-            var metas = new SpriteMetaData[FrameCount];
-            for (int i = 0; i < FrameCount; i++)
-            {
-                metas[i] = new SpriteMetaData
-                {
-                    name = $"{baseName}_{i}",
-                    rect = new Rect(i * FrameSize, 0, FrameSize, FrameSize),
-                    alignment = 0,
-                    pivot = new Vector2(0.5f, 0.5f),
-                };
-            }
-
-            importer.textureType = TextureImporterType.Sprite;
-            importer.spriteImportMode = SpriteImportMode.Multiple;
-            importer.filterMode = FilterMode.Point;
-            importer.textureCompression = TextureImporterCompression.Uncompressed;
-            importer.spritesheet = metas;
-            importer.SaveAndReimport();
-            return true;
-        }
-
-        private static List<Sprite> LoadFrames(string sheetPath)
-        {
-            var frames = new List<Sprite>();
-            foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(sheetPath))
-            {
-                var sprite = asset as Sprite;
-                if (sprite != null)
-                {
-                    frames.Add(sprite);
-                }
-            }
-
-            frames.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
-            return frames;
-        }
-
-        private static void BuildClip(string clipPath, List<Sprite> frames,
-            System.Text.StringBuilder problems)
-        {
-            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
-            if (clip == null)
-            {
-                clip = new AnimationClip();
-                AssetDatabase.CreateAsset(clip, clipPath);
-            }
-
-            clip.ClearCurves();
-            clip.frameRate = FrameRate;
-
-            var binding = EditorCurveBinding.PPtrCurve(string.Empty,
-                typeof(UnityEngine.UI.Image), "m_Sprite");
-            var keys = new ObjectReferenceKeyframe[frames.Count];
-            for (int i = 0; i < frames.Count; i++)
-            {
-                keys[i] = new ObjectReferenceKeyframe
-                {
-                    time = i / FrameRate,
-                    value = frames[i],
-                };
-            }
-
-            AnimationUtility.SetObjectReferenceCurve(clip, binding, keys);
-
-            AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
-            settings.loopTime = true;
-            AnimationUtility.SetAnimationClipSettings(clip, settings);
-
-            EditorUtility.SetDirty(clip);
-            problems.AppendLine($"{Path.GetFileName(clipPath)}：{frames.Count} 帧 @ {FrameRate}fps");
-        }
-
+        /// <summary>
+        /// 切图和动画 clip 由「Tools/TurnCard/卡牌美术/应用导入设置并生成动画」产出，
+        /// 这里只补一个同名 AnimatorController 让敌人卡能直接播（状态名固定 Loop）。
+        /// </summary>
         private static bool BuildController(string baseName, string clipPath)
         {
             var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);

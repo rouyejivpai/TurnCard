@@ -141,7 +141,7 @@ TextureImporter:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 128
+        width: 96
         height: 128
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
@@ -160,9 +160,9 @@ TextureImporter:
       name: Hand_1_1
       rect:
         serializedVersion: 2
-        x: 128
+        x: 96
         y: 0
-        width: 128
+        width: 96
         height: 128
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
@@ -181,9 +181,9 @@ TextureImporter:
       name: Hand_1_2
       rect:
         serializedVersion: 2
-        x: 256
+        x: 192
         y: 0
-        width: 128
+        width: 96
         height: 128
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
@@ -202,9 +202,9 @@ TextureImporter:
       name: Hand_1_3
       rect:
         serializedVersion: 2
-        x: 384
+        x: 288
         y: 0
-        width: 128
+        width: 96
         height: 128
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
@@ -223,9 +223,9 @@ TextureImporter:
       name: Hand_1_4
       rect:
         serializedVersion: 2
-        x: 512
+        x: 384
         y: 0
-        width: 128
+        width: 96
         height: 128
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
@@ -244,9 +244,9 @@ TextureImporter:
       name: Hand_1_5
       rect:
         serializedVersion: 2
-        x: 640
+        x: 480
         y: 0
-        width: 128
+        width: 96
         height: 128
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
@@ -257,6 +257,48 @@ TextureImporter:
       bones: []
       spriteID: 6ebf6d0a4c8ce01f0800000000000000
       internalID: -1076702514057380890
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Hand_1_6
+      rect:
+        serializedVersion: 2
+        x: 576
+        y: 0
+        width: 96
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d3eb9425e9a686900800000000000000
+      internalID: 677908972137201213
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Hand_1_7
+      rect:
+        serializedVersion: 2
+        x: 672
+        y: 0
+        width: 96
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 509f792f2d1d448a0800000000000000
+      internalID: -6321697272977950459
       vertices: []
       indices: 
       edges: []
