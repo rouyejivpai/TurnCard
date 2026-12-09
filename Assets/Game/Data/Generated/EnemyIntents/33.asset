@@ -15,15 +15,15 @@ MonoBehaviour:
   m_Id: 33
   m_EnemyId: 7
   m_Form: back
-  m_Intent: 0
-  m_Value: 8
-  m_Hits: 3
-  m_BuffId: 0
-  m_BuffStacks: 0
+  m_Intent: 4
+  m_Value: 0
+  m_Hits: 1
+  m_BuffId: 3
+  m_BuffStacks: 2
   m_BuffTarget: 0
   m_Turns: -1
   m_Icon: 
-  m_Effects: 
+  m_Effects: flip_self
   m_SummonEnemyIds: 
   m_SummonCount: 1
   m_SummonDistinct: 0

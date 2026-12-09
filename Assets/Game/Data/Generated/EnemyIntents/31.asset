@@ -16,11 +16,11 @@ MonoBehaviour:
   m_EnemyId: 7
   m_Form: back
   m_Intent: 0
-  m_Value: 14
+  m_Value: 24
   m_Hits: 1
-  m_BuffId: 0
-  m_BuffStacks: 0
-  m_BuffTarget: 0
+  m_BuffId: 2
+  m_BuffStacks: 3
+  m_BuffTarget: 1
   m_Turns: -1
   m_Icon: 
   m_Effects: 
