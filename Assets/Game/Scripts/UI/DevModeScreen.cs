@@ -959,9 +959,11 @@ namespace TurnCard.Game.UI
             ClearCells(m_GroupCells, goEnemyContent);
             Vector2 size = EnemyCardView.DefaultSize;
 
+            // 切换按钮无条件建好（之前只在组合视图里建，导致永远看不见）
+            EnsureGroupModeButton();
+
             if (m_ShowGroups)
             {
-                EnsureGroupModeButton();
                 for (int i = 0; i < m_EnemyGroups.Count; i++)
                 {
                     m_GroupCells.Add(CreateGroupCell(m_EnemyGroups[i], i));
