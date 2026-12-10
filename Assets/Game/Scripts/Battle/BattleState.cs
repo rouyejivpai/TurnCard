@@ -764,13 +764,22 @@ namespace TurnCard.Game.Battle
             PlayerArmor = Math.Max(0, PlayerArmor - amount);
         }
 
-        /// <summary>手牌里指定类型的张数（用于「协同攻击」这类按张数结算的牌）。</summary>
-        public int CountHandOfType(CardType type)
+        /// <summary>
+        /// 手牌里指定类型的张数（用于「协同攻击」这类按张数结算的牌）。
+        /// <paramref name="exclude"/> 用来排除「正在打出的这张牌」自己：
+        /// 本作打出只是翻面、牌还在手里，不排除的话「手牌中每有一张攻击牌」会把自己算进去。
+        /// </summary>
+        public int CountHandOfType(CardType type, CardInstance exclude = null)
         {
             int count = 0;
             foreach (CardInstance card in m_Hand)
             {
-                if (card != null && card.Face.Type == type)
+                if (card == null || ReferenceEquals(card, exclude))
+                {
+                    continue;
+                }
+
+                if (card.Face.Type == type)
                 {
                     count++;
                 }
@@ -991,12 +1000,33 @@ namespace TurnCard.Game.Battle
             }
         }
 
-        /// <summary>能力牌（正面朝上、在手牌里）当前提供的 buff，按牌记录，失效时整条移除。</summary>
-        private readonly Dictionary<CardInstance, List<BuffInstance>> m_PowerBuffs =
-            new Dictionary<CardInstance, List<BuffInstance>>();
+        /// <summary>
+        /// 一条「能力牌贡献的 buff」。只记 (容器, buffId, 层数)，不记 BuffInstance：
+        /// 同一 id 的 buff 会和其它来源合并成同一条实例（BuffContainer.Add），
+        /// 直接删实例会把别的来源（撕毁、另一张能力牌…）的层数一起清掉。
+        /// </summary>
+        private readonly struct PowerBuffContribution
+        {
+            public PowerBuffContribution(BuffContainer target, int buffId, int stacks)
+            {
+                Target = target;
+                BuffId = buffId;
+                Stacks = stacks;
+            }
 
-        /// <summary>执行能力牌效果时，把新加的 buff 收集到这里。</summary>
-        private List<BuffInstance> m_PowerRecording;
+            public BuffContainer Target { get; }
+
+            public int BuffId { get; }
+
+            public int Stacks { get; }
+        }
+
+        /// <summary>能力牌（面朝上、在手牌里）当前提供的 buff 贡献，按牌记录，失效时只收回自己的层数。</summary>
+        private readonly Dictionary<CardInstance, List<PowerBuffContribution>> m_PowerBuffs =
+            new Dictionary<CardInstance, List<PowerBuffContribution>>();
+
+        /// <summary>执行能力牌效果时，把「这次加了多少层」收集到这里。</summary>
+        private List<PowerBuffContribution> m_PowerRecording;
 
         /// <summary>
         /// 重算「手牌里正面朝上的能力牌」：
@@ -1019,7 +1049,7 @@ namespace TurnCard.Game.Battle
             if (m_PowerBuffs.Count > 0)
             {
                 var stale = new List<CardInstance>();
-                foreach (KeyValuePair<CardInstance, List<BuffInstance>> pair in m_PowerBuffs)
+                foreach (KeyValuePair<CardInstance, List<PowerBuffContribution>> pair in m_PowerBuffs)
                 {
                     if (!active.Contains(pair.Key))
                     {
@@ -1029,9 +1059,9 @@ namespace TurnCard.Game.Battle
 
                 foreach (CardInstance card in stale)
                 {
-                    foreach (BuffInstance buff in m_PowerBuffs[card])
+                    foreach (PowerBuffContribution contribution in m_PowerBuffs[card])
                     {
-                        PlayerBuffs.Remove(buff);
+                        contribution.Target.RemoveStacks(contribution.BuffId, contribution.Stacks);
                     }
 
                     m_PowerBuffs.Remove(card);
@@ -1046,7 +1076,7 @@ namespace TurnCard.Game.Battle
                     continue;
                 }
 
-                var recorded = new List<BuffInstance>();
+                var recorded = new List<PowerBuffContribution>();
                 m_PowerRecording = recorded;
                 try
                 {
@@ -1529,6 +1559,9 @@ namespace TurnCard.Game.Battle
                 return;
             }
 
+            // 「保留到打出为止」只在手牌里有效：一旦离手（弃掉/消耗/打出）就清掉，
+            // 否则标记会跟着牌实例回到牌库，下一轮抽到还是永久保留。
+            card.RetainUntilPlayed = false;
             m_Hand.RemoveAt(index);
             HandVersion++;
             Emit(PresentKind.CardLeftHand, card);
@@ -1543,6 +1576,11 @@ namespace TurnCard.Game.Battle
             }
 
             CardInstance card = m_Hand[index];
+            if (card != null)
+            {
+                card.RetainUntilPlayed = false;
+            }
+
             m_Hand.RemoveAt(index);
             HandVersion++;
             Emit(PresentKind.CardLeftHand, card);
@@ -1834,6 +1872,11 @@ namespace TurnCard.Game.Battle
                 return;
             }
 
+            // 记录「这次加了多少层」——同一 id 的 buff 会与其它来源合并成一条实例，
+            // 能力牌失效时只能收回自己贡献的层数，不能整条删。
+            BuffInstance beforeAdd = target.Find(buffId);
+            int stacksBefore = beforeAdd != null ? beforeAdd.Stacks : 0;
+
             target.Add(def, Math.Max(1, stacks), turns);
 
             if (formBound || m_FormBoundDepth > 0)
@@ -1845,13 +1888,14 @@ namespace TurnCard.Game.Battle
                 }
             }
 
-            // 能力牌施加的 buff 要记来源，牌离开「正面朝上」时整条移除
+            // 能力牌施加的 buff 要记来源，牌离开「正面朝上」时按贡献层数收回
             if (m_PowerRecording != null)
             {
-                BuffInstance recorded = target.Find(buffId);
-                if (recorded != null && !m_PowerRecording.Contains(recorded))
+                BuffInstance afterAdd = target.Find(buffId);
+                int added = (afterAdd != null ? afterAdd.Stacks : 0) - stacksBefore;
+                if (added > 0)
                 {
-                    m_PowerRecording.Add(recorded);
+                    m_PowerRecording.Add(new PowerBuffContribution(target, buffId, added));
                 }
             }
         }
@@ -1924,8 +1968,12 @@ namespace TurnCard.Game.Battle
             }
         }
 
-        /// <summary>按来源算这一面的 X 值。</summary>
-        public int EvaluateX(Data.CardFace face)
+        /// <summary>
+        /// 按来源算这一面的 X 值。
+        /// <paramref name="exclude"/> 用来排除「正在打出的这张牌」自己（见 CountHandOfType）：
+        /// 本作打出＝翻面、牌还留在手里，不排除会把「手牌中每有一张牌」算多一张。
+        /// </summary>
+        public int EvaluateX(Data.CardFace face, CardInstance exclude = null)
         {
             string src = XSource(face);
             if (string.IsNullOrEmpty(src))
@@ -1938,9 +1986,15 @@ namespace TurnCard.Game.Battle
                 case "energy":
                     return Math.Max(0, Energy);
                 case "status":
-                    return CountHandOfType(CardType.Status);
+                    return CountHandOfType(CardType.Status, exclude);
                 case "hand":
-                    return m_Hand.Count;
+                    int handCount = m_Hand.Count;
+                    if (exclude != null && IsInHand(exclude))
+                    {
+                        handCount--;
+                    }
+
+                    return Math.Max(0, handCount);
                 default:
                     return 0;
             }
@@ -4130,7 +4184,9 @@ namespace TurnCard.Game.Battle
             }
 
             int paid = EffectiveCost(face);
-            CurrentX = HasXCost(face) ? paid : EvaluateX(face);
+            // X 要记「按来源算出来的 X」，不能记实付费用：
+            // 「贪婪·费用归零」会把实付压成 0，但那不代表 X=0（否则力降十会白打）。
+            CurrentX = HasXCost(face) ? EvaluateXCost(face) : EvaluateX(face, card);
 
             // 2) 这张牌之前是否被「免费打出」标记过（代价据此结算）
             bool markedFree = card.FreePlayed;
@@ -4447,6 +4503,9 @@ namespace TurnCard.Game.Battle
             }
 
             int bonusEnergy = EnergyOnPlayBonus(card);
+
+            // 「保留到再次打出为止」到此结束（深吸/剑盾给的那次保留只覆盖一次打出）
+            card.RetainUntilPlayed = false;
 
             // 规则：打出 = 翻面。**永远先翻面**。
             // 「自弃」只登记，等翻面完成后再弃（见 ResolvePostFlip）。
@@ -5146,12 +5205,18 @@ namespace TurnCard.Game.Battle
         /// </summary>
         public int BeginStatusExile(bool discardAfter)
         {
-            m_StatusExileQueue.Clear();
-            m_ExileDiscardAfter = discardAfter;
+            // 已经有队列在跑时不能清空：两张「放逐」/「重整旗鼓」叠在同一结算链里时，
+            // 前一批已登记、还没逐张打出的状态牌会被直接吞掉。改成「追加」。
+            // 模式（打完是否丢弃）沿用先开始的那一次。
+            if (m_StatusExileQueue.Count == 0)
+            {
+                m_ExileDiscardAfter = discardAfter;
+            }
 
             foreach (CardInstance card in m_Hand)
             {
-                if (card != null && card.Face.Type == CardType.Status)
+                if (card != null && card.Face.Type == CardType.Status &&
+                    !m_StatusExileQueue.Contains(card))
                 {
                     m_StatusExileQueue.Add(card);
                 }

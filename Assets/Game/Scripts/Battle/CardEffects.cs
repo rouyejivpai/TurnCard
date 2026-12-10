@@ -243,7 +243,7 @@ namespace TurnCard.Game.Battle
             };
 
             // 预览时把 {X} 也换成真实值，否则「5×X」这类效果算不出总量
-            int xValue = state.EvaluateX(face);
+            int xValue = state.EvaluateX(face, context.Card);
 
             foreach (string token in spec.Split(';'))
             {
@@ -1005,7 +1005,7 @@ namespace TurnCard.Game.Battle
             public void Apply(CardEffectContext context, string[] args)
             {
                 int per = Arg(args, 0, 1);
-                int count = context.State.CountHandOfType(CardType.Attack);
+                int count = context.State.CountHandOfType(CardType.Attack, context.Card);
                 int total = per * Math.Max(1, count);
                 Builtins["damage"].Apply(context, new[] { total.ToString() });
             }
@@ -1014,7 +1014,7 @@ namespace TurnCard.Game.Battle
                 IDictionary<string, int> tokens)
             {
                 int per = Arg(args, 0, 1);
-                int count = Math.Max(1, context.State.CountHandOfType(CardType.Attack));
+                int count = Math.Max(1, context.State.CountHandOfType(CardType.Attack, context.Card));
                 tokens["demage"] = per;
                 tokens["total_damage"] = per * count;
             }
@@ -1026,7 +1026,7 @@ namespace TurnCard.Game.Battle
             public void Apply(CardEffectContext context, string[] args)
             {
                 int per = Arg(args, 0, 1);
-                int count = context.State.CountHandOfType(CardType.Skill);
+                int count = context.State.CountHandOfType(CardType.Skill, context.Card);
                 int total = per * Math.Max(1, count);
                 Builtins["armor"].Apply(context, new[] { total.ToString() });
             }
@@ -1035,7 +1035,7 @@ namespace TurnCard.Game.Battle
                 IDictionary<string, int> tokens)
             {
                 int per = Arg(args, 0, 1);
-                int count = Math.Max(1, context.State.CountHandOfType(CardType.Skill));
+                int count = Math.Max(1, context.State.CountHandOfType(CardType.Skill, context.Card));
                 tokens["total_armor"] = per * count;
             }
         }
@@ -1197,23 +1197,29 @@ namespace TurnCard.Game.Battle
                 CardFaceSide side = m_UseFront ? CardFaceSide.Front : CardFaceSide.Back;
                 CardFace face = neighbour.Definition.GetFace(side);
 
-                // 被自动使用的牌如果需要目标，就随机选一个敌人（设计规则）
-                var nested = new CardEffectContext
+                // 能力牌（Power）的效果只由「面朝上躺在手里」持续生效，不能被邻牌这样「使用」：
+                // 那样等于一次买断——buff 没有能力牌来源记录，牌被弃掉也收不回来。
+                // 所以跳过效果本身，但仍然执行后面的「丢弃 / 翻面」（保持卡面文案）。
+                if (face.Type != CardType.Power)
                 {
-                    State = context.State,
-                    Card = neighbour,
-                    Target = context.State.ResolveAutoTarget(face, context.Target),
-                    Face = face,
-                };
+                    // 被自动使用的牌如果需要目标，就随机选一个敌人（设计规则）
+                    var nested = new CardEffectContext
+                    {
+                        State = context.State,
+                        Card = neighbour,
+                        Target = context.State.ResolveAutoTarget(face, context.Target),
+                        Face = face,
+                    };
 
-                CardInstance previousCard = context.State.EnterCardContext(neighbour);
-                try
-                {
-                    CardEffects.ExecuteAll(nested);
-                }
-                finally
-                {
-                    context.State.ExitCardContext(previousCard);
+                    CardInstance previousCard = context.State.EnterCardContext(neighbour);
+                    try
+                    {
+                        CardEffects.ExecuteAll(nested);
+                    }
+                    finally
+                    {
+                        context.State.ExitCardContext(previousCard);
+                    }
                 }
 
                 if (m_DiscardAfter ||
