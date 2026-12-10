@@ -149,6 +149,37 @@ namespace TurnCard.Game.Battle
             return false;
         }
 
+        /// <summary>
+        /// 按层数扣减某一条 buff（能力牌失效时只收回它自己贡献的层数）。
+        /// 层数扣到 0 就把整条移除；返回实际扣掉的层数。
+        /// </summary>
+        public int RemoveStacks(int id, int stacks)
+        {
+            if (stacks <= 0)
+            {
+                return 0;
+            }
+
+            BuffInstance buff = Find(id);
+            if (buff == null)
+            {
+                return 0;
+            }
+
+            int taken = Mathf.Min(buff.Stacks, stacks);
+            buff.Stacks -= taken;
+            if (buff.Stacks <= 0)
+            {
+                Remove(buff);
+            }
+            else
+            {
+                Raise();
+            }
+
+            return taken;
+        }
+
         public void Clear()
         {
             if (m_Buffs.Count == 0)
