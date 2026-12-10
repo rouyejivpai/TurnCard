@@ -30,7 +30,59 @@ namespace TurnCard.Game.UI
             // 预制体里的字体是生成当时写进去的，这里统一成当前全局字体
             UiFactory.EnsureFont(transform);
 
+            // UIBind 的索引数组是生成快照，缺项时按路径补齐，否则加不出按钮
+            EnsureBindings();
+
             ApplyArt();
+        }
+
+        /// <summary>
+        /// 绑定兜底：UIBind 快照里偶尔缺项（goButtons / btnTemplate 会是 null），
+        /// 这里按节点路径再找一次。拿不到就保持 null，由调用方报错。
+        /// </summary>
+        private void EnsureBindings()
+        {
+            if (goButtons == null)
+            {
+                goButtons = transform.Find("goPanel/goButtons") as RectTransform;
+            }
+
+            if (txtTitle == null)
+            {
+                txtTitle = FindLabel("goPanel/txtTitle");
+            }
+
+            if (txtSubtitle == null)
+            {
+                txtSubtitle = FindLabel("goPanel/txtSubtitle");
+            }
+
+            if (btnTemplate == null)
+            {
+                Transform root = goButtons != null ? (Transform)goButtons : transform;
+                Transform found = root.Find("btnTemplate");
+                if (found == null)
+                {
+                    found = transform.Find("btnTemplate");
+                }
+
+                if (found != null)
+                {
+                    btnTemplate = found.GetComponent<Button>();
+                }
+            }
+
+            // 模板可能被存成禁用状态，克隆前先恢复启用（隐藏交给 HideTemplate）
+            if (btnTemplate != null && !btnTemplate.gameObject.activeSelf)
+            {
+                btnTemplate.gameObject.SetActive(true);
+            }
+        }
+
+        private TextMeshProUGUI FindLabel(string path)
+        {
+            Transform node = transform.Find(path);
+            return node != null ? node.GetComponent<TextMeshProUGUI>() : null;
         }
 
         /// <summary>
@@ -54,6 +106,18 @@ namespace TurnCard.Game.UI
                 }
             }
 
+            // 标题/副标题：底图顶部有浮雕花纹，往下让一点并用米色，避免暗色字糊在木纹上
+            if (txtTitle != null)
+            {
+                txtTitle.color = new Color(0.98f, 0.92f, 0.80f);
+                txtTitle.rectTransform.anchoredPosition = new Vector2(0f, -92f);
+            }
+
+            if (txtSubtitle != null)
+            {
+                txtSubtitle.color = new Color(0.86f, 0.78f, 0.64f);
+                txtSubtitle.rectTransform.anchoredPosition = new Vector2(0f, -152f);
+            }
 
             // goFrame 是预制体里的外框占位，新底图自带金框，隐藏掉避免叠两层边
             Transform frame = transform.Find("goFrame");
@@ -66,11 +130,67 @@ namespace TurnCard.Game.UI
                 }
             }
 
-            // 模板本身不显示（预制体里它是占位），克隆出来的按钮才套底图
+            // 模板本身不显示，但**不能** SetActive(false)：
+            // UIBind 是运行时按名字解析绑定，禁用的对象会被跳过，
+            // 下次开窗 btnTemplate 就变成 null（实测报「预制体缺少 btnTemplate」）。
             if (btnTemplate != null)
             {
-                btnTemplate.gameObject.SetActive(false);
+                HideTemplate();
             }
+        }
+
+        /// <summary>
+        /// 绑定兜底：UIBind 的索引数组偶尔会漏掉节点，这里按路径再找一次。
+        /// </summary>
+        private void EnsureTemplate()
+        {
+            if (btnTemplate != null)
+            {
+                return;
+            }
+
+            Transform goButtonsRoot = transform.Find("goPanel/goButtons");
+            if (goButtonsRoot == null)
+            {
+                return;
+            }
+
+            Transform found = goButtonsRoot.Find("btnTemplate");
+            if (found != null)
+            {
+                btnTemplate = found.GetComponent<Button>();
+            }
+        }
+
+        /// <summary>
+        /// 隐藏模板：保持 GameObject 启用（否则 UIBind 会丢引用），
+        /// 移出列表布局以免占位，并关掉本体与文字的渲染。
+        /// </summary>
+        private void HideTemplate()
+        {
+            if (btnTemplate == null)
+            {
+                return;
+            }
+
+            var rect = btnTemplate.transform as RectTransform;
+            if (rect != null && rect.parent != transform)
+            {
+                rect.SetParent(transform, false);
+            }
+
+            var image = btnTemplate.GetComponent<Image>();
+            if (image != null)
+            {
+                image.enabled = false;
+            }
+
+            foreach (TextMeshProUGUI caption in btnTemplate.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                caption.enabled = false;
+            }
+
+            btnTemplate.interactable = false;
         }
 
         public void SetTitle(string text)
@@ -99,6 +219,7 @@ namespace TurnCard.Game.UI
         /// <summary>加一个按钮；interactable 为 false 时显示为不可点。</summary>
         public Button AddButton(string label, Action onClick, bool interactable = true)
         {
+            EnsureTemplate();
             if (btnTemplate == null)
             {
                 Debug.LogError("[设置] 预制体缺少 btnTemplate，无法加按钮：" + label);

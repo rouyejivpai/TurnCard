@@ -58,6 +58,7 @@ namespace TurnCard.Game.UI
             var image = button.GetComponent<Image>();
             if (image != null)
             {
+                image.enabled = true;             // 模板本体是关掉渲染的，克隆出来要复原
                 image.sprite = Normal;
                 image.color = Color.white;
                 image.type = Image.Type.Sliced;   // 九宫格：拉宽时不拉伸边角
@@ -78,11 +79,15 @@ namespace TurnCard.Game.UI
                 button.spriteState = state;
             }
 
-            // 木色底比绿色亮，白字会发糊，统一改用深墨色标题
+            // 深色木底上用浅色字
             var caption = button.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
-            if (caption != null && button.interactable)
+            if (caption != null)
             {
-                caption.color = InkColor;
+                caption.enabled = true;           // 同上：模板里文字是关掉的
+                if (button.interactable)
+                {
+                    caption.color = InkColor;
+                }
             }
 
             AddHoverSwap(button.gameObject);
