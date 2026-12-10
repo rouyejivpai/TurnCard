@@ -144,6 +144,61 @@ namespace TurnCard.Game.UI
             // 之前被 HideSubtitle 关掉过的话要重新打开（界面实例可能被复用）
             txtSubtitle.gameObject.SetActive(true);
             txtSubtitle.text = text;
+
+            if (m_HeaderScrim != null)
+            {
+                LayoutHeaderScrim();
+            }
+        }
+
+        /// <summary>结算页顶部压暗条：背景图花纹很密时，保证标题/副标题仍然读得清。</summary>
+        private RectTransform m_HeaderScrim;
+
+        public void EnableHeaderScrim(float alpha = 0.62f)
+        {
+            if (txtSubtitle == null && txtTitle == null)
+            {
+                return;
+            }
+
+            if (m_HeaderScrim == null)
+            {
+                RectTransform reference = (RectTransform)txtSubtitle.transform;
+                var go = new GameObject("imgHeaderScrim", typeof(RectTransform), typeof(Image));
+                m_HeaderScrim = (RectTransform)go.transform;
+                m_HeaderScrim.SetParent(reference.parent, false);
+                m_HeaderScrim.SetSiblingIndex(Mathf.Max(0, reference.GetSiblingIndex() - 1));
+
+                var image = go.GetComponent<Image>();
+                image.color = new Color(0f, 0f, 0f, Mathf.Clamp01(alpha));
+                image.raycastTarget = false;
+
+                LayoutHeaderScrim();
+            }
+            else
+            {
+                m_HeaderScrim.GetComponent<Image>().color = new Color(0f, 0f, 0f, Mathf.Clamp01(alpha));
+                m_HeaderScrim.gameObject.SetActive(true);
+            }
+        }
+
+        private void LayoutHeaderScrim()
+        {
+            if (m_HeaderScrim == null)
+            {
+                return;
+            }
+
+            // 以标题 + 副标题的版面为准，四周留点边，横向铺满
+            float top = txtTitle != null ? txtTitle.rectTransform.anchoredPosition.y : 0f;
+            float bottom = txtSubtitle != null ? txtSubtitle.rectTransform.anchoredPosition.y : -120f;
+            float width = 1400f;
+
+            m_HeaderScrim.anchorMin = new Vector2(0.5f, 1f);
+            m_HeaderScrim.anchorMax = new Vector2(0.5f, 1f);
+            m_HeaderScrim.pivot = new Vector2(0.5f, 0.5f);
+            m_HeaderScrim.anchoredPosition = new Vector2(0f, (top + bottom) * 0.5f);
+            m_HeaderScrim.sizeDelta = new Vector2(width, Mathf.Abs(top - bottom) + 120f);
         }
 
         /// <summary>
