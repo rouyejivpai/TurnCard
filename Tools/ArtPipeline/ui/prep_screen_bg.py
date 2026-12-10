@@ -41,11 +41,20 @@ def main():
 
     src = sys.argv[1]
     name = sys.argv[2]
-    darken = 0.0
-    if "--darken" in sys.argv:
-        idx = sys.argv.index("--darken")
-        if idx + 1 < len(sys.argv):
-            darken = float(sys.argv[idx + 1])
+
+    def opt(flag, default):
+        if flag in sys.argv:
+            idx = sys.argv.index(flag)
+            if idx + 1 < len(sys.argv):
+                try:
+                    return float(sys.argv[idx + 1])
+                except ValueError:
+                    return default
+        return default
+
+    darken = opt("--darken", 0.0)
+    desat = opt("--desat", 0.0)
+    cool = opt("--cool", 0.0)
 
     im = Image.open(src).convert("RGB")
     im = crop_to_ratio(im, TARGET[0] / TARGET[1])
@@ -53,6 +62,14 @@ def main():
 
     # 限色：中位切分，不开抖动（像素画要块面干净）
     im = im.quantize(colors=COLORS, method=Image.MEDIANCUT, dither=Image.NONE).convert("RGB")
+
+    if desat > 0:
+        gray = im.convert("L").convert("RGB")
+        im = Image.blend(im, gray, min(1.0, desat))
+
+    if cool > 0:
+        cold = Image.new("RGB", im.size, (42, 52, 82))
+        im = Image.blend(im, cold, min(1.0, cool))
 
     if darken > 0:
         im = ImageEnhance.Brightness(im).enhance(max(0.0, 1.0 - darken))
