@@ -195,10 +195,17 @@ namespace TurnCard.Game.UI
         private void BuildPreview()
         {
             m_Preview = PilePanel.Create(transform);
-            if (m_Preview != null)
+            if (m_Preview == null)
             {
-                m_Preview.gameObject.SetActive(false);
+                return;
             }
+
+            // 牌堆面板铺满全屏时，第一行卡会被上沿切掉；整体往下挪一点（标题已隐藏，不担心再切字）
+            var rect = (RectTransform)m_Preview.transform;
+            rect.offsetMax = new Vector2(0f, -70f);
+            rect.offsetMin = new Vector2(0f, 20f);
+
+            m_Preview.gameObject.SetActive(false);
         }
 
         private void ShowPreview(int preset)
@@ -230,6 +237,15 @@ namespace TurnCard.Game.UI
 
             m_Preview.Show(DeckNameOf(preset), cards, true);
             m_Preview.transform.SetAsLastSibling();
+
+            // 面板自带的标题贴着屏幕最上沿，会被切掉；牌组名已经显示在牌盒下方，这里直接隐藏
+            foreach (Transform child in m_Preview.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name == "Title")
+                {
+                    child.gameObject.SetActive(false);
+                }
+            }
         }
 
         private void HidePreview()
