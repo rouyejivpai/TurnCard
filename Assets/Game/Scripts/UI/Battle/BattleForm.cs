@@ -603,6 +603,10 @@ namespace Window.BattleForm
 
                 // 选的是哪套就按哪套开局，然后进选关
                 TurnCard.Game.Run.RunState.NewRun(preset);
+
+                // NewRun 换掉的是 RunState.Current 这个实例；血条是订阅在具体实例上的，
+                // 不重新绑定的话会继续读开局前的旧对象，血量就永远停在满血。
+                BindRunHp();
                 EnterRouteSelect();
             });
         }
@@ -1393,6 +1397,10 @@ namespace Window.BattleForm
             // 失去生命是独立事件：弹「-N」但不播受击抖动/弹道
             state.EnemyHpLost += PlayEnemyHpLostFeedback;
             state.PlayerHpLost += PlayPlayerHpLostFeedback;
+
+            // 兜底：每场战斗开始时重新对一次整局血量的订阅，
+            // 防止中途有谁换了 RunState.Current（例如开始新游戏时 NewRun）导致血条读到旧对象。
+            BindRunHp();
 
             state.PlayerHpChanged += hp => { RefreshHud(); MarkPreviewDirty(); SyncRunHp(hp); };
             state.PlayerArmorChanged += _ => { RefreshHud(); MarkPreviewDirty(); };
