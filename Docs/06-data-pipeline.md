@@ -1,5 +1,18 @@
 # 数据表管线
 
+> **已废弃（2026-12）**：xlsx 这一层不再作为数据源。
+>
+> 现在的唯一数据源是 `Assets/Game/Data/Generated/**` 下的 ScriptableObject 资产，
+> 由设计者模式（或 Inspector）直接编辑，保存即生效；运行时只读
+> `Assets/Resources/BattleContent.asset` 这一个聚合。
+>
+> - 「生成 SO」菜单与 `DataTableImporter` / `XlsxReader` 已删除；
+> - `DataTables/*.xlsx` 保留在原地，仅作为历史参考，**不要再拿它覆盖资产**；
+> - 在 Inspector 里手工增删资产后，跑菜单 **Tools/TurnCard/数据/重建 BattleContent**
+>   重新聚合一次（设计者保存会自动刷新，不需要手动跑）。
+>
+> 以下内容为历史记录，描述的是已废弃的 Excel 流程。
+
 状态：已落地可用。目的：让数据在 Excel 里编辑，在 Unity 里以 SO 资产的形式被使用。
 
 ## 1. 目录约定

@@ -3813,165 +3813,6 @@ namespace TurnCard.Game.UI
             return changed;
         }
 
-        // ------------------------------------------------------------------ xlsx 回写
-
-        /// <summary>
-        /// 把生成目录下的 StarterDeckEntry 资产写回 <c>DataTables/StarterDeck.xlsx</c>。
-        ///
-        /// 为什么需要：设计者改的是 SO 资产，而菜单「生成 SO」是拿 xlsx 重建资产的，
-        /// 不回写就会出现「设计者里改好了 → 下次生成 SO 又被表覆盖」。
-        /// 实际写盘交给 <c>Tools/DataSync/sync_starter_deck.py</c>（openpyxl），
-        /// C# 这边只负责收集数据、起进程。
-        /// </summary>
-        private void SyncStarterDeckXlsx()
-        {
-            string projectRoot = System.IO.Directory.GetParent(Application.dataPath).FullName;
-            string xlsxPath = System.IO.Path.Combine(projectRoot, "DataTables", "StarterDeck.xlsx");
-            string script = System.IO.Path.Combine(projectRoot, "Tools", "DataSync", "sync_starter_deck.py");
-
-            if (!System.IO.File.Exists(xlsxPath) || !System.IO.File.Exists(script))
-            {
-                Debug.LogWarning("[设计者] 找不到 StarterDeck.xlsx 或回写脚本，跳过回写：" + xlsxPath);
-                return;
-            }
-
-            var rows = new List<string>();
-            foreach (string guid in AssetDatabase.FindAssets("t:StarterDeckEntry",
-                         new[] { "Assets/Game/Data/Generated/StarterDeck" }))
-            {
-                var entry = AssetDatabase.LoadAssetAtPath<StarterDeckEntry>(AssetDatabase.GUIDToAssetPath(guid));
-                if (entry == null)
-                {
-                    continue;
-                }
-
-                rows.Add("{\"id\":" + entry.Id +
-                         ",\"cardId\":" + entry.CardId +
-                         ",\"count\":" + entry.Count +
-                         ",\"preset\":" + entry.Preset +
-                         ",\"deckName\":\"" + EscapeJson(entry.DeckName) + "\"}");
-            }
-
-            string tempPath = System.IO.Path.Combine(projectRoot, "obj", "starter_deck_sync.json");
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(tempPath));
-            System.IO.File.WriteAllText(tempPath, "[" + string.Join(",", rows) + "]",
-                new System.Text.UTF8Encoding(false));
-
-            string python = ResolvePythonPath(projectRoot);
-            if (string.IsNullOrEmpty(python))
-            {
-                Debug.LogWarning("[设计者] 没找到 python，StarterDeck.xlsx 没有回写（改动只在 SO 里，下次生成 SO 会丢）");
-                return;
-            }
-
-            try
-            {
-                var psi = new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = python,
-                    Arguments = "\"" + script + "\" \"" + xlsxPath + "\" \"" + tempPath + "\"",
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                };
-
-                using (var process = System.Diagnostics.Process.Start(psi))
-                {
-                    string output = process.StandardOutput.ReadToEnd();
-                    string error = process.StandardError.ReadToEnd();
-                    process.WaitForExit();
-
-                    if (process.ExitCode != 0)
-                    {
-                        Debug.LogError("[设计者] 回写 StarterDeck.xlsx 失败：" + output + error);
-                    }
-                    else
-                    {
-                        Debug.Log("[设计者] " + output.Trim());
-                    }
-                }
-
-                AssetDatabase.Refresh();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogError("[设计者] 回写 StarterDeck.xlsx 抛异常：" + ex.Message);
-            }
-        }
-
-        /// <summary>找 python：环境变量 → 本机常见路径 → PATH 里的 python / py。</summary>
-        private static string ResolvePythonPath(string projectRoot)
-        {
-            string fromEnv = Environment.GetEnvironmentVariable("TURNCARD_PYTHON");
-            if (!string.IsNullOrEmpty(fromEnv) && System.IO.File.Exists(fromEnv))
-            {
-                return fromEnv;
-            }
-
-            string[] candidates =
-            {
-                @"C:\Users\15335\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe",
-            };
-
-            foreach (string candidate in candidates)
-            {
-                if (System.IO.File.Exists(candidate))
-                {
-                    return candidate;
-                }
-            }
-
-            foreach (string name in new[] { "python", "python3", "py" })
-            {
-                string resolved = FindOnPath(name);
-                if (!string.IsNullOrEmpty(resolved))
-                {
-                    return resolved;
-                }
-            }
-
-            return null;
-        }
-
-        private static string FindOnPath(string exe)
-        {
-            string path = Environment.GetEnvironmentVariable("PATH");
-            if (string.IsNullOrEmpty(path))
-            {
-                return null;
-            }
-
-            foreach (string dir in path.Split(System.IO.Path.PathSeparator))
-            {
-                if (string.IsNullOrWhiteSpace(dir))
-                {
-                    continue;
-                }
-
-                foreach (string ext in new[] { ".exe", ".cmd", string.Empty })
-                {
-                    string full = System.IO.Path.Combine(dir.Trim(), exe + ext);
-                    if (System.IO.File.Exists(full))
-                    {
-                        return full;
-                    }
-                }
-            }
-
-            return null;
-        }
-
-        private static string EscapeJson(string value)
-        {
-            if (string.IsNullOrEmpty(value))
-            {
-                return string.Empty;
-            }
-
-            return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
-        }
-
         private static int NextStarterAssetId()
         {
             int max = 0;
@@ -4055,14 +3896,6 @@ namespace TurnCard.Game.UI
 
             AssetDatabase.SaveAssets();
 
-            // 回写 DataTables/StarterDeck.xlsx：
-            // 设计者改的是 SO 资产，而「生成 SO」是拿表重建资产的，
-            // 不回写的话下次生成就把这里的改动覆盖掉（之前就是这么丢的）。
-            if (starterTouched)
-            {
-                SyncStarterDeckXlsx();
-            }
-
             if (poolsTouched)
             {
                 // EncounterEntry 有新增/删除，内容索引必须重收一遍
@@ -4110,12 +3943,8 @@ namespace TurnCard.Game.UI
                 message += " / " + intentChanges + " 条怪物意图";
             }
 
-            // 设计者只写 SO 资产，不回写 DataTables/*.xlsx；
-            // 下次跑「生成 SO」会按表重建，这些改动会被覆盖 —— 必须提醒。
-            message += "；立即生效（注意：没有写回 DataTables/StarterDeck.xlsx，" +
-                       "下次「生成 SO」会用表里的内容覆盖）";
-
-            SetStatus(message);
+            // 数据源就是这些 SO 资产（xlsx 那一层已废弃），保存即生效
+            SetStatus(message + "；立即生效");
         }
 
         /// <summary>把字段编辑写进对应资产，返回改动的对象数。</summary>

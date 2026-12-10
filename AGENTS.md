@@ -19,23 +19,23 @@
 4. 推送用 SSH：`git push git@github.com:rouyejivpai/TurnCard.git dev/hhb1210`
    （本机 HTTPS 时通时断，SSH 更稳；`origin` 的 URL 仍是 HTTPS，直接用显式地址最省事）。
 
-## 数据表纪律（重要）
+## 数据纪律（2026-12 起：Excel 层已废弃）
 
-`DataTables/*.xlsx` 是**二进制**，git 无法自动合并；`Assets/Resources/BattleContent.asset` 和
-`DataTables/.generated.json` 是**全局聚合**，任何一方改过数据表都会冲突。
+**唯一数据源**：`Assets/Game/Data/Generated/**` 下的 ScriptableObject 资产。
+运行时只读聚合文件 `Assets/Resources/BattleContent.asset`。
 
-1. 并行开发期间，数据表尽量**单一所有者**或**按表分工**，避免双方同时改同一个 xlsx。
-2. 提交时，`xlsx` + 重新生成的 `.asset` + `.generated.json` **必须在同一个提交里**，
-   不要拆开，否则对方一 fetch 就是坏状态。
-3. 合并冲突时的处理：xlsx 取需要的一边 → 跑一次 `Tools/TurnCard/数据表/生成 SO` →
-   生成物全部采用重跑结果。**不要手工编辑 `.asset` 去解决冲突。**
-4. 改了 C# 里的枚举/字段后，必须**先编译**，再跑「生成 SO」，否则导入器会按旧枚举写数据。
+- 改数据：用**设计者模式**（`Tools/TurnCard/…` 或开发者模式里的入口）或直接在 Inspector 改资产，保存即生效。
+- `DataTables/*.xlsx` 只是历史存档，**不要再拿它覆盖资产**；旧的「生成 SO」菜单与导入器已删除。
+- 在 Inspector 里手工**新增/删除**过资产后，跑一次菜单 **Tools/TurnCard/数据/重建 BattleContent**
+  重新聚合（设计者保存会自动刷新，不用手动跑）。
+- `BattleContent.asset` 仍是全局聚合：并行开发时若双方都改了数据，合并后必须重跑一次重建。
+- 提交数据改动时，资产与 `BattleContent.asset` 要放在**同一个提交**里，否则对方一 fetch 就是缺数据的坏状态。
 
 ## 常用命令
 
 | 用途 | 操作 |
 | --- | --- |
-| 生成数据资产 | 菜单 `Tools/TurnCard/数据表/生成 SO` |
+| 重建数据聚合 | 菜单 `Tools/TurnCard/数据/重建 BattleContent` |
 | 怪物机制回归 | `TurnCard.EditorTools.MonsterMechanicsTest.Run()` |
 | Buff 冒烟 | `TurnCard.EditorTools.BuffSmokeTest.Run()` |
 | 敌人全量模拟战斗（46 场） | 菜单 `Tools/TurnCard/测试/敌人全量模拟战斗` |
