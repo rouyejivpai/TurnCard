@@ -98,6 +98,12 @@ namespace TurnCard.Game.Run
                     continue;
                 }
 
+                // 设计者模式里取消勾选「可被抽取」的阵容，整组不参与抽取
+                if (entry.Disabled)
+                {
+                    continue;
+                }
+
                 if (!groups.TryGetValue(entry.Group, out List<EncounterEntry> list))
                 {
                     list = new List<EncounterEntry>();

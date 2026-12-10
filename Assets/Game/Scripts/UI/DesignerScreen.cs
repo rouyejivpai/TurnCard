@@ -46,6 +46,9 @@ namespace TurnCard.Game.UI
             Bool,
             Enum,
             Text,
+
+            /// <summary>勾选框：值写回 int 字段（1 = 勾选），<see cref="FieldDef.Invert"/> 可反相。</summary>
+            Toggle,
         }
 
         private sealed class FieldDef
@@ -61,6 +64,9 @@ namespace TurnCard.Game.UI
             public string Label { get; }
             public string Path { get; }
             public FieldKind Kind { get; }
+
+            /// <summary>Toggle 专用：勾选状态与字段值相反（勾上 = 字段 0）。</summary>
+            public bool Invert { get; set; }
 
             /// <summary>这一行的高度；多行文本字段传 <see cref="TallRowHeight"/>。</summary>
             public float Height { get; }
@@ -82,6 +88,9 @@ namespace TurnCard.Game.UI
             public TMP_InputField Input;
             public TMP_Dropdown Dropdown;
             public GameObject Root;
+
+            /// <summary>FieldKind.Toggle 时才有的勾选框。</summary>
+            public Toggle Toggle;
         }
 
         /// <summary>一个怪物组合：同池同 group 的 EncounterEntry 行 + 当前编辑中的成员。</summary>
@@ -152,7 +161,8 @@ namespace TurnCard.Game.UI
             new FieldDef("意图模式", "m_IntentMode", FieldKind.Enum),
             new FieldDef("双生", "m_Twin", FieldKind.Bool),
             new FieldDef("羁绊配对", "m_PairId", FieldKind.Int),
-            new FieldDef("禁用/占位", "m_Disabled", FieldKind.Bool),
+            // 勾上 = 会被抽到；不勾 = 禁用（内部仍写 m_Disabled，1 表示禁用）
+            new FieldDef("可被抽取", "m_Disabled", FieldKind.Toggle) { Invert = true },
             new FieldDef("备注", "m_Note", FieldKind.Text),
 
             new FieldDef("正面 · 名称", "m_FrontName", FieldKind.Text),
@@ -599,6 +609,11 @@ namespace TurnCard.Game.UI
 
                 string caption = m_ShowEnemies ? DescribeEnemy(m_Enemies[i]) : DescribeCard(m_Cards[i]);
                 SetButtonCaption(item, caption);
+                if (m_ShowEnemies)
+                {
+                    SetButtonCaptionDimmed(item, m_Enemies[i] != null && m_Enemies[i].Disabled);
+                }
+
                 SetListItemArt(item, m_ShowEnemies ? m_Enemies[i].Front.Art : m_Cards[i].Front.Art);
 
                 item.onClick.RemoveAllListeners();
@@ -925,6 +940,51 @@ namespace TurnCard.Game.UI
         private float m_RowCursorY;
         private bool m_RowLayoutActive;
 
+        /// <summary>
+        /// 在字段行里放一个勾选框（替换掉输入框的位置）。
+        /// 值由调用方决定怎么写回（<see cref="FieldKind.Toggle"/> 走 int 字段）。
+        /// </summary>
+        private Toggle CreateRowToggle(Transform row, bool value, Action<bool> onChange)
+        {
+            RectTransform rect = UiFactory.CreateRect(row, "toggle");
+            var inputRect = row.Find("inputField") as RectTransform;
+            if (inputRect != null)
+            {
+                rect.anchorMin = inputRect.anchorMin;
+                rect.anchorMax = inputRect.anchorMax;
+                rect.pivot = inputRect.pivot;
+                rect.sizeDelta = new Vector2(Mathf.Min(48f, inputRect.sizeDelta.x), 34f);
+                rect.anchoredPosition = inputRect.anchoredPosition;
+            }
+            else
+            {
+                rect.anchorMin = new Vector2(1f, 0.5f);
+                rect.anchorMax = new Vector2(1f, 0.5f);
+                rect.pivot = new Vector2(1f, 0.5f);
+                rect.sizeDelta = new Vector2(40f, 34f);
+                rect.anchoredPosition = new Vector2(-14f, 0f);
+            }
+
+            var background = rect.gameObject.AddComponent<Image>();
+            background.color = new Color(0.12f, 0.13f, 0.16f, 1f);
+
+            RectTransform check = UiFactory.CreateRect(rect, "checkmark");
+            check.anchorMin = Vector2.zero;
+            check.anchorMax = Vector2.one;
+            check.offsetMin = new Vector2(7f, 7f);
+            check.offsetMax = new Vector2(-7f, -7f);
+            var mark = check.gameObject.AddComponent<Image>();
+            mark.color = new Color(0.86f, 0.72f, 0.36f, 1f);
+
+            var toggle = rect.gameObject.AddComponent<Toggle>();
+            toggle.targetGraphic = background;
+            toggle.graphic = mark;
+            toggle.toggleTransition = Toggle.ToggleTransition.None;
+            toggle.SetIsOnWithoutNotify(value);
+            toggle.onValueChanged.AddListener(v => onChange(v));
+            return toggle;
+        }
+
         private void CreateRow(FieldDef def, int index)
         {
             GameObject go = Instantiate(goRowTemplate.gameObject, goEditContent, false);
@@ -1023,6 +1083,40 @@ namespace TurnCard.Game.UI
             }
 
             if (dropdown != null) dropdown.gameObject.SetActive(false);
+
+            // 勾选框：值写在 int 字段里（1 = 勾选），Invert 时勾选代表 0
+            if (def.Kind == FieldKind.Toggle)
+            {
+                if (input != null) input.gameObject.SetActive(false);
+                if (minus != null) minus.gameObject.SetActive(false);
+                if (plus != null) plus.gameObject.SetActive(false);
+
+                bool inverted = def.Invert;
+                bool current = inverted ? property.intValue == 0 : property.intValue != 0;
+                Toggle toggle = CreateRowToggle(go.transform, current, value =>
+                {
+                    int fieldValue = inverted ? (value ? 0 : 1) : (value ? 1 : 0);
+                    SetPending(def.Path, fieldValue, false);
+
+                    // 勾选状态要立刻反映到左侧列表的淡化上，所以这里直接写回资产，
+                    // 不等「保存」（其余字段仍然走保存按钮）。
+                    SerializedProperty live = m_CurrentSo.FindProperty(def.Path);
+                    if (live != null)
+                    {
+                        live.intValue = fieldValue;
+                        m_CurrentSo.ApplyModifiedPropertiesWithoutUndo();
+                    }
+
+                    EditorUtility.SetDirty(m_CurrentAsset);
+                    AssetDatabase.SaveAssets();
+                    BuildList();
+                    RefreshItemColors();
+                });
+                row.Toggle = toggle;
+                m_Rows.Add(row);
+                return;
+            }
+
             if (input != null)
             {
                 input.gameObject.SetActive(true);
@@ -1472,6 +1566,7 @@ namespace TurnCard.Game.UI
                 rect.anchoredPosition = new Vector2(0f, -4f - index * (ListItemHeight + ListItemGap));
 
                 SetButtonCaption(item, DescribePoolGroup(m_PoolGroups[i]));
+                SetButtonCaptionDimmed(item, IsGroupDisabled(m_PoolGroups[i]));
                 SetListItemArt(item, FirstMemberArt(m_PoolGroups[i]));
 
                 item.onClick.RemoveAllListeners();
@@ -1552,14 +1647,15 @@ namespace TurnCard.Game.UI
             PoolGroup group = m_PoolGroups[m_SelectedGroup];
 
             CreatePoolEnumRow(group, 0);
-            CreatePoolInfoRow("#" + group.Group, 1);
+            CreatePoolToggleRow(group, 1);
+            CreatePoolInfoRow("#" + group.Group, 2);
 
             for (int i = 0; i < group.Members.Count; i++)
             {
-                CreatePoolMemberRow(group, i, 2 + i);
+                CreatePoolMemberRow(group, i, 3 + i);
             }
 
-            int rows = 2 + group.Members.Count;
+            int rows = 3 + group.Members.Count;
             if (goEditContent != null)
             {
                 goEditContent.sizeDelta = new Vector2(0f, 8f + rows * (RowHeight + RowGap));
@@ -1631,6 +1727,94 @@ namespace TurnCard.Game.UI
                 // 销毁当前下拉框会打断 TMP 的事件，推迟到下一帧重建
                 Invoke(nameof(RebuildPoolView), 0f);
             });
+        }
+
+        /// <summary>
+        /// 组合的「可被抽取」勾选框：勾上 = 参与抽取，取消 = 整组禁用。
+        /// 组合是若干 EncounterEntry 行，这里把勾选状态同步写到每一行。
+        /// </summary>
+        private void CreatePoolToggleRow(PoolGroup group, int index)
+        {
+            GameObject go = Instantiate(goRowTemplate.gameObject, goEditContent, false);
+            go.SetActive(true);
+            go.name = "Row_" + index;
+            ((RectTransform)go.transform).anchoredPosition =
+                new Vector2(0f, -6f - index * (RowHeight + RowGap));
+
+            var label = go.transform.Find("txtLabel") != null
+                ? go.transform.Find("txtLabel").GetComponent<TextMeshProUGUI>() : null;
+            var input = go.transform.Find("inputField") != null
+                ? go.transform.Find("inputField").GetComponent<TMP_InputField>() : null;
+            var dropdown = go.transform.Find("dropdown") != null
+                ? go.transform.Find("dropdown").GetComponent<TMP_Dropdown>() : null;
+            var minus = go.transform.Find("btnMinus") != null
+                ? go.transform.Find("btnMinus").GetComponent<Button>() : null;
+            var plus = go.transform.Find("btnPlus") != null
+                ? go.transform.Find("btnPlus").GetComponent<Button>() : null;
+
+            if (label != null) label.text = "可被抽取";
+            if (input != null) input.gameObject.SetActive(false);
+            if (dropdown != null) dropdown.gameObject.SetActive(false);
+            if (minus != null) minus.gameObject.SetActive(false);
+            if (plus != null) plus.gameObject.SetActive(false);
+
+            m_PoolFieldRows.Add(go);
+
+            bool enabled = !IsGroupDisabled(group);
+            CreateRowToggle(go.transform, enabled, value =>
+            {
+                SetGroupDisabled(group, !value);
+                BuildPoolList();
+                RefreshItemColors();
+            });
+        }
+
+        /// <summary>组合里任何一行被禁用，就算整组被禁用。</summary>
+        private static bool IsGroupDisabled(PoolGroup group)
+        {
+            if (group == null)
+            {
+                return false;
+            }
+
+            foreach (EncounterEntry row in group.Rows)
+            {
+                if (row != null && row.Disabled)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>把「可被抽取」写进这组的所有 EncounterEntry 行并落盘。</summary>
+        private void SetGroupDisabled(PoolGroup group, bool disabled)
+        {
+            if (group == null)
+            {
+                return;
+            }
+
+            foreach (EncounterEntry row in group.Rows)
+            {
+                if (row == null)
+                {
+                    continue;
+                }
+
+                var so = new SerializedObject(row);
+                SerializedProperty prop = so.FindProperty("m_Disabled");
+                if (prop != null)
+                {
+                    prop.intValue = disabled ? 1 : 0;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                EditorUtility.SetDirty(row);
+            }
+
+            AssetDatabase.SaveAssets();
         }
 
         private void CreatePoolInfoRow(string text, int index)
@@ -4372,6 +4556,31 @@ namespace TurnCard.Game.UI
             if (text != null)
             {
                 text.text = caption ?? string.Empty;
+            }
+        }
+
+        /// <summary>被禁用的条目在列表里名字淡化，一眼能看出不会被抽到。</summary>
+        private static void SetButtonCaptionDimmed(Button button, bool dimmed)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            TextMeshProUGUI text = button.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (text != null)
+            {
+                text.color = dimmed
+                    ? new Color(0.62f, 0.62f, 0.62f, 0.45f)
+                    : Color.white;
+            }
+
+            var image = button.GetComponent<Image>();
+            if (image != null)
+            {
+                image.color = dimmed
+                    ? new Color(0.10f, 0.11f, 0.14f, 0.55f)
+                    : image.color;
             }
         }
 
