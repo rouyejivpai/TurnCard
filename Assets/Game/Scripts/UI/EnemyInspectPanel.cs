@@ -100,10 +100,10 @@ namespace TurnCard.Game.UI
             EnemyForm form = enemy.Definition.GetForm(side);
             EnemyDeathRule rule = enemy.EffectiveDeathRule;
 
-            // 翻面后血量：共享血条跟当前一致；其它规则按敌人的 FlipHpMode 算
-            // （Own = 新面满血 / Inherit = 继承当前血量 / Ratio = 新面满血 × 比例），
-            // 和 EnemyInstance.ResolveFlipHp 保持同一套语义，否则预览会和真翻面不一致。
-            int hp = PreviewFlipHp(enemy, form);
+            // 翻面后血量：那一面已经被打空过（双面死机制）就是 0 血，
+            // 否则按敌人的 FlipHpMode 算（Own = 新面满血 / Inherit = 继承当前 / Ratio = 比例），
+            // 和 EnemyInstance.ResolveFlipHp / ResolveDeathFlipHp 保持同一套语义。
+            int hp = PreviewFlipHp(enemy, form, side);
 
             var preview = new EnemyInstance(enemy.Definition);
             preview.SetPreviewState(side, hp, enemy.Armor);
@@ -170,11 +170,24 @@ namespace TurnCard.Game.UI
 
         /// <summary>
         /// 预览用的「翻面后血量」。必须和 <see cref="EnemyInstance"/> 里的翻面逻辑一致：
-        /// 共享血量 → 血条不动；Own → 新面满血；Inherit → 继承当前；Ratio → 满血 × 比例。
+        /// 共享血量 → 血条不动；那一面已经死过 → 0；Own → 新面满血；
+        /// Inherit → 继承当前；Ratio → 满血 × 比例。
         /// </summary>
-        private static int PreviewFlipHp(EnemyInstance enemy, EnemyForm form)
+        private static int PreviewFlipHp(EnemyInstance enemy, EnemyForm form, CardFaceSide side)
         {
             if (enemy == null || enemy.Definition == null)
+            {
+                return 0;
+            }
+
+            // 双面死机制下，被打空过的那一面已经是 0 血，预览就要显示 0，
+            // 不能拿它满血的上限冒充「翻面后会看到的样子」。
+            if (side == CardFaceSide.Front && enemy.FrontKilled)
+            {
+                return 0;
+            }
+
+            if (side == CardFaceSide.Back && enemy.BackKilled)
             {
                 return 0;
             }

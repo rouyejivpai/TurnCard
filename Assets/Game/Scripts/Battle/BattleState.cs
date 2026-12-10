@@ -88,6 +88,12 @@ namespace TurnCard.Game.Battle
         private bool m_FrontKilled;
         private bool m_BackKilled;
 
+        /// <summary>正面是否已经被打空过（BothForms 机制下会翻面继续）。</summary>
+        public bool FrontKilled => m_FrontKilled;
+
+        /// <summary>背面是否已经被打空过。</summary>
+        public bool BackKilled => m_BackKilled;
+
         private readonly struct SavedBuff
         {
             public SavedBuff(Data.BuffDefinition definition, int stacks, int turns)
