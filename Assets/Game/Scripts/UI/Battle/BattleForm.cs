@@ -3712,7 +3712,43 @@ namespace Window.BattleForm
                 return result;
             }
 
-            var pool = new List<CardDefinition>(content.Cards);
+            // 初始牌（初始牌组里用到的）和诅咒/状态牌不参与奖励抽取，
+            // 另外设计者模式里取消勾选「出现在奖励」的卡也排除。
+            var starterIds = new HashSet<int>();
+            if (content.StarterDeck != null)
+            {
+                foreach (StarterDeckEntry entry in content.StarterDeck)
+                {
+                    if (entry != null)
+                    {
+                        starterIds.Add(entry.CardId);
+                    }
+                }
+            }
+
+            var pool = new List<CardDefinition>();
+            foreach (CardDefinition card in content.Cards)
+            {
+                if (card == null || card.RewardExcluded)
+                {
+                    continue;
+                }
+
+                // 只有「正面就是状态牌」的才是诅咒 / 状态牌；
+                // 很多正常卡是「翻面后变成疲惫/磨损」的状态背面，不能因此被排除
+                if (card.Front.Type == CardType.Status)
+                {
+                    continue;
+                }
+
+                if (starterIds.Contains(card.Id))
+                {
+                    continue;   // 初始牌不进奖励
+                }
+
+                pool.Add(card);
+            }
+
             for (int i = 0; i < 3 && pool.Count > 0; i++)
             {
                 int index = UnityEngine.Random.Range(0, pool.Count);

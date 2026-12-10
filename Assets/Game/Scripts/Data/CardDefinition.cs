@@ -168,6 +168,10 @@ namespace TurnCard.Game.Data
         [Tooltip("卡牌品质")]
         [SerializeField] private CardQuality m_Quality = CardQuality.Common;
 
+        [Tooltip("1 = 不会出现在战斗奖励里（初始牌、诅咒、特殊牌）。" +
+                 "设计者模式里对应「出现在奖励」勾选框的取消状态")]
+        [SerializeField] private int m_RewardExcluded;
+
         [SerializeField] private string m_FrontName = string.Empty;
         [SerializeField] private int m_FrontCost;
         [SerializeField] private CardType m_FrontType;
@@ -207,6 +211,9 @@ namespace TurnCard.Game.Data
 
         /// <summary>卡牌品质。</summary>
         public CardQuality Quality => m_Quality;
+
+        /// <summary>是否禁止出现在战斗奖励里（初始牌 / 诅咒 / 特殊牌为 true）。</summary>
+        public bool RewardExcluded => m_RewardExcluded != 0;
 
         public CardFace Front => new CardFace(m_FrontName, m_FrontCost, m_FrontType,
             m_FrontDamage, m_FrontArmor, m_FrontDescription, m_FrontEffects,

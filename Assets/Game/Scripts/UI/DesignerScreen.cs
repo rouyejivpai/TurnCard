@@ -129,6 +129,8 @@ namespace TurnCard.Game.UI
 
         private static readonly FieldDef[] CardFields =
         {
+            // 勾上 = 会出现在战斗奖励里；不勾 = 只作为初始牌 / 诅咒 / 特殊牌存在
+            new FieldDef("出现在奖励", "m_RewardExcluded", FieldKind.Toggle) { Invert = true },
             new FieldDef("品质", "m_Quality", FieldKind.Enum),
 
             new FieldDef("正面 · 名称", "m_FrontName", FieldKind.Text),
@@ -612,6 +614,11 @@ namespace TurnCard.Game.UI
                 if (m_ShowEnemies)
                 {
                     SetButtonCaptionDimmed(item, m_Enemies[i] != null && m_Enemies[i].Disabled);
+                }
+                else
+                {
+                    // 不进奖励的卡（初始牌 / 诅咒）在列表里同样淡化
+                    SetButtonCaptionDimmed(item, m_Cards[i] != null && m_Cards[i].RewardExcluded);
                 }
 
                 SetListItemArt(item, m_ShowEnemies ? m_Enemies[i].Front.Art : m_Cards[i].Front.Art);
