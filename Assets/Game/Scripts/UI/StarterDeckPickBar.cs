@@ -50,6 +50,17 @@ namespace TurnCard.Game.UI
             return bar;
         }
 
+        // ---- 尺寸都集中在这里，想调大调小只改这几个数（单位是 canvas 单位，
+        //      当前画布 1920×1080，1 单位 = 1.333 屏幕像素）----
+        private const float BoxWidth = 196f;      // 牌盒显示宽（canvas 单位）
+        private const float BoxAspect = 0.9f;     // 和美术 79×88 一致，避免留空白
+        private const float BoxBottomY = 150f;    // 底边离屏幕底部
+        private const float BoxSpacingX = 250f;   // 两个牌盒中心到中线的距离
+        private const float ButtonHeightY = 68f;  // 选择按钮底边
+        private const float LabelGap = 26f;       // 张数 → 盒顶 的间距
+
+        private static float BoxHeight => BoxWidth / BoxAspect;
+
         private void Build()
         {
             BattleContent content = Resources.Load<BattleContent>("BattleContent");
@@ -62,7 +73,7 @@ namespace TurnCard.Game.UI
             for (int i = 0; i < Presets.Length; i++)
             {
                 int preset = Presets[i];
-                float x = i == 0 ? -260f : 260f;
+                float x = i == 0 ? -BoxSpacingX : BoxSpacingX;
                 BuildBox(preset, x);
             }
         }
@@ -70,13 +81,13 @@ namespace TurnCard.Game.UI
         private void BuildBox(int preset, float x)
         {
             // 牌盒：底边贴桌面。美术是 79×88 的竖向精灵（正面平视、箱内露出牌堆），
-            // 槽位按 0.9 的竖向比例给，preserveAspect 不会留空白。
+            // 槽位按美术比例给，preserveAspect 不会留空白。
             var box = UiFactory.CreateRect(transform, "goDeckBox" + preset);
             box.anchorMin = new Vector2(0.5f, 0f);
             box.anchorMax = new Vector2(0.5f, 0f);
             box.pivot = new Vector2(0.5f, 0f);
-            box.sizeDelta = new Vector2(270f, 300f);
-            box.anchoredPosition = new Vector2(x, 150f);
+            box.sizeDelta = new Vector2(BoxWidth, BoxHeight);
+            box.anchoredPosition = new Vector2(x, BoxBottomY);
 
             var image = box.gameObject.AddComponent<Image>();
             image.raycastTarget = true;
@@ -96,14 +107,15 @@ namespace TurnCard.Game.UI
             int captured = preset;
             button.onClick.AddListener(() => ShowPreview(captured));
 
-            // 牌组名 + 张数（贴在牌盒上方，别挡住盒体）
+            // 牌组名 + 张数（贴在牌盒上方，别挡住盒体）——位置由盒高推出来
+            float boxTop = BoxBottomY + BoxHeight;
             UiFactory.CreateLabel(transform, "txtDeckName" + preset, DeckNameOf(preset),
                 34f, new Color(0.98f, 0.92f, 0.8f), new Vector2(420f, 44f),
-                new Vector2(0.5f, 0f), new Vector2(x, 516f));
+                new Vector2(0.5f, 0f), new Vector2(x, boxTop + LabelGap + 32f));
 
             UiFactory.CreateLabel(transform, "txtDeckCount" + preset, CardCountOf(preset) + " 张",
                 24f, new Color(0.82f, 0.76f, 0.68f), new Vector2(420f, 32f),
-                new Vector2(0.5f, 0f), new Vector2(x, 484f));
+                new Vector2(0.5f, 0f), new Vector2(x, boxTop + LabelGap));
 
             BuildPickButton(preset, x);
         }
@@ -115,7 +127,7 @@ namespace TurnCard.Game.UI
             go.anchorMax = new Vector2(0.5f, 0f);
             go.pivot = new Vector2(0.5f, 0f);
             go.sizeDelta = new Vector2(250f, 62f);
-            go.anchoredPosition = new Vector2(x, 68f);
+            go.anchoredPosition = new Vector2(x, ButtonHeightY);
 
             var image = go.gameObject.AddComponent<Image>();
             Sprite normal = Resources.Load<Sprite>(BtnNormalPath);
