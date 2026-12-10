@@ -18,8 +18,8 @@ namespace TurnCard.Game.UI
     public sealed class StarterDeckPickBar : MonoBehaviour
     {
         private const string BoxSpritePath = "Art/UI/Flow/deck_box_";
-        private const string BtnNormalPath = "Art/UI/Flow/btn_green";
-        private const string BtnHoverPath = "Art/UI/Flow/btn_green_hover";
+        private const string BtnNormalPath = "Art/UI/Flow/btn_wood";
+        private const string BtnHoverPath = "Art/UI/Flow/btn_wood_hover";
 
         private static readonly int[] Presets = { 1, 2 };
 

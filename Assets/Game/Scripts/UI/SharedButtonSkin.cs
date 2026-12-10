@@ -5,15 +5,18 @@ using UnityEngine.UI;
 namespace TurnCard.Game.UI
 {
     /// <summary>
-    /// 项目通用按钮外观：绿色凹凸底图 + 悬停金边。
+    /// 项目通用按钮外观：木质凹凸底图 + 悬停金边。
     ///
     /// 有些界面（结算、牌组列表）的按钮模板是预制体里一个**纯色矩形**，
     /// 这里在运行时把贴图换成与初始选牌界面同一套素材，不动预制体本身。
     /// </summary>
     public static class SharedButtonSkin
     {
-        public const string NormalPath = "Art/UI/Flow/btn_green";
-        public const string HoverPath = "Art/UI/Flow/btn_green_hover";
+        public const string NormalPath = "Art/UI/Flow/btn_wood";
+        public const string HoverPath = "Art/UI/Flow/btn_wood_hover";
+
+        /// <summary>木底上的文字用深墨色，白字对比度不够。</summary>
+        public static readonly Color InkColor = new Color(0.20f, 0.10f, 0.04f, 1f);
 
         private static Sprite s_Normal;
         private static Sprite s_Hover;
@@ -72,6 +75,13 @@ namespace TurnCard.Game.UI
                 state.selectedSprite = Normal;
                 state.disabledSprite = Normal;
                 button.spriteState = state;
+            }
+
+            // 木色底比绿色亮，白字会发糊，统一改用深墨色标题
+            var caption = button.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+            if (caption != null && button.interactable)
+            {
+                caption.color = InkColor;
             }
 
             AddHoverSwap(button.gameObject);
