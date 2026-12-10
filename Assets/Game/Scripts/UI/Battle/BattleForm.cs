@@ -243,6 +243,9 @@ namespace Window.BattleForm
                 s_IconSet = Resources.Load<IntentIconSet>("Config/IntentIconSet");
             }
 
+            // 格挡角标统一贴到血条左端（玩家 / 敌人同一套规格）
+            HpArmorBadge.Apply(m_ArmorRoot, m_ArmorText, hud.Find("goHpBar") as RectTransform);
+
             if (m_ArmorIcon != null && s_IconSet != null)
             {
                 // 护甲就用「防御意图」那张图标
@@ -372,7 +375,12 @@ namespace Window.BattleForm
                 Debug.LogWarning("[幕/场] 缺少牌匾素材 " + ActPlaquePath + "，暂用纯色底");
             }
 
-            plaque.raycastTarget = false;
+            // 场次板同时是「设置」入口：点一下弹出设置（和 Esc 同一个界面）
+            plaque.raycastTarget = true;
+            var badgeButton = badge.gameObject.AddComponent<Button>();
+            badgeButton.transition = Selectable.Transition.None;
+            badgeButton.targetGraphic = plaque;
+            badgeButton.onClick.AddListener(() => SettingsOverlay.Toggle());
 
             Sprite ornament = Resources.Load<Sprite>(ActOrnamentPath);
             CreateBadgeOrnament(badge, "imgActOrnamentLeft", ornament, new Vector2(0f, 0.5f),
@@ -3386,7 +3394,7 @@ namespace Window.BattleForm
                 m_RewardPicked = true;
                 CloseRewardSelection();
                 ShowRoutes();
-            });
+            }, true, null, true);
         }
 
         private void CloseRewardSelection()

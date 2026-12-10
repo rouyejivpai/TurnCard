@@ -299,6 +299,16 @@ namespace TurnCard.Game.UI
         public Button AddButton(string label, Action onClick, bool interactable = true,
             string iconResource = null)
         {
+            return AddButton(label, onClick, interactable, iconResource, false);
+        }
+
+        /// <summary>
+        /// sharedSkin = true 时用项目通用按钮底图（绿色凹凸 + 悬停金边），
+        /// 否则沿用预制体里那个纯色矩形。
+        /// </summary>
+        public Button AddButton(string label, Action onClick, bool interactable,
+            string iconResource, bool sharedSkin)
+        {
             if (btnTemplate == null)
             {
                 Debug.LogError("[CardGridScreen] 预制体缺少 btnTemplate，无法加按钮：" + label);
@@ -327,6 +337,11 @@ namespace TurnCard.Game.UI
             else if (onClick != null)
             {
                 button.onClick.AddListener(() => onClick());
+            }
+
+            if (sharedSkin)
+            {
+                SharedButtonSkin.Apply(button);
             }
 
             return button;

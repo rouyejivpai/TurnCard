@@ -22,10 +22,54 @@ namespace TurnCard.Game.UI
         /// <summary>点「返回游戏」时由开窗方挂上的关闭回调。</summary>
         public Action CloseRequested { get; set; }
 
+        /// <summary>设置面板底图（GPT 出图，410×320 像素风，运行时贴到 goPanel）。</summary>
+        private const string PanelArtPath = "Art/UI/Settings/settings_panel";
+
         protected override void OnShow()
         {
             // 预制体里的字体是生成当时写进去的，这里统一成当前全局字体
             UiFactory.EnsureFont(transform);
+
+            ApplyArt();
+        }
+
+        /// <summary>
+        /// 贴面板底图并把按钮换成项目通用素材。
+        /// 预制体本身不动（UIBind 生成物），全部在运行时赋值。
+        /// </summary>
+        private void ApplyArt()
+        {
+            Transform panel = transform.Find("goPanel");
+            Image panelImage = panel != null ? panel.GetComponent<Image>() : null;
+            if (panelImage != null)
+            {
+                Sprite sprite = Resources.Load<Sprite>(PanelArtPath);
+                if (sprite != null)
+                {
+                    panelImage.sprite = sprite;
+                    panelImage.color = Color.white;
+                    panelImage.type = Image.Type.Simple;
+                    panelImage.preserveAspect = false;
+                    panelImage.raycastTarget = true;
+                }
+            }
+
+            // goFrame 是预制体里的外框占位，新底图自带金框，隐藏掉避免叠两层边
+            Transform frame = transform.Find("goFrame");
+            if (frame != null)
+            {
+                var frameImage = frame.GetComponent<Image>();
+                if (frameImage != null)
+                {
+                    frameImage.enabled = false;
+                }
+            }
+
+            // 模板本身不显示（预制体里它是占位），克隆出来的按钮才套底图
+            if (btnTemplate != null)
+            {
+                btnTemplate.gameObject.SetActive(false);
+            }
         }
 
         public void SetTitle(string text)
@@ -70,6 +114,8 @@ namespace TurnCard.Game.UI
             {
                 caption.text = label;
             }
+
+            SharedButtonSkin.Apply(button);
 
             if (!interactable)
             {
