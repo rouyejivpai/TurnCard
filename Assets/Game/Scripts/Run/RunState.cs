@@ -90,13 +90,14 @@ namespace TurnCard.Game.Run
 
         // ---------------- 幕 / 场（新流程的进度单位） ----------------
         // 一幕 = 6 场：场 1~3 打怪（普通 / 精英）、场 4 商店、场 5 火堆、场 6 首领。
-        // 一局 3 幕，第 3 幕首领打完通关。
+        // 当前设定：一局就一幕 —— 打完第 1 幕首领即通关。
+        // 想恢复三幕流程，把 ActCount 改回 3 即可（其余逻辑都按这个常量走）。
 
         /// <summary>一幕的场数。</summary>
         public const int FloorsPerAct = 6;
 
-        /// <summary>一局的幕数。</summary>
-        public const int ActCount = 3;
+        /// <summary>一局的幕数。1 = 打完第一幕首领就通关。</summary>
+        public const int ActCount = 1;
 
         /// <summary>每一幕里「只刷普通 / 精英」的战斗场数（场 1~3）。</summary>
         public const int BattleFloorsPerAct = 3;
