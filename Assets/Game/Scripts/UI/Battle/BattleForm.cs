@@ -243,9 +243,6 @@ namespace Window.BattleForm
                 s_IconSet = Resources.Load<IntentIconSet>("Config/IntentIconSet");
             }
 
-            // 格挡角标统一贴到血条左端（玩家 / 敌人同一套规格）
-            HpArmorBadge.Apply(m_ArmorRoot, m_ArmorText, hud.Find("goHpBar") as RectTransform);
-
             if (m_ArmorIcon != null && s_IconSet != null)
             {
                 // 护甲就用「防御意图」那张图标

@@ -327,12 +327,6 @@ namespace TurnCard.Game.UI
                 m_ArmorText.text = armor.ToString();
             }
 
-            if (m_ArmorRoot != null)
-            {
-                RectTransform vmBar = m_HpClip != null ? m_HpClip.parent as RectTransform : null;
-                HpArmorBadge.Apply(m_ArmorRoot, m_ArmorText, vmBar);
-            }
-
             if (m_NameText != null)
             {
                 m_NameText.text = name ?? string.Empty;
@@ -917,44 +911,8 @@ namespace TurnCard.Game.UI
                 return;
             }
 
-            if (m_ArmorIcon == null)
-            {
-                Transform existing = m_ArmorRoot.transform.Find("imgArmorIcon");
-                m_ArmorIcon = existing != null ? existing.GetComponent<Image>() : null;
-            }
-
-            if (m_ArmorIcon == null)
-            {
-                var go = new GameObject("imgArmorIcon", typeof(RectTransform), typeof(Image));
-                var rect = (RectTransform)go.transform;
-                rect.SetParent(m_ArmorRoot.transform, false);
-                rect.anchorMin = new Vector2(0f, 0.5f);
-                rect.anchorMax = new Vector2(0f, 0.5f);
-                rect.pivot = new Vector2(0f, 0.5f);
-                rect.sizeDelta = new Vector2(24f, 24f);
-                rect.anchoredPosition = new Vector2(3f, 0f);
-
-                m_ArmorIcon = go.GetComponent<Image>();
-                m_ArmorIcon.raycastTarget = false;
-                m_ArmorIcon.preserveAspect = true;
-
-                // 数字挪到图标右边，别压在盾牌上；底框加宽一点
-                if (m_ArmorText != null)
-                {
-                    var textRect = (RectTransform)m_ArmorText.transform;
-                    textRect.anchorMin = new Vector2(0f, 0f);
-                    textRect.anchorMax = new Vector2(1f, 1f);
-                    textRect.offsetMin = new Vector2(27f, 0f);
-                    textRect.offsetMax = new Vector2(-1f, 0f);
-                }
-
-                var rootRect = (RectTransform)m_ArmorRoot.transform;
-                rootRect.sizeDelta = new Vector2(rootRect.sizeDelta.x + 24f, rootRect.sizeDelta.y);
-            }
-
-            // 统一规格：角标贴到血条左端（和玩家 HUD 同一套），数字框够放两位
-            RectTransform hpBar = m_HpClip != null ? m_HpClip.parent as RectTransform : null;
-            HpArmorBadge.Apply(m_ArmorRoot, m_ArmorText, hpBar);
+            // 图标节点现在就在预制体里（goArmor/imgArmorIcon），这里不再创建或改尺寸，
+            // 否则会覆盖在 Inspector 里手调好的位置和字号。
 
             if (m_ArmorIcon != null && m_ArmorIcon.sprite == null)
             {
