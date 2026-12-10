@@ -69,13 +69,13 @@ namespace TurnCard.Game.UI
 
         private void BuildBox(int preset, float x)
         {
-            // 牌盒：底边贴桌面。美术是 72×56 的竖长敞口木箱
-            // （第一版那张的透视：微微俯视、能看到箱内牌堆），按 0.73 的竖向比例给尺寸。
+            // 牌盒：底边贴桌面。美术是 88×88 的正方形精灵（3/4 视角微微放平了一点），
+            // 这里给一个正方形槽位，preserveAspect 不会留空白。
             var box = UiFactory.CreateRect(transform, "goDeckBox" + preset);
             box.anchorMin = new Vector2(0.5f, 0f);
             box.anchorMax = new Vector2(0.5f, 0f);
             box.pivot = new Vector2(0.5f, 0f);
-            box.sizeDelta = new Vector2(286f, 391f);
+            box.sizeDelta = new Vector2(286f, 286f);
             box.anchoredPosition = new Vector2(x, 150f);
 
             var image = box.gameObject.AddComponent<Image>();
@@ -99,11 +99,11 @@ namespace TurnCard.Game.UI
             // 牌组名 + 张数（贴在牌盒上方，别挡住盒体）
             UiFactory.CreateLabel(transform, "txtDeckName" + preset, DeckNameOf(preset),
                 34f, new Color(0.98f, 0.92f, 0.8f), new Vector2(420f, 44f),
-                new Vector2(0.5f, 0f), new Vector2(x, 600f));
+                new Vector2(0.5f, 0f), new Vector2(x, 512f));
 
             UiFactory.CreateLabel(transform, "txtDeckCount" + preset, CardCountOf(preset) + " 张",
                 24f, new Color(0.82f, 0.76f, 0.68f), new Vector2(420f, 32f),
-                new Vector2(0.5f, 0f), new Vector2(x, 568f));
+                new Vector2(0.5f, 0f), new Vector2(x, 480f));
 
             BuildPickButton(preset, x);
         }
