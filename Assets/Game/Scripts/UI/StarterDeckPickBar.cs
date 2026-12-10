@@ -24,7 +24,7 @@ namespace TurnCard.Game.UI
         private static readonly int[] Presets = { 1, 2 };
 
         private Action<int> m_OnPicked;
-        private PilePanel m_Preview;
+        private CardListViewScreen m_ListView;
         private readonly List<StarterDeckEntry> m_Entries = new List<StarterDeckEntry>();
         private bool m_Picked;
 
@@ -65,8 +65,6 @@ namespace TurnCard.Game.UI
                 float x = i == 0 ? -260f : 260f;
                 BuildBox(preset, x);
             }
-
-            BuildPreview();
         }
 
         private void BuildBox(int preset, float x)
@@ -148,25 +146,15 @@ namespace TurnCard.Game.UI
             trigger.triggers.Add(entry);
         }
 
-        private void BuildPreview()
-        {
-            m_Preview = PilePanel.Create(transform);
-            if (m_Preview == null)
-            {
-                return;
-            }
-
-            m_Preview.gameObject.SetActive(false);
-        }
-
+        /// <summary>
+        /// 点牌盒看这套牌：直接用局内「抽牌堆 / 弃牌堆 / 牌组」同一个窗口
+        /// （<see cref="CardListViewScreen"/>），不再自己拼一个面板。
+        /// </summary>
         private void ShowPreview(int preset)
         {
-            if (m_Preview == null)
-            {
-                return;
-            }
+            ClosePreview();
 
-            var cards = new List<CardInstance>();
+            var cards = new List<CardDefinition>();
             foreach (StarterDeckEntry entry in m_Entries)
             {
                 if (entry == null || entry.Preset != preset || entry.Count <= 0)
@@ -182,35 +170,36 @@ namespace TurnCard.Game.UI
 
                 for (int i = 0; i < entry.Count; i++)
                 {
-                    cards.Add(new CardInstance(definition));
+                    cards.Add(definition);
                 }
             }
 
-            m_Preview.Show(DeckNameOf(preset), cards, true);
-            m_Preview.transform.SetAsLastSibling();
-
-            // Show() 会把根节点重新拉满，所以位移必须放在 Show 之后。
-            // 根节点是拉伸的、内容在固定尺寸的 "Panel" 子节点里，挪 Panel 才有效。
-            Transform panel = m_Preview.transform.Find("Panel");
-            if (panel is RectTransform panelRect)
+            var screen = TurnCard.Game.UIHost.Shared.Open<CardListViewScreen>(CardListViewScreen.ResourcePath);
+            if (screen == null)
             {
-                panelRect.anchoredPosition = new Vector2(0f, -64f);
+                return;
             }
 
-            // 卡牌流是 ScrollRect：强制滚到顶部，否则第一行会停在视口外
-            var scroll = m_Preview.GetComponentInChildren<ScrollRect>(true);
-            if (scroll != null)
+            m_ListView = screen;
+            screen.SetHeader(DeckNameOf(preset), "共 " + cards.Count + " 张");
+            screen.OnCloseRequested = ClosePreview;
+            screen.ShowCards(cards, null);
+        }
+
+        private void ClosePreview()
+        {
+            if (m_ListView == null)
             {
-                scroll.verticalNormalizedPosition = 1f;
+                return;
             }
 
-            foreach (Transform child in m_Preview.GetComponentsInChildren<Transform>(true))
+            var form = m_ListView.GetComponent<UnityGameFramework.Runtime.UIForm>();
+            if (form != null)
             {
-                if (child.name == "Title")
-                {
-                    child.gameObject.SetActive(false);
-                }
+                TurnCard.Game.UIHost.Shared.Close(form);
             }
+
+            m_ListView = null;
         }
 
         private void Pick(int preset)
@@ -224,11 +213,7 @@ namespace TurnCard.Game.UI
             Action<int> callback = m_OnPicked;
             m_OnPicked = null;
 
-            if (m_Preview != null)
-            {
-                Destroy(m_Preview.gameObject);
-                m_Preview = null;
-            }
+            ClosePreview();
 
             Destroy(gameObject);
             callback?.Invoke(preset);
