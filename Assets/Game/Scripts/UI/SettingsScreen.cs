@@ -54,6 +54,7 @@ namespace TurnCard.Game.UI
                 }
             }
 
+
             // goFrame 是预制体里的外框占位，新底图自带金框，隐藏掉避免叠两层边
             Transform frame = transform.Find("goFrame");
             if (frame != null)

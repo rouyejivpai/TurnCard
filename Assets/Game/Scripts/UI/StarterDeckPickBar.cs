@@ -134,8 +134,10 @@ namespace TurnCard.Game.UI
             Sprite hover = Resources.Load<Sprite>(BtnHoverPath);
             image.sprite = normal;
             image.raycastTarget = true;
+            image.type = Image.Type.Sliced;                 // 九宫格底图
+            image.pixelsPerUnitMultiplier = 1f;
 
-            UiFactory.CreateLabel(go, "txtPick", "选择这套", 28f, Color.white,
+            UiFactory.CreateLabel(go, "txtPick", "选择这套", 28f, new Color(0.98f, 0.92f, 0.80f),
                 new Vector2(250f, 62f), new Vector2(0.5f, 0.5f), Vector2.zero);
 
             var button = go.gameObject.AddComponent<Button>();

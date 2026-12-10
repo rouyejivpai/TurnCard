@@ -15,8 +15,8 @@ namespace TurnCard.Game.UI
         public const string NormalPath = "Art/UI/Flow/btn_wood";
         public const string HoverPath = "Art/UI/Flow/btn_wood_hover";
 
-        /// <summary>木底上的文字用深墨色，白字对比度不够。</summary>
-        public static readonly Color InkColor = new Color(0.20f, 0.10f, 0.04f, 1f);
+        /// <summary>深色木底上用浅色字（项目里的 menu_btn 是深棕 + 金边）。</summary>
+        public static readonly Color InkColor = new Color(0.98f, 0.92f, 0.80f, 1f);
 
         private static Sprite s_Normal;
         private static Sprite s_Hover;
@@ -60,8 +60,9 @@ namespace TurnCard.Game.UI
             {
                 image.sprite = Normal;
                 image.color = Color.white;
-                image.type = Image.Type.Simple;
+                image.type = Image.Type.Sliced;   // 九宫格：拉宽时不拉伸边角
                 image.preserveAspect = false;
+                image.pixelsPerUnitMultiplier = 1f;
                 image.raycastTarget = true;
             }
 
