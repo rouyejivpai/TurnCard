@@ -3234,6 +3234,7 @@ namespace Window.BattleForm
             m_RewardScreen = screen;
             m_RewardPicked = false;
 
+            screen.SetBackground("Art/UI/Flow/bg_reward");
             screen.SetHeader("战斗胜利",
                 $"获得 {goldReward} 金币    当前金币 {run.Gold}",
                 "点击一张牌拿走；也可以跳过");
