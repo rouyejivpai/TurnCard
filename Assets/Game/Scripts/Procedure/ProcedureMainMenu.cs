@@ -44,15 +44,9 @@ namespace TurnCard.Game.Procedure
                 // 新开一局：旧存档作废，避免「继续游戏」读到上一局
                 SaveSystem.DeleteSave();
 
-                // 先在关着的幕布前选一套初始牌组，选完再进现有流程
-                StarterDeckPickerOverlay.Show(screen.transform, preset =>
-                {
-                    RunState.NewRun(preset);
-
-                    // 选关不再用独立的地图界面：直接进战斗界面，先显示路线选项
-                    Window.BattleForm.BattleForm.PendingRouteSelect = true;
-                    ChangeState<ProcedureBattle>(procedureOwner);
-                });
+                // 进战斗界面后先在关着的幕布前选初始牌组，选完才开始建这一局
+                Window.BattleForm.BattleForm.PendingStarterSelect = true;
+                ChangeState<ProcedureBattle>(procedureOwner);
             });
 
             screen.AddButton("卡牌图鉴", OpenCodex);

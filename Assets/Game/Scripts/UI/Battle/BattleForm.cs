@@ -45,6 +45,12 @@ namespace Window.BattleForm
         public static bool PendingRouteSelect;
 
         /// <summary>
+        /// 「开始新游戏」进来时先选初始牌组：幕布关着、桌上摆两个牌盒，选完再建这一局。
+        /// 和 <see cref="PendingRouteSelect"/> 一样是一次性开关。
+        /// </summary>
+        public static bool PendingStarterSelect;
+
+        /// <summary>
         /// 商店 / 火堆这类「不改战斗、只在舞台区摆内容」的流程用这个挂入口。
         /// 设置后在 OnShow 里被调用一次（参数是窗口本身），不会进入战斗。
         /// </summary>
@@ -498,6 +504,13 @@ namespace Window.BattleForm
             }
 
             // 「开始新游戏」走选关：先只显示路线选项，选中战斗节点才开打
+            if (PendingStarterSelect)
+            {
+                PendingStarterSelect = false;
+                BeginStarterSelect();
+                return;
+            }
+
             if (PendingRouteSelect)
             {
                 PendingRouteSelect = false;
@@ -506,6 +519,92 @@ namespace Window.BattleForm
             }
 
             StartBattle();
+        }
+
+        /// <summary>
+        /// 开局选初始牌组：幕布关着，桌上摆两个牌盒，选完才开始建这一局。
+        /// 选完直接进路线选择（新局的第一步就是选关），和原来的「开始新游戏」一致。
+        /// </summary>
+        private void BeginStarterSelect()
+        {
+            CurtainView.CloseAll();
+
+            // 桌上只留牌盒：手牌 / 敌人 / 玩家血条 / 结束回合 / 状态文字都先收起来
+            if (m_HandRoot != null)
+            {
+                m_HandRoot.gameObject.SetActive(false);
+            }
+
+            if (m_EnemyArea != null)
+            {
+                m_EnemyArea.gameObject.SetActive(false);
+            }
+
+            if (btnEndTurn != null)
+            {
+                btnEndTurn.gameObject.SetActive(false);
+            }
+
+            Transform playerHud = m_FormRect != null ? m_FormRect.Find("goPlayerHud") : null;
+            if (playerHud != null)
+            {
+                playerHud.gameObject.SetActive(false);
+            }
+
+            // 能量球也是战斗态的东西，选牌阶段先收起来
+            Transform energy = m_FormRect != null ? m_FormRect.Find("energy") : null;
+            if (energy != null)
+            {
+                energy.gameObject.SetActive(false);
+            }
+
+            if (txtStatus != null)
+            {
+                txtStatus.text = string.Empty;
+            }
+
+            // 提示文字本来在屏幕中间，会和牌盒打架；挪到上方
+            if (txtHint != null)
+            {
+                txtHint.text = "选择一套初始牌组开始这一局";
+                var hintRect = txtHint.rectTransform;
+                hintRect.anchorMin = new Vector2(0.5f, 1f);
+                hintRect.anchorMax = new Vector2(0.5f, 1f);
+                hintRect.pivot = new Vector2(0.5f, 1f);
+                hintRect.anchoredPosition = new Vector2(0f, -120f);
+            }
+
+            StarterDeckPickBar.Create(m_FormRect, preset =>
+            {
+                if (m_HandRoot != null)
+                {
+                    m_HandRoot.gameObject.SetActive(true);
+                }
+
+                if (m_EnemyArea != null)
+                {
+                    m_EnemyArea.gameObject.SetActive(true);
+                }
+
+                if (btnEndTurn != null)
+                {
+                    btnEndTurn.gameObject.SetActive(true);
+                }
+
+                if (playerHud != null)
+                {
+                    playerHud.gameObject.SetActive(true);
+                }
+
+                if (energy != null)
+                {
+                    energy.gameObject.SetActive(true);
+                }
+
+                // 选的是哪套就按哪套开局，然后进选关
+                TurnCard.Game.Run.RunState.NewRun(preset);
+                EnterRouteSelect();
+            });
         }
 
         private void EnsureFonts()
