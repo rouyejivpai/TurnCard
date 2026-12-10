@@ -3310,7 +3310,14 @@ namespace TurnCard.Game.UI
 
             if (entry == null)
             {
-                entry = new StarterEntryEdit { CardId = cardId, Count = 1 };
+                // 必须带上当前预设：漏了 Preset 就会默认成 1，导致「在预设 2 里加牌却存到预设 1」
+                entry = new StarterEntryEdit
+                {
+                    CardId = cardId,
+                    Count = 1,
+                    Preset = m_StarterPreset,
+                    DeckName = StarterPresetName(m_StarterPreset),
+                };
                 m_StarterEntries.Add(entry);
                 m_StarterEntries.Sort((a, b) => a.CardId.CompareTo(b.CardId));
             }
