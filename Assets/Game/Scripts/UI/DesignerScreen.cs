@@ -3120,6 +3120,19 @@ namespace TurnCard.Game.UI
                 }
             }
 
+            // 当前这套还没加载（比如刚切过去）时，从数据表里查一次
+            var content = Resources.Load<BattleContent>("BattleContent");
+            if (content != null && content.StarterDeck != null)
+            {
+                foreach (StarterDeckEntry entry in content.StarterDeck)
+                {
+                    if (entry != null && entry.Preset == preset && !string.IsNullOrEmpty(entry.DeckName))
+                    {
+                        return entry.DeckName;
+                    }
+                }
+            }
+
             return "预设 " + preset;
         }
 
@@ -3162,7 +3175,13 @@ namespace TurnCard.Game.UI
         /// <summary>可配置的预设套数（分页数量）。</summary>
         private const int StarterPresetCount = 2;
 
-        /// <summary>切到另一套预设：先把当前这套的改动落盘，再按新预设重载。</summary>
+        /// <summary>
+        /// 切到另一套预设。
+        ///
+        /// 当前这套有未保存改动时，走**完整的 Save()** 而不是只调 ApplyStarterChanges：
+        /// 后者不会刷新 BattleContent、也不会处理其它页签的待保存改动，
+        /// 以前就因此出现过「切了预设之后两套数据对不上」的问题。
+        /// </summary>
         private void SwitchStarterPreset(int preset)
         {
             if (preset == m_StarterPreset)
@@ -3170,15 +3189,16 @@ namespace TurnCard.Game.UI
                 return;
             }
 
-            if (m_StarterDirty)
+            if (m_StarterDirty || m_DeletedStarter.Count > 0)
             {
-                ApplyStarterChanges();
+                Save();
             }
 
             m_StarterPreset = preset;
             m_StarterLoaded = false;
             LoadStarterEntries();
             BuildStarterPage();
+            SetStatus("已切到「" + StarterPresetName(preset) + "」，改完记得点保存");
         }
 
         private void BuildStarterPool()
@@ -3772,7 +3792,11 @@ namespace TurnCard.Game.UI
                 SetIntProperty(serialized, "m_CardId", edit.CardId);
                 SetIntProperty(serialized, "m_Count", Mathf.Max(1, edit.Count));
                 SetIntProperty(serialized, "m_Preset", edit.Preset <= 0 ? 1 : edit.Preset);
-                SetStringProperty(serialized, "m_DeckName", edit.DeckName ?? string.Empty);
+                // 名字不能写空：写空的话这套牌在界面里就会显示成「预设 N」
+                string deckName = string.IsNullOrEmpty(edit.DeckName)
+                    ? StarterPresetName(edit.Preset <= 0 ? 1 : edit.Preset)
+                    : edit.DeckName;
+                SetStringProperty(serialized, "m_DeckName", deckName);
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(edit.Asset);
                 changed++;
@@ -3912,7 +3936,12 @@ namespace TurnCard.Game.UI
                 message += " / " + intentChanges + " 条怪物意图";
             }
 
-            SetStatus(message + "；立即生效");
+            // 设计者只写 SO 资产，不回写 DataTables/*.xlsx；
+            // 下次跑「生成 SO」会按表重建，这些改动会被覆盖 —— 必须提醒。
+            message += "；立即生效（注意：没有写回 DataTables/StarterDeck.xlsx，" +
+                       "下次「生成 SO」会用表里的内容覆盖）";
+
+            SetStatus(message);
         }
 
         /// <summary>把字段编辑写进对应资产，返回改动的对象数。</summary>
