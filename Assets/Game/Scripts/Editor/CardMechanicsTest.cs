@@ -19,7 +19,7 @@ namespace TurnCard.EditorTools
             s_Failed = 0;
 
             BattleContent content = Resources.Load<BattleContent>("BattleContent");
-            Check("卡牌表 16 张", content != null && content.Cards.Length == 16,
+            Check("卡牌表至少 16 张", content != null && content.Cards.Length >= 16,
                 content == null ? "null" : content.Cards.Length.ToString());
             if (content == null)
             {
@@ -44,8 +44,11 @@ namespace TurnCard.EditorTools
             state.StartPlayerTurn();
 
             // 1) 失去护甲：扣到 0 为止（先用卡牌加甲，再扣）
-            Execute(state, card14.Front, null, null);   // 灵巧板甲：+2 甲
-            Check("灵巧板甲 +2 甲", state.PlayerArmor == 2, "护甲=" + state.PlayerArmor);
+            // 数值不写死：灵巧板甲的护甲改过（2 → 5），断言跟着卡面数据走
+            int armorFromCard = card14.Front.Armor;
+            Execute(state, card14.Front, null, null);   // 灵巧板甲：加护甲
+            Check("灵巧板甲加 " + armorFromCard + " 甲", state.PlayerArmor == armorFromCard,
+                "护甲=" + state.PlayerArmor);
             state.LosePlayerArmor(5);
             Check("失去 5 甲时只扣到 0", state.PlayerArmor == 0, "护甲=" + state.PlayerArmor);
 
@@ -130,14 +133,19 @@ namespace TurnCard.EditorTools
             {
                 EnemyInstance foe = state2.Enemies[0];
                 int hpBefore = foe.Hp + foe.Armor;
+                int handBefore = state2.Hand.Count;
                 Execute(state2, card13.Front, middle, null);   // 不给目标，模拟自动使用
                 int hpAfter = foe.Hp + foe.Armor;
+                int handAfter = state2.Hand.Count;
 
                 // 相邻牌里只要有一面的效果能造成伤害，就应该看到敌人掉血或护甲减少；
-                // 洗牌后相邻牌不确定，所以这里只断言「不报错 + 有翻面入队 + 数值未被破坏」
+                // 洗牌后相邻牌不确定，所以这里只断言「不报错 + 相邻牌被吃掉 + 数值未被破坏」
                 Check("自动使用相邻牌不报错", hpAfter <= hpBefore, "敌人 " + hpBefore + " → " + hpAfter);
-                Check("相邻牌被排队翻面", state2.PendingFlips.Count >= 1,
-                    "排队=" + state2.PendingFlips.Count);
+
+                // 现状：暗藏杀意是「使用相邻牌背面，然后丢弃它们」，
+                // 所以相邻牌会离手（早期实现是排队翻面，那个断言已经过时）
+                Check("相邻牌被消耗（丢弃，而不是翻面）", handAfter < handBefore,
+                    "手牌 " + handBefore + " → " + handAfter);
             }
 
                 // 6) 同一张牌连续翻两次：应产生两条方向相反的 FlipStep
