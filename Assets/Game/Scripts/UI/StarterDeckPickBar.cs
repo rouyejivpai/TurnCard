@@ -69,13 +69,14 @@ namespace TurnCard.Game.UI
 
         private void BuildBox(int preset, float x)
         {
-            // 牌盒：底边贴桌面，摆在桌子中间偏下（屏幕下方）
+            // 牌盒：底边贴桌面。新美术是 4:3 的敞口箱（64×48 低分辨率），
+            // 所以这里按横向比例给尺寸，preserveAspect 不会留太多空白。
             var box = UiFactory.CreateRect(transform, "goDeckBox" + preset);
             box.anchorMin = new Vector2(0.5f, 0f);
             box.anchorMax = new Vector2(0.5f, 0f);
             box.pivot = new Vector2(0.5f, 0f);
-            box.sizeDelta = new Vector2(240f, 304f);
-            box.anchoredPosition = new Vector2(x, 168f);
+            box.sizeDelta = new Vector2(300f, 225f);
+            box.anchoredPosition = new Vector2(x, 150f);
 
             var image = box.gameObject.AddComponent<Image>();
             image.raycastTarget = true;
@@ -98,11 +99,11 @@ namespace TurnCard.Game.UI
             // 牌组名 + 张数（贴在牌盒上方，别挡住盒体）
             UiFactory.CreateLabel(transform, "txtDeckName" + preset, DeckNameOf(preset),
                 34f, new Color(0.98f, 0.92f, 0.8f), new Vector2(420f, 44f),
-                new Vector2(0.5f, 0f), new Vector2(x, 512f));
+                new Vector2(0.5f, 0f), new Vector2(x, 424f));
 
             UiFactory.CreateLabel(transform, "txtDeckCount" + preset, CardCountOf(preset) + " 张",
                 24f, new Color(0.82f, 0.76f, 0.68f), new Vector2(420f, 32f),
-                new Vector2(0.5f, 0f), new Vector2(x, 480f));
+                new Vector2(0.5f, 0f), new Vector2(x, 392f));
 
             BuildPickButton(preset, x);
         }
@@ -114,7 +115,7 @@ namespace TurnCard.Game.UI
             go.anchorMax = new Vector2(0.5f, 0f);
             go.pivot = new Vector2(0.5f, 0f);
             go.sizeDelta = new Vector2(250f, 62f);
-            go.anchoredPosition = new Vector2(x, 88f);
+            go.anchoredPosition = new Vector2(x, 68f);
 
             var image = go.gameObject.AddComponent<Image>();
             Sprite normal = Resources.Load<Sprite>(BtnNormalPath);
