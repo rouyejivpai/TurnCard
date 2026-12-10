@@ -327,6 +327,12 @@ namespace TurnCard.Game.UI
                 m_ArmorText.text = armor.ToString();
             }
 
+            if (m_ArmorRoot != null)
+            {
+                RectTransform vmBar = m_HpClip != null ? m_HpClip.parent as RectTransform : null;
+                HpArmorBadge.Apply(m_ArmorRoot, m_ArmorText, vmBar);
+            }
+
             if (m_NameText != null)
             {
                 m_NameText.text = name ?? string.Empty;
@@ -945,6 +951,10 @@ namespace TurnCard.Game.UI
                 var rootRect = (RectTransform)m_ArmorRoot.transform;
                 rootRect.sizeDelta = new Vector2(rootRect.sizeDelta.x + 24f, rootRect.sizeDelta.y);
             }
+
+            // 统一规格：角标贴到血条左端（和玩家 HUD 同一套），数字框够放两位
+            RectTransform hpBar = m_HpClip != null ? m_HpClip.parent as RectTransform : null;
+            HpArmorBadge.Apply(m_ArmorRoot, m_ArmorText, hpBar);
 
             if (m_ArmorIcon != null && m_ArmorIcon.sprite == null)
             {
