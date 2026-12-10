@@ -100,8 +100,10 @@ namespace TurnCard.Game.UI
             EnemyForm form = enemy.Definition.GetForm(side);
             EnemyDeathRule rule = enemy.EffectiveDeathRule;
 
-            // 翻面后血量：共享血条跟当前一致；其它规则按「换面时登场的那一管血」
-            int hp = rule == EnemyDeathRule.SharedHp ? enemy.Hp : form.MaxHp;
+            // 翻面后血量：共享血条跟当前一致；其它规则按敌人的 FlipHpMode 算
+            // （Own = 新面满血 / Inherit = 继承当前血量 / Ratio = 新面满血 × 比例），
+            // 和 EnemyInstance.ResolveFlipHp 保持同一套语义，否则预览会和真翻面不一致。
+            int hp = PreviewFlipHp(enemy, form);
 
             var preview = new EnemyInstance(enemy.Definition);
             preview.SetPreviewState(side, hp, enemy.Armor);
@@ -164,6 +166,35 @@ namespace TurnCard.Game.UI
             m_Root.SetAsLastSibling();
             PlaceNear(cardRect);
             PlayPop();
+        }
+
+        /// <summary>
+        /// 预览用的「翻面后血量」。必须和 <see cref="EnemyInstance"/> 里的翻面逻辑一致：
+        /// 共享血量 → 血条不动；Own → 新面满血；Inherit → 继承当前；Ratio → 满血 × 比例。
+        /// </summary>
+        private static int PreviewFlipHp(EnemyInstance enemy, EnemyForm form)
+        {
+            if (enemy == null || enemy.Definition == null)
+            {
+                return 0;
+            }
+
+            if (enemy.EffectiveDeathRule == EnemyDeathRule.SharedHp)
+            {
+                return enemy.Hp;
+            }
+
+            switch (enemy.Definition.FlipHpMode)
+            {
+                case EnemyFlipHpMode.Own:
+                    return form.MaxHp;
+
+                case EnemyFlipHpMode.Inherit:
+                    return Mathf.Max(1, enemy.Hp);
+
+                default:
+                    return Mathf.Max(1, Mathf.RoundToInt(form.MaxHp * enemy.Definition.FlipHpRatio));
+            }
         }
 
         /// <summary>把形态初始 buff（"id:层数:回合"）挂到预览实例上。</summary>
