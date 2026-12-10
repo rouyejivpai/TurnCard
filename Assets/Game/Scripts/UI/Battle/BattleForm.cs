@@ -220,7 +220,26 @@ namespace Window.BattleForm
                 : hud.Find("goHpBar/txtHp").GetComponent<TextMeshProUGUI>();
             m_BuffArea = hud.Find("goBuffArea") as RectTransform;
 
+            // 护甲徽标：早期版本直接挂在 goPlayerHud 下，现在挪到了 goHpBar 里（方便手调位置），
+            // 两处都认，最后再兜一次递归找，避免预制体再挪就静默丢显示。
             Transform armor = hud.Find("goArmor");
+            if (armor == null)
+            {
+                armor = hud.Find("goHpBar/goArmor");
+            }
+
+            if (armor == null)
+            {
+                foreach (Transform child in hud.GetComponentsInChildren<Transform>(true))
+                {
+                    if (child.name == "goArmor")
+                    {
+                        armor = child;
+                        break;
+                    }
+                }
+            }
+
             if (armor == null)
             {
                 Debug.LogError("[战斗] goPlayerHud 下缺少 goArmor（护甲徽标），" +
