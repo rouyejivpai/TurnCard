@@ -230,7 +230,7 @@ MonoBehaviour:
   m_PostEnabled: 0
   m_Preset: 0
   m_Hotkeys: 1
-  m_ShowHud: 1
+  m_ShowHud: 0
   m_ScanlineDensity: 0.5
   m_ScanlineStrength: 0.3
   m_GrilleStrength: 0.08

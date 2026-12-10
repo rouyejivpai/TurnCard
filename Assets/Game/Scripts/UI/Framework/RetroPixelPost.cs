@@ -67,7 +67,10 @@ namespace TurnCard.Game.UI
 
         [Header("热键")]
         [SerializeField] private bool m_Hotkeys = true;
-        [SerializeField] private bool m_ShowHud = true;
+
+        // 左上角那行「预设=… [F9] 开关 [F10] 换预设」默认不再画。
+        // 需要调试时把这一项勾上即可，热键本身不受影响。
+        [SerializeField] private bool m_ShowHud = false;
 
         [Header("L1 扫描线 / 荫罩")]
         [SerializeField, Range(0.05f, 2f)] private float m_ScanlineDensity = 0.5f;
@@ -501,22 +504,8 @@ namespace TurnCard.Game.UI
 
         // ---------------- 调试 HUD ----------------
 
-        private void OnGUI()
-        {
-            if (!m_ShowHud)
-            {
-                return;
-            }
-
-            var style = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 14,
-                normal = { textColor = m_PostEnabled ? new Color(0.55f, 1f, 0.6f) : new Color(1f, 1f, 1f, 0.75f) },
-            };
-
-            string state = m_PostEnabled ? "ON " : "OFF";
-            GUI.Label(new Rect(12f, 10f, 620f, 24f),
-                "RetroPixelPost: " + state + "   预设=" + m_Preset + "   [F9] 开关  [F10] 换预设", style);
-        }
+        // 左上角原来会画一行「RetroPixelPost: OFF 预设=0 [F9] 开关 [F10] 换预设」，
+        // 正式玩的时候太碍眼，直接去掉绘制。热键（F9 / F10）仍然有效。
+        // 需要临时看状态时，用 F9 开关一眼就能从画面上判断当前是否开启。
     }
 }
