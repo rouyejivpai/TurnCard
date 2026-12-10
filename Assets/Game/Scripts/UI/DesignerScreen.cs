@@ -101,12 +101,14 @@ namespace TurnCard.Game.UI
             public int Index;
         }
 
-        /// <summary>初始卡组里的一条：卡牌 id + 张数。保存时对应一个 StarterDeckEntry 资产。</summary>
+        /// <summary>初始卡组里的一条：卡牌 id + 张数 + 属于第几套预设。保存时对应一个 StarterDeckEntry 资产。</summary>
         private sealed class StarterEntryEdit
         {
             public StarterDeckEntry Asset;
             public int CardId;
             public int Count;
+            public int Preset = 1;
+            public string DeckName;
         }
 
         /// <summary>一条怪物意图。资产可能还没落盘（新增时用内存对象，保存时才 CreateAsset）。</summary>
@@ -3051,7 +3053,7 @@ namespace TurnCard.Game.UI
             {
                 foreach (StarterDeckEntry entry in content.StarterDeck)
                 {
-                    if (entry == null)
+                    if (entry == null || entry.Preset != m_StarterPreset)
                     {
                         continue;
                     }
@@ -3061,6 +3063,8 @@ namespace TurnCard.Game.UI
                         Asset = entry,
                         CardId = entry.CardId,
                         Count = Mathf.Max(1, entry.Count),
+                        Preset = entry.Preset,
+                        DeckName = entry.DeckName,
                     });
                 }
             }
@@ -3096,9 +3100,85 @@ namespace TurnCard.Game.UI
                 return;
             }
 
+            BuildStarterPresetTabs();
             BuildStarterPool();
             BuildStarterDeck();
             SetStatus("点左侧卡牌加入一张，点右侧卡牌移出一张 · 保存后下一局新游戏生效");
+        }
+
+        /// <summary>当前正在编辑第几套初始预设（1 起）。</summary>
+        private int m_StarterPreset = 1;
+
+        /// <summary>两套预设的显示名（从数据里读，缺省时用「预设 N」）。</summary>
+        private string StarterPresetName(int preset)
+        {
+            foreach (StarterEntryEdit entry in m_StarterEntries)
+            {
+                if (entry.Preset == preset && !string.IsNullOrEmpty(entry.DeckName))
+                {
+                    return entry.DeckName;
+                }
+            }
+
+            return "预设 " + preset;
+        }
+
+        private readonly List<GameObject> m_StarterPresetTabs = new List<GameObject>();
+
+        /// <summary>初始卡组顶部的分页：预设 1 / 预设 2。</summary>
+        private void BuildStarterPresetTabs()
+        {
+            foreach (GameObject go in m_StarterPresetTabs)
+            {
+                if (go != null)
+                {
+                    Destroy(go);
+                }
+            }
+
+            m_StarterPresetTabs.Clear();
+
+            Transform parent = txtStarterPoolHeader != null
+                ? txtStarterPoolHeader.transform.parent
+                : goStarterPanel;
+
+            for (int preset = 1; preset <= StarterPresetCount; preset++)
+            {
+                int captured = preset;
+                bool active = preset == m_StarterPreset;
+                var button = UiFactory.CreateButton(parent, "btnStarterPreset" + preset,
+                    StarterPresetName(preset),
+                    active ? new Color(0.85f, 0.68f, 0.28f) : new Color(0.28f, 0.25f, 0.32f),
+                    new Vector2(180f, 44f), new Vector2(0f, 1f),
+                    new Vector2(20f + (preset - 1) * 196f, -30f),
+                    active ? new Color(0.1f, 0.08f, 0.06f) : new Color(0.85f, 0.85f, 0.9f));
+
+                button.onClick.RemoveAllListeners();
+                button.onClick.AddListener(() => SwitchStarterPreset(captured));
+                m_StarterPresetTabs.Add(button.gameObject);
+            }
+        }
+
+        /// <summary>可配置的预设套数（分页数量）。</summary>
+        private const int StarterPresetCount = 2;
+
+        /// <summary>切到另一套预设：先把当前这套的改动落盘，再按新预设重载。</summary>
+        private void SwitchStarterPreset(int preset)
+        {
+            if (preset == m_StarterPreset)
+            {
+                return;
+            }
+
+            if (m_StarterDirty)
+            {
+                ApplyStarterChanges();
+            }
+
+            m_StarterPreset = preset;
+            m_StarterLoaded = false;
+            LoadStarterEntries();
+            BuildStarterPage();
         }
 
         private void BuildStarterPool()
@@ -3608,7 +3688,13 @@ namespace TurnCard.Game.UI
                 }
             }
 
-            var entry = new StarterEntryEdit { CardId = cardId, Count = 1 };
+            var entry = new StarterEntryEdit
+            {
+                CardId = cardId,
+                Count = 1,
+                Preset = m_StarterPreset,
+                DeckName = StarterPresetName(m_StarterPreset),
+            };
             m_StarterEntries.Add(entry);
             m_StarterEntries.Sort((a, b) => a.CardId.CompareTo(b.CardId));
             m_SelectedStarter = m_StarterEntries.IndexOf(entry);
@@ -3662,18 +3748,31 @@ namespace TurnCard.Game.UI
             int nextAssetId = NextStarterAssetId();
             foreach (StarterEntryEdit edit in m_StarterEntries)
             {
-                if (edit.Asset == null)
+                bool isNew = edit.Asset == null;
+                if (isNew)
                 {
                     edit.Asset = ScriptableObject.CreateInstance<StarterDeckEntry>();
                     string path = "Assets/Game/Data/Generated/StarterDeck/" + nextAssetId + ".asset";
-                    nextAssetId++;
                     AssetDatabase.CreateAsset(edit.Asset, path);
                     AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
                 }
 
                 var serialized = new SerializedObject(edit.Asset);
-                SetIntProperty(serialized, "m_Id", edit.CardId);
+                if (isNew)
+                {
+                    // 主键 = 资产文件名；已有资产保持原主键不动
+                    SetIntProperty(serialized, "m_Id", nextAssetId);
+                }
+
+                if (isNew)
+                {
+                    nextAssetId++;
+                }
+
+                SetIntProperty(serialized, "m_CardId", edit.CardId);
                 SetIntProperty(serialized, "m_Count", Mathf.Max(1, edit.Count));
+                SetIntProperty(serialized, "m_Preset", edit.Preset <= 0 ? 1 : edit.Preset);
+                SetStringProperty(serialized, "m_DeckName", edit.DeckName ?? string.Empty);
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(edit.Asset);
                 changed++;

@@ -147,27 +147,32 @@ namespace TurnCard.Game.Run
             NodeIndex >= 0 && NodeIndex < Map.Count ? Map[NodeIndex] : null;
 
         /// <summary>开一局新的，返回新状态。</summary>
-        public static RunState NewRun()
+        /// <param name="starterPreset">用第几套初始牌组（StarterDeck.preset，1 起）。</param>
+        public static RunState NewRun(int starterPreset = 1)
         {
             EncounterDraw.ResetAll();
             var state = new RunState();
-            state.BuildStarterDeck();
+            state.StarterPreset = starterPreset <= 0 ? 1 : starterPreset;
+            state.BuildStarterDeck(state.StarterPreset);
             state.BuildMap();
             s_Current = state;
             return state;
         }
 
-        private void BuildStarterDeck()
+        /// <summary>本局选的是第几套初始牌组（1 起），检查存档/读档时用得上。</summary>
+        public int StarterPreset { get; private set; } = 1;
+
+        private void BuildStarterDeck(int preset)
         {
             Deck.Clear();
 
-            // 初始牌组来自 DataTables/StarterDeck.xlsx（id=卡牌 id，count=张数）
+            // 初始牌组来自 DataTables/StarterDeck.xlsx（cardId=卡牌 id，count=张数，preset=第几套）
             var content = UnityEngine.Resources.Load<BattleContent>("BattleContent");
             if (content != null && content.StarterDeck != null)
             {
                 foreach (StarterDeckEntry entry in content.StarterDeck)
                 {
-                    if (entry == null || entry.Count <= 0)
+                    if (entry == null || entry.Count <= 0 || entry.Preset != preset)
                     {
                         continue;
                     }
@@ -179,7 +184,15 @@ namespace TurnCard.Game.Run
                 }
             }
 
-            // 表没配置时退回一套保底牌组，保证游戏能开起来
+            // 选中的这套是空的（数据没填）时退回第一套，再不行用保底牌组，保证游戏能开起来
+            if (Deck.Count == 0 && preset != 1)
+            {
+                UnityEngine.Debug.LogWarning("[牌组] 预设 " + preset + " 没有配置，退回预设 1");
+                StarterPreset = 1;
+                BuildStarterDeck(1);
+                return;
+            }
+
             if (Deck.Count == 0)
             {
                 int[] fallback = { 1, 1, 1, 2, 2, 5, 5, 7, 7, 9 };
