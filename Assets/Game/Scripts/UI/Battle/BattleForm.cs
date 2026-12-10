@@ -883,10 +883,14 @@ namespace Window.BattleForm
 
             UnityEngine.Debug.Log("[战斗] 3 阵容人数=" + lineup.Length);
 
+            // 血量从整局进度带入，战斗结束由 SyncRunHp / 结算写回。
+            // 必须**先记下来**：Setup 里 PlayerHp 会被置成满血，而 HookState 已经把
+            // PlayerHpChanged 接到 SyncRunHp 上，等于 Setup 会先把 RunState.Hp 刷成满血。
+            int runHpBeforeBattle = TurnCard.Game.Run.RunState.Current.Hp;
+
             m_State.Setup(deck, lineup);
 
-            // 血量从整局进度带入，战斗结束由 ProcedureBattle 写回
-            m_State.BeginPlayerHp(TurnCard.Game.Run.RunState.Current.Hp);
+            m_State.BeginPlayerHp(runHpBeforeBattle);
             UnityEngine.Debug.Log("[战斗] 4 Setup 完成");
 
             // 敌人的 buff 变化同样会影响意图数值的显示
@@ -1376,6 +1380,14 @@ namespace Window.BattleForm
                 m_State.LosePlayerArmor(int.MaxValue);
                 m_State.ClearPendingHits();
                 m_State.ClearPendingInstants();
+
+                // 血量写回整局进度：新流程（宝箱→选卡→选路）在同一界面里连打多场，
+                // 不经过 ProcedureBattle，兜底写回一次（实时同步见 SyncRunHp）。
+                TurnCard.Game.Run.RunState run = TurnCard.Game.Run.RunState.Current;
+                if (run != null && run.Hp != m_State.PlayerHp)
+                {
+                    run.SetHp(m_State.PlayerHp);
+                }
             }
 
             m_RenderDirty = true;

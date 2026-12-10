@@ -4709,6 +4709,10 @@ namespace TurnCard.Game.Battle
                     DamageApplied?.Invoke(enemy, 0);
                 }
 
+                // 吸收也是「挨了一下」：受击触发照跑，
+                // 否则「一棵树」的吸收·反噬（trigger=damaged）永远不会发动。
+                RunTriggers(enemy.Buffs, Data.BuffTrigger.Damaged, null, enemy);
+
                 return false;
             }
 
