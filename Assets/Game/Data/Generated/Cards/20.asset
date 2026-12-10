@@ -20,7 +20,7 @@ MonoBehaviour:
   m_FrontType: 1
   m_FrontDamage: 0
   m_FrontArmor: 10
-  m_FrontDescription: "\u83B7\u5F97 10 \u70B9\u683C\u6321"
+  m_FrontDescription: "\u83B7\u5F97 {armor} \u70B9\u683C\u6321"
   m_FrontEffects: armor:10
   m_FrontParams: 
   m_FrontKeywords: 

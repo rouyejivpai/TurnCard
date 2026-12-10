@@ -20,7 +20,7 @@ MonoBehaviour:
   m_FrontType: 1
   m_FrontDamage: 0
   m_FrontArmor: 5
-  m_FrontDescription: "**\u77AC\u53D1**\u83B7\u5F972\u70B9\u683C\u6321"
+  m_FrontDescription: "**\u77AC\u53D1**\u83B7\u5F97{armor}\u70B9\u683C\u6321"
   m_FrontEffects: armor:5
   m_FrontParams: 
   m_FrontKeywords: "\u77AC\u53D1"
@@ -30,7 +30,7 @@ MonoBehaviour:
   m_BackType: 0
   m_BackDamage: 7
   m_BackArmor: 0
-  m_BackDescription: "\u5931\u53BB2\u70B9\u683C\u6321\uFF0C\u968F\u673A\u5BF9\u4E00\u4E2A\u654C\u4EBA\u9020\u62102\u70B9\u4F24\u5BB3"
+  m_BackDescription: "\u5931\u53BB2\u70B9\u683C\u6321\uFF0C\u968F\u673A\u5BF9\u4E00\u4E2A\u654C\u4EBA\u9020\u6210{damage}\u70B9\u4F24\u5BB3"
   m_BackEffects: lose_armor:2;damage:7,random
   m_BackParams: 
   m_BackKeywords: 

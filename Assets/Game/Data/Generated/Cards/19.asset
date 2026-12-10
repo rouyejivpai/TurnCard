@@ -20,7 +20,7 @@ MonoBehaviour:
   m_FrontType: 0
   m_FrontDamage: 8
   m_FrontArmor: 0
-  m_FrontDescription: "\u5BF9\u6240\u6709\u654C\u4EBA\u9020\u6210 8 \u70B9\u4F24\u5BB3"
+  m_FrontDescription: "\u5BF9\u6240\u6709\u654C\u4EBA\u9020\u6210 {damage} \u70B9\u4F24\u5BB3"
   m_FrontEffects: damage:8,all
   m_FrontParams: 
   m_FrontKeywords: 

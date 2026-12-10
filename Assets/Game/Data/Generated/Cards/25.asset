@@ -20,7 +20,7 @@ MonoBehaviour:
   m_FrontType: 0
   m_FrontDamage: 1
   m_FrontArmor: 0
-  m_FrontDescription: "\u9020\u6210 1 \u70B9\u4F24\u5BB3\uFF0C\u65BD\u52A0\u4E00\u5C42\u865A\u5F31"
+  m_FrontDescription: "\u9020\u6210 {damage} \u70B9\u4F24\u5BB3\uFF0C\u65BD\u52A0\u4E00\u5C42\u865A\u5F31"
   m_FrontEffects: damage:1;buff:3,2,-1,enemy
   m_FrontParams: 
   m_FrontKeywords: 
@@ -30,7 +30,7 @@ MonoBehaviour:
   m_BackType: 1
   m_BackDamage: 0
   m_BackArmor: 4
-  m_BackDescription: "\u83B7\u5F97 4 \u70B9\u683C\u6321"
+  m_BackDescription: "\u83B7\u5F97 {armor} \u70B9\u683C\u6321"
   m_BackEffects: armor:4
   m_BackParams: 
   m_BackKeywords: 

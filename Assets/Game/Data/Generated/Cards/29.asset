@@ -31,7 +31,7 @@ MonoBehaviour:
   m_BackType: 1
   m_BackDamage: 0
   m_BackArmor: 6
-  m_BackDescription: "**\u4FDD\u7559**\uFF0C\u83B7\u5F97 6 \u70B9\u683C\u6321"
+  m_BackDescription: "**\u4FDD\u7559**\uFF0C\u83B7\u5F97 {armor} \u70B9\u683C\u6321"
   m_BackEffects: armor:6
   m_BackParams: 
   m_BackKeywords: "\u4FDD\u7559"
