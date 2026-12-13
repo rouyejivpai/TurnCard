@@ -16,3 +16,4 @@ MonoBehaviour:
   m_Order: 0
   m_EnemyId: 23
   m_Pool: 2
+  m_Disabled: 1

@@ -3146,7 +3146,9 @@ namespace TurnCard.Game.Battle
                     }
 
                     case Data.EnemyIntentType.Special:
-                        ExecuteSpecialIntent(enemy, intent.Value, log);
+                        // 特殊意图里如果翻了面，队列已经被 RefillIntents 换成新面的，
+                        // 这一手就不能再 Pop（否则会把新面刚排好的第一招吃掉）。
+                        skipIntentPop = ExecuteSpecialIntent(enemy, intent.Value, log);
                         break;
 
                     case Data.EnemyIntentType.Summon:
@@ -3572,8 +3574,14 @@ namespace TurnCard.Game.Battle
             return true;
         }
 
-        private void ExecuteSpecialIntent(EnemyInstance enemy, int step, List<string> log)
+        /// <summary>
+        /// 执行一条特殊意图。
+        /// 返回**是否翻过面**：翻面会换掉整个意图队列，调用方据此跳过本手的 PopIntent，
+        /// 否则新面刚排好的第一招会被吃掉（傀儡 / 面具捕诱者 / 夏洛克都有翻面分支）。
+        /// </summary>
+        private bool ExecuteSpecialIntent(EnemyInstance enemy, int step, List<string> log)
         {
+            bool flipped = false;
             string who = enemy.Form.DisplayName;
             switch (enemy.Definition.Id)
             {
@@ -3583,7 +3591,7 @@ namespace TurnCard.Game.Battle
                     {
                         if (enemy.Side == Data.CardFaceSide.Back)
                         {
-                            FlipEnemy(enemy);
+                            flipped |= FlipEnemy(enemy);
                         }
 
                         HealEnemy(enemy, enemy.Form.MaxHp);
@@ -3597,7 +3605,7 @@ namespace TurnCard.Game.Battle
                             PlayerBuffs.Add(vuln, 2, -1);
                         }
 
-                        FlipEnemy(enemy);
+                        flipped |= FlipEnemy(enemy);
                         log.Add($"{who} 对你施加 2 层虚弱并翻面");
                     }
 
@@ -3625,7 +3633,7 @@ namespace TurnCard.Game.Battle
                         int armor = Math.Max(1, enemy.LastDamageTaken);
                         enemy.Armor += armor;
                         log.Add($"{who} 获得 {armor} 点护甲（等同于上次受到的伤害）");
-                        FlipEnemy(enemy);
+                        flipped |= FlipEnemy(enemy);
                     }
 
                     break;
@@ -3773,12 +3781,12 @@ namespace TurnCard.Game.Battle
                             if (PlayerHp <= 0)
                             {
                                 FinishBattle(false);
-                                return;
+                                return flipped;
                             }
                         }
 
                         log.Add($"{who} 造成 6 次 1 点伤害");
-                        FlipEnemy(enemy);
+                        flipped |= FlipEnemy(enemy);
                     }
                     else
                     {
@@ -3789,7 +3797,7 @@ namespace TurnCard.Game.Battle
                         }
 
                         log.Add($"{who} 获得 2 点力量并翻面");
-                        FlipEnemy(enemy);
+                        flipped |= FlipEnemy(enemy);
                     }
 
                     break;
@@ -3798,6 +3806,8 @@ namespace TurnCard.Game.Battle
                     log.Add($"{who} 的特殊意图 {step} 尚未实现，跳过");
                     break;
             }
+
+            return flipped;
         }
 
         /// <summary>把敌人的意图队列换成指定的特殊意图（按 enemy id + 步骤号查表）。</summary>

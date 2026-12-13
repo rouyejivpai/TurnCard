@@ -31,7 +31,14 @@ namespace TurnCard.Game.UI.DebugTools
         /// <summary>面板是否展开（设置界面的 Esc 热键要避开它）。</summary>
         public bool IsVisible => m_Visible;
 
-        /// <summary>进游戏后自动挂一个，不需要改场景。</summary>
+        /// <summary>
+        /// 进游戏后自动挂一个，不需要改场景。
+        ///
+        /// **只在编辑器 / Development Build 里挂**：正式包（Release）里不该出现这个浮窗，
+        /// 否则玩家按 ` 就能打开命令台（battle / gold 999 / kill），对外发布的作品包不能带。
+        /// 需要带调试台出包时用 Development Build（Unity 的 Build Settings 里勾选）。
+        /// </summary>
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
         {
@@ -44,6 +51,7 @@ namespace TurnCard.Game.UI.DebugTools
             DontDestroyOnLoad(go);
             go.AddComponent<DebugConsole>();
         }
+#endif
 
         private void Awake()
         {

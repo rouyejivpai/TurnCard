@@ -25,7 +25,7 @@ MonoBehaviour:
   m_FrontHp: 20
   m_FrontAttack: 0
   m_FrontDescription: "\u5267\u56E2\u4E4B\u624B"
-  m_FrontAbility: 
+  m_FrontAbility: "\u53D7\u63A7\u7684\u5080\u5121"
   m_FrontArt: {fileID: 21300000, guid: 2267481472f07df42850ee6cce379554, type: 3}
   m_DeathRule: 2
   m_Twin: 0
@@ -38,6 +38,5 @@ MonoBehaviour:
   m_BackHp: 30
   m_BackAttack: 0
   m_BackDescription: "\u5267\u56E2\u4E4B\u624B"
-  m_BackAbility: "\u5F00\u5E55\uFF1A\u82E5\u5080\u5121\u8840\u91CF\u4E3A 0\uFF0C\u6539\u4E3A\u6267\u884C\u7279\u6B8A\u610F\u56FE
-    1\u3002"
+  m_BackAbility: "\u5080\u5121\u7684\u64CD\u7EB5\u8005"
   m_BackArt: {fileID: 21300000, guid: 114c345eac4c8fa43be88ddafbc1e60b, type: 3}

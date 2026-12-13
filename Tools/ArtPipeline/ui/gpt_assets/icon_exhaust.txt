@@ -1,0 +1,12 @@
+Use your built-in image_gen tool exactly ONCE to generate one image, then reply with the saved file path and stop. Do not read, write, edit or run anything else; do not touch any files in the repository.
+
+Prompt for image_gen:
+pixel art game UI icon, single centred symbol, designed on a 16x16 pixel grid,
+a squat metal garbage can with a slightly tilted lid, a small bent handle on the lid and one shallow dent on the body,
+bold readable silhouette, thick near-black outline, 3 flat shades plus 1 highlight,
+DARK palette: deep charcoal-grey body, near-black shadow side, only a mid-grey top highlight,
+a single muted rust-amber band around the lid as the only warm accent,
+low-key and dusky so pale UI text stays readable on top of it, no gradients,
+flat front view, no perspective, no drop shadow,
+centred with an even margin on all four sides,
+isolated on flat solid pure #FF00FF background, no text, no letters, no numbers, no watermark

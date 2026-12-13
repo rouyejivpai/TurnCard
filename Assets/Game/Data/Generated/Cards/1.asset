@@ -15,6 +15,7 @@ MonoBehaviour:
   m_Id: 1
   m_StarterCount: 0
   m_Quality: 1
+  m_RewardExcluded: 0
   m_FrontName: "\u653B\u51FB"
   m_FrontCost: 1
   m_FrontType: 0
