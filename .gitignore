@@ -135,3 +135,7 @@ InitTestScene*.unity*
 # Python 缓存（美术工具脚本运行时生成）
 __pycache__/
 *.pyc
+
+# 投稿产物（截图 / logo / 演示视频 / Windows 打包，约 440 MB）
+# 里面单个视频就 159 MB，超过 GitHub 100 MB 单文件上限，放 Release 或网盘
+/Submission/
